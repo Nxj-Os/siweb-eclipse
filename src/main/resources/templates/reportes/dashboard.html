@@ -53,35 +53,36 @@
                         </label>
                         <button type="submit">Actualizar</button>
                     </form>
-                    <p class="dash-nota">Los ingresos incluyen solo transacciones cobradas (no anuladas, rechazadas ni pendientes).</p>
+                    <p class="dash-nota">Se cuentan las reservas pagadas (confirmadas o con check-in) cuya hora de ingreso cae en el rango.
+                        El monto de cada reserva incluye sus ampliaciones de tiempo.</p>
                 </section>
 
                 <!-- Indicadores -->
                 <div class="metrics metrics--4">
                     <article>
-                        <small>Total cobrado</small>
-                        <strong>S/ <span th:text="${#numbers.formatDecimal(dash.totalCobrado(), 1, 'COMMA', 2, 'POINT')}">0.00</span></strong>
+                        <small>Ingresos por reservas</small>
+                        <strong th:text="'S/ ' + ${#numbers.formatDecimal(dash.totalCobrado(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong>
                         <span>En el rango seleccionado</span>
                     </article>
                     <article>
-                        <small>Transacciones cobradas</small>
-                        <strong th:text="${dash.transaccionesCobradas()}">0</strong>
-                        <span>Pagos aprobados</span>
+                        <small>Reservas pagadas</small>
+                        <strong th:text="${dash.reservasPagadas()}">0</strong>
+                        <span>Confirmadas o con check-in</span>
                     </article>
                     <article>
                         <small>Ticket promedio</small>
-                        <strong>S/ <span th:text="${#numbers.formatDecimal(dash.ticketPromedio(), 1, 'COMMA', 2, 'POINT')}">0.00</span></strong>
-                        <span>Por transacción</span>
+                        <strong th:text="'S/ ' + ${#numbers.formatDecimal(dash.ticketPromedio(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong>
+                        <span>Por reserva</span>
                     </article>
                     <article>
-                        <small>Ocupación actual</small>
-                        <strong><span th:text="${#numbers.formatDecimal(dash.tasaOcupacion() * 100, 1, 'COMMA', 1, 'POINT')}">0.0</span>%</strong>
-                        <span><span th:text="${dash.habitacionesOcupadas()}">0</span> de <span th:text="${dash.totalHabitaciones()}">0</span> habitaciones</span>
+                        <small>Ocupación ahora</small>
+                        <strong th:text="${#numbers.formatDecimal(dash.tasaOcupacion() * 100, 1, 'COMMA', 1, 'POINT')} + '%'">0.0%</strong>
+                        <span th:text="${dash.habitacionesOcupadas()} + ' de ' + ${dash.totalHabitaciones()} + ' habitaciones con huésped'">0 de 0 habitaciones con huésped</span>
                     </article>
                 </div>
 
-                <p class="dash-aviso" th:if="${dash.transaccionesCobradas() == 0}">
-                    No hay transacciones cobradas en el rango seleccionado.
+                <p class="dash-aviso" th:if="${dash.reservasPagadas() == 0}">
+                    No hay reservas pagadas con ingreso en el rango seleccionado.
                 </p>
 
                 <div class="dash-grid">
@@ -98,8 +99,8 @@
                                     <span class="dash-barras__relleno" th:style="'width:' + ${f.porcentajeBarra()} + '%'"></span>
                                 </div>
                                 <div class="dash-barras__valor">
-                                    <b>S/ <span th:text="${#numbers.formatDecimal(f.monto(), 1, 'COMMA', 2, 'POINT')}">0.00</span></b>
-                                    <small><span th:text="${f.transacciones()}">0</span> transacciones</small>
+                                    <b th:text="'S/ ' + ${#numbers.formatDecimal(f.monto(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</b>
+                                    <small th:text="${f.reservas()} + ' reservas'">0 reservas</small>
                                 </div>
                             </li>
                         </ul>
@@ -118,14 +119,14 @@
                                 <dd th:text="${dash.rangoHoraValle()}">Sin datos</dd>
                             </div>
                         </dl>
-                        <p class="dash-nota">La hora valle se calcula solo entre las horas con movimiento.</p>
+                        <p class="dash-nota">Según la hora de ingreso de la reserva. La hora valle se calcula solo entre las horas con movimiento.</p>
                     </section>
                 </div>
 
-                <!-- Ingresos por hora -->
+                <!-- Ingresos por hora de ingreso -->
                 <section class="panel" aria-labelledby="titulo-horas">
-                    <h2 id="titulo-horas">Ingresos por hora del día</h2>
-                    <div class="dash-horas" role="group" aria-label="Ingresos por hora del día">
+                    <h2 id="titulo-horas">Ingresos por hora de ingreso</h2>
+                    <div class="dash-horas" role="group" aria-label="Ingresos por hora de ingreso">
                         <div class="dash-hora" th:each="h : ${dash.ingresosPorHora()}" th:title="${h.descripcion()}">
                             <div class="dash-hora__barra">
                                 <span th:style="'height:' + ${h.porcentajeBarra()} + '%'"></span>
@@ -143,13 +144,13 @@
                         <div class="table-wrap">
                             <table>
                                 <thead>
-                                    <tr><th>Método</th><th class="num">Transacciones</th><th class="num">Monto</th></tr>
+                                    <tr><th>Método</th><th class="num">Reservas</th><th class="num">Monto</th></tr>
                                 </thead>
                                 <tbody>
                                     <tr th:each="m : ${dash.ingresosPorMetodo()}">
                                         <td th:text="${m.metodo()}">EFECTIVO</td>
-                                        <td class="num" th:text="${m.transacciones()}">0</td>
-                                        <td class="num">S/ <span th:text="${#numbers.formatDecimal(m.monto(), 1, 'COMMA', 2, 'POINT')}">0.00</span></td>
+                                        <td class="num" th:text="${m.reservas()}">0</td>
+                                        <td class="num" th:text="'S/ ' + ${#numbers.formatDecimal(m.monto(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
                                     </tr>
                                     <tr th:if="${#lists.isEmpty(dash.ingresosPorMetodo())}">
                                         <td colspan="3" class="dash-vacio">Sin datos en el rango.</td>
@@ -159,28 +160,79 @@
                         </div>
                     </section>
 
-                    <!-- Habitaciones por estado -->
-                    <section class="panel" aria-labelledby="titulo-estados">
-                        <h2 id="titulo-estados">Habitaciones por estado (ahora)</h2>
+                    <!-- Tipo de suite -->
+                    <section class="panel" aria-labelledby="titulo-suites">
+                        <h2 id="titulo-suites">Ingresos por tipo de suite</h2>
                         <div class="table-wrap">
                             <table>
                                 <thead>
-                                    <tr><th>Estado</th><th class="num">Habitaciones</th><th class="num">%</th></tr>
+                                    <tr><th>Suite</th><th class="num">Reservas</th><th class="num">Monto</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr th:each="e : ${dash.habitacionesPorEstado()}">
-                                        <td th:text="${e.estado()}">OCUPADA</td>
-                                        <td class="num" th:text="${e.cantidad()}">0</td>
-                                        <td class="num"><span th:text="${e.porcentaje()}">0</span>%</td>
+                                    <tr th:each="s : ${dash.ingresosPorSuite()}">
+                                        <td th:text="${s.suite()}">Suite</td>
+                                        <td class="num" th:text="${s.reservas()}">0</td>
+                                        <td class="num" th:text="'S/ ' + ${#numbers.formatDecimal(s.monto(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
                                     </tr>
-                                    <tr th:if="${#lists.isEmpty(dash.habitacionesPorEstado())}">
-                                        <td colspan="3" class="dash-vacio">Sin habitaciones registradas.</td>
+                                    <tr th:if="${#lists.isEmpty(dash.ingresosPorSuite())}">
+                                        <td colspan="3" class="dash-vacio">Sin datos en el rango.</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                     </section>
                 </div>
+
+                <!-- Uso por habitación -->
+                <section class="panel" aria-labelledby="titulo-uso">
+                    <h2 id="titulo-uso">Uso e ingresos por habitación</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Habitación</th><th>Suite</th><th class="num">Reservas</th>
+                                    <th class="num">Horas reservadas</th><th class="num">Ingresos</th><th>Observación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="u : ${dash.usoPorHabitacion()}">
+                                    <td th:text="${u.numero()}">101</td>
+                                    <td th:text="${u.suite()}">Suite</td>
+                                    <td class="num" th:text="${u.reservas()}">0</td>
+                                    <td class="num" th:text="${#numbers.formatDecimal(u.horas(), 1, 'COMMA', 1, 'POINT')}">0.0</td>
+                                    <td class="num" th:text="'S/ ' + ${#numbers.formatDecimal(u.monto(), 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
+                                    <td><span class="dash-etiqueta" th:if="${u.sinMovimiento()}">Sin reservas</span></td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(dash.usoPorHabitacion())}">
+                                    <td colspan="6" class="dash-vacio">Sin habitaciones registradas.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="dash-nota">Las habitaciones sin reservas en el rango son candidatas a revisar tarifas o promociones.</p>
+                </section>
+
+                <!-- Estado del rack -->
+                <section class="panel" aria-labelledby="titulo-estados">
+                    <h2 id="titulo-estados">Estado del rack (ahora)</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>Estado</th><th class="num">Habitaciones</th><th class="num">%</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="e : ${dash.habitacionesPorEstado()}">
+                                    <td th:text="${e.estado()}">LIBRE</td>
+                                    <td class="num" th:text="${e.cantidad()}">0</td>
+                                    <td class="num" th:text="${e.porcentaje()} + '%'">0%</td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(dash.habitacionesPorEstado())}">
+                                    <td colspan="3" class="dash-vacio">Sin habitaciones registradas.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
             <footer>Hotel Eclipse Sta. Clara · Reportes de gestión con datos de la base</footer>
         </main>
@@ -191,7 +243,7 @@
             <p>Descargas en Excel (.xlsx)</p>
             <div class="notice">
                 <b>📄 Cierre de caja</b>
-                <span>Resumen por método de pago y detalle del día</span>
+                <span>Pagos de reservas recibidos ese día, por método</span>
                 <form th:action="@{/reportes/cierre-caja}" method="get">
                     <label for="fecha">Fecha del cierre
                         <input type="date" id="fecha" name="fecha" th:value="${dash.hasta()}" th:max="${hoy}" required>
