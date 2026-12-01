@@ -112,6 +112,6 @@ class ReportePanelControllerTest {
 
     private static DashboardReporte dashboardVacio(LocalDate desde, LocalDate hasta) {
         return new DashboardReporte(desde, hasta, BigDecimal.ZERO, 0, BigDecimal.ZERO,
-                List.of(), List.of(), null, null, List.of(), 0, 0, 0d, List.of());
+                List.of(), List.of(), null, null, List.of(), List.of(), List.of(), 0, 0, 0d, List.of());
     }
 }
