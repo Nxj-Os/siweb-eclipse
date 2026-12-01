@@ -9,6 +9,20 @@
     <link rel="stylesheet" th:href="@{/css/reportes.css}">
     <link rel="stylesheet" href="/css/cuenta-eclipse.css">
 </head>
+<body>
+<main class="reportes">
+    <header class="reportes__cabecera">
+        <div>
+            <p class="reportes__marca">Eclipse Suites Hotel</p>
+            <h1>Dashboard gerencial</h1>
+        </div>
+        <nav class="reportes__nav">
+            <a th:href="@{/}">Volver al inicio</a>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="boton boton--secundario">Cerrar sesión</button>
+            </form>
+        </nav>
+    </header>
 
 <body>
     <div class="layout">
