@@ -66,10 +66,11 @@ public class SecurityConfig {
                     "/api/auth/client/reservas/**",
                     "/api/auth/client/cuenta"
                 ).hasRole("CLIENTE")
-                // Carta de room service: el huésped entra sin sesión y el
-                // token de check-in de la URL es opcional.
+                // La página y la API son públicas; la carta y los pedidos
+                // se autorizan por estadía activa o por QR vigente.
                 .requestMatchers(HttpMethod.GET,
                         "/api/roomservice/menu",
+                        "/api/roomservice/acceso",
                         "/api/roomservice/pedidos/*").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/roomservice/pedidos").permitAll()

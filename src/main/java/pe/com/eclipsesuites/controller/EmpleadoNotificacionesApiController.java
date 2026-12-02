@@ -119,9 +119,15 @@ public class EmpleadoNotificacionesApiController {
             case CHECKED_OUT -> "CHECKOUT";
             default -> "RESERVA";
         };
-        String enlace = estado == EstadoReserva.CHECKED_OUT
-                ? "/empleado/checkout?reserva=" + reserva.getId()
-                : "/empleado/recepcion?reserva=" + reserva.getId();
+        String enlace;
+        if (estado == EstadoReserva.CHECKED_OUT) {
+            enlace = "/empleado/checkout?reserva=" + reserva.getId();
+        } else {
+            enlace = "/empleado/recepcion?reserva=" + reserva.getId();
+            if (numSuite != null) {
+                enlace += "&suite=" + numSuite;
+            }
+        }
         String suite = numSuite == null ? "sin suite" : "suite " + numSuite;
         String detalle = String.format(Locale.ROOT, "%s · %s · %d personas · S/ %s",
                 reserva.getTipoHabitacion() == null ? "Suite" : reserva.getTipoHabitacion().getNombreTematico(),
@@ -129,9 +135,11 @@ public class EmpleadoNotificacionesApiController {
                 reserva.getCantidadPersonas() == null ? 0 : reserva.getCantidadPersonas(),
                 reserva.getMontoTotal() == null ? "0.00"
                         : String.format(Locale.ROOT, "%.2f", reserva.getMontoTotal()));
-        LocalDateTime fecha = reserva.getFechaCheckIn() != null ? reserva.getFechaCheckIn()
-                : (reserva.getFechaCreacion() != null ? reserva.getFechaCreacion()
-                : reserva.getFechaInicio());
+        LocalDateTime fecha = estado == EstadoReserva.CHECKED_OUT
+                && reserva.getFechaCheckOut() != null ? reserva.getFechaCheckOut()
+                : reserva.getFechaCheckIn() != null ? reserva.getFechaCheckIn()
+                : reserva.getFechaCreacion() != null ? reserva.getFechaCreacion()
+                : reserva.getFechaInicio();
 
         return NotificacionEmpleadoDTO.builder()
                 .id("reserva-" + reserva.getId())

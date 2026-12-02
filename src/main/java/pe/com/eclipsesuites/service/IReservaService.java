@@ -2,6 +2,7 @@ package pe.com.eclipsesuites.service;
 
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
@@ -62,6 +63,8 @@ public interface IReservaService {
      * resueltos para el panel de check-out de recepción.
      */
     List<CheckoutPendienteResponseDTO> listarCheckOutPendientes();
+
+    CheckoutDetalleResponseDTO obtenerDetalleCheckOut(Long reservaId);
 
     /**
      * Check-out manual desde recepción: cierra la estadía, deja la suite en

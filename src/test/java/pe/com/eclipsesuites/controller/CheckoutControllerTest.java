@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.com.eclipsesuites.config.SecurityConfig;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
@@ -80,6 +81,32 @@ class CheckoutControllerTest {
                 .andExpect(jsonPath("$.salidas[0].suite").value("401"))
                 .andExpect(jsonPath("$.salidas[0].huesped").value("Ana Torres"))
                 .andExpect(jsonPath("$.salidas[0].vencida").value(true));
+    }
+
+    @Test
+    void checkout_verNotificacionMuestraDetalleHistorico() throws Exception {
+        when(reservaService.obtenerDetalleCheckOut(12L))
+                .thenReturn(CheckoutDetalleResponseDTO.builder()
+                        .reservaId(12L)
+                        .suite("202")
+                        .huesped("Ana Torres")
+                        .tipo("Suite Básica")
+                        .fechaInicio(LocalDateTime.now().minusDays(1))
+                        .fechaFin(LocalDateTime.now())
+                        .fechaCheckOut(LocalDateTime.now())
+                        .estadoReserva("CHECKED_OUT")
+                        .vencida(true)
+                        .puedeProcesar(false)
+                        .build());
+
+        mockMvc.perform(get("/empleado/api/checkout/12")
+                        .with(user("lucia").roles("RECEPCION"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservaId").value(12))
+                .andExpect(jsonPath("$.suite").value("202"))
+                .andExpect(jsonPath("$.estadoReserva").value("CHECKED_OUT"))
+                .andExpect(jsonPath("$.puedeProcesar").value(false));
     }
 
     @Test

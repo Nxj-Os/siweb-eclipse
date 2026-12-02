@@ -1,8 +1,6 @@
 /* Carta de room service para el huésped (Figma C-09).
- * La carta no exige check-in: el huésped elige la suite de entrega en
- * el selector (el token ?token=... de la URL se mantiene para cuando
- * llegue el QR). Carrito en el navegador, envío del pedido con CSRF y
- * seguimiento del estado con consultas periódicas (sin WebSocket). */
+ * La API limita la carta y los pedidos al check-in vigente del huésped
+ * o a un QR activo. Carrito local y seguimiento periódico de pedidos. */
 
 (function () {
     "use strict";
@@ -25,9 +23,7 @@
         "Amenities": "🧴"
     };
 
-    // Token de check-in de la URL (?token=...). Es opcional: sin él la
-    // carta funciona eligiendo la suite en el selector; con él, la suite
-    // se preselecciona y el pedido queda ligado al check-in (QR futuro).
+    // QR opcional en URL: un cliente autenticado puede usar su check-in activo.
     const token = new URLSearchParams(window.location.search).get("token");
 
     const estado = {
@@ -39,6 +35,7 @@
         codigoPedido: null,
         estadoPedido: null,
         temporizador: null,
+        temporizadorAcceso: null,
         suiteEntrega: null
     };
 
@@ -72,6 +69,16 @@
         mostrarAviso.temporizador = window.setTimeout(() => {
             aviso.hidden = true;
         }, 5000);
+    }
+
+    function bloquearAccesoRoomService(mensaje) {
+        window.clearInterval(estado.temporizador);
+        window.clearInterval(estado.temporizadorAcceso);
+        porId("vista-carta").hidden = true;
+        const acceso = porId("acceso-roomservice");
+        acceso.querySelector("p").textContent = mensaje
+            || "El room service solo está disponible durante una estadía con check-in vigente.";
+        acceso.hidden = false;
     }
 
     let promesaCsrf = null;
@@ -150,11 +157,10 @@
             selector.appendChild(opcion);
         });
 
-        // Con token de check-in se preselecciona la suite propia.
-        const preseleccion = carta.numHabitacion || suites[0];
+        const preseleccion = carta.numHabitacion;
         selector.value = preseleccion;
         estado.suiteEntrega = preseleccion;
-        selector.disabled = false;
+        selector.disabled = suites.length <= 1;
         selector.addEventListener("change", () => {
             estado.suiteEntrega = selector.value || null;
         });
@@ -181,7 +187,26 @@
         renderSelectorSuites(carta);
         renderCategorias();
         renderProductos();
+        porId("acceso-roomservice").hidden = true;
         porId("vista-carta").hidden = false;
+        window.clearInterval(estado.temporizadorAcceso);
+        estado.temporizadorAcceso = window.setInterval(
+            verificarAcceso, 30000);
+    }
+
+    async function verificarAcceso() {
+        const consultaToken = token
+            ? "?token=" + encodeURIComponent(token)
+            : "";
+        try {
+            await apiJson("/api/roomservice/acceso" + consultaToken);
+        } catch (error) {
+            if (error.status === 403) {
+                bloquearAccesoRoomService(error.message);
+                return;
+            }
+            console.error("Validación de acceso a room service:", error);
+        }
     }
 
     function renderCategorias() {
@@ -455,6 +480,10 @@
             mostrarEstadoPedido(pedido, true);
             mostrarAviso("Pedido " + pedido.codigo + " enviado. ¡Buen provecho!", true);
         } catch (error) {
+            if (error.status === 403) {
+                bloquearAccesoRoomService(error.message);
+                return;
+            }
             if (error.status === 409 && error.detalles) {
                 const idAgotado = estado.productos.find(
                     (p) => p.nombre === error.detalles.producto
@@ -550,7 +579,9 @@
                 mostrarEstadoPedido(pedido, true);
             }
         } catch (error) {
-            if (error.status === 404) {
+            if (error.status === 403) {
+                bloquearAccesoRoomService(error.message);
+            } else if (error.status === 404) {
                 window.clearInterval(estado.temporizador);
             }
             // Los fallos transitorios se ignoran: reintentará el próximo ciclo.
@@ -589,7 +620,11 @@
         try {
             await cargarCarta();
         } catch (error) {
-            mostrarAviso(error.message);
+            if (error.status === 403) {
+                bloquearAccesoRoomService(error.message);
+            } else {
+                mostrarAviso(error.message);
+            }
         }
     }
 

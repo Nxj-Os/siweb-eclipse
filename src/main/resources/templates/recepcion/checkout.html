@@ -61,6 +61,25 @@
             <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
         </div></aside>
     </div>
+    <dialog id="checkout-quick-view" class="eclipse-detail-dialog checkout-quick-view"
+        aria-labelledby="checkout-quick-title">
+        <div class="checkout-quick-view__header">
+            <h2 id="checkout-quick-title">Detalle de estadía</h2>
+            <button type="button" id="checkout-quick-close" class="detail-close">Cerrar</button>
+        </div>
+        <dl>
+            <dt>Huésped</dt><dd id="checkout-quick-guest">—</dd>
+            <dt>Suite</dt><dd id="checkout-quick-suite">—</dd>
+            <dt>Tipo</dt><dd id="checkout-quick-type">—</dd>
+            <dt>Entrada</dt><dd id="checkout-quick-start">—</dd>
+            <dt>Salida programada</dt><dd id="checkout-quick-end">—</dd>
+            <dt>Estado</dt><dd id="checkout-quick-status">—</dd>
+            <dt>Check-out realizado</dt><dd id="checkout-quick-checkout">—</dd>
+        </dl>
+        <div class="checkout-quick-view__actions">
+            <button type="button" id="checkout-quick-process">Procesar check-out</button>
+        </div>
+    </dialog>
     <dialog id="demo-dialog">
         <h2 id="demo-title">Check-out</h2>
         <p id="demo-message"></p>

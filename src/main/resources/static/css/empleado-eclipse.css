@@ -629,6 +629,10 @@ dialog h2 {
 .employee-portal .cleaning-body p { margin:0; font-size:13px; }
 .employee-portal .eclipse-detail-dialog { background:#25231e; color:#fff2ce; border:1px solid #b5a57e; border-radius:20px; max-width:620px; width:min(620px,94vw); }
 .employee-portal .eclipse-detail-dialog dt { color:#d2c8b1; font-weight:600; }
+.employee-portal .checkout-quick-view { max-height:90vh; overflow:auto; }
+.employee-portal .checkout-quick-view__header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.employee-portal .checkout-quick-view__header h2 { margin:0 0 12px; color:#ffcf36; }
+.employee-portal .checkout-quick-view__actions { display:flex; justify-content:flex-end; margin-top:16px; }
 .employee-portal .suite-detail-photo { display:block; width:100%; height:clamp(130px,24vh,220px); object-fit:cover; border-radius:12px; margin:0 0 16px; }
 .employee-portal .eclipse-detail-dialog h3 { color:#fc0; font-size:16px; }
 .employee-portal .eclipse-detail-dialog .detail-close { background:#66615a; color:#fff; margin:5px; }
@@ -716,6 +720,7 @@ dialog h2 {
 .employee-rack .room-reservation button { flex:none; padding:8px 12px; background:#ffcf36; color:#111; font-size:11px; font-weight:700; }
 .employee-rack .room-reservation button:disabled { opacity:.55; cursor:wait; }
 .employee-rack .room-reservation--active { border-color:#705a9e; }
+.employee-rack .room-reservation--focus { outline:2px solid #ffcf36; outline-offset:2px; }
 .employee-rack .room-occupancy-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; color:#e0e7ee; font-size:11px; }
 .employee-rack .room-occupancy-legend span { display:inline-flex; align-items:center; gap:5px; }
 .employee-rack .schedule-key { width:11px; height:11px; border-radius:3px; background:#233025; }

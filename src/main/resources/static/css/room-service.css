@@ -63,6 +63,29 @@ button {
     color: #d7ffe9;
 }
 
+.roomservice-acceso {
+    width: min(100% - 32px, 560px);
+    margin: 12vh auto 0;
+    padding: 28px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: var(--panel);
+    color: var(--crema);
+    text-align: center;
+}
+
+.roomservice-acceso h1 {
+    margin: 0 0 10px;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 2rem;
+}
+
+.roomservice-acceso p {
+    margin: 0 0 20px;
+    color: var(--crema-suave);
+    line-height: 1.6;
+}
+
 /* -------------------------------------------------- selector suite */
 
 .selector-suite {

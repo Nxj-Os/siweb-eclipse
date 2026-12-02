@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.service.IReservaService;
@@ -37,6 +38,11 @@ public class CheckoutController {
         return ResponseEntity.ok(new RespuestaCheckout(
                 new ResumenCheckout(salidas.size(), vencidas, salidas.size() - vencidas),
                 salidas));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<CheckoutDetalleResponseDTO> detalle(@PathVariable Long id) {
+        return ResponseEntity.ok(reservaService.obtenerDetalleCheckOut(id));
     }
 
     @PostMapping("/{id}")

@@ -11,6 +11,7 @@
     const listaReservas = document.getElementById('room-reservations-list');
     const botonAnterior = document.getElementById('room-month-prev');
     const botonSiguiente = document.getElementById('room-month-next');
+    const reservaFoco = new URLSearchParams(window.location.search).get('reserva');
 
     if (!dialogo || !etiquetaMes || !grilla || !aviso) return;
 
@@ -74,8 +75,12 @@
 
             for (const reserva of reservas) {
                 const fila = document.createElement('article');
+                fila.dataset.reservaId = String(reserva.id);
                 fila.className = 'room-reservation'
                     + (reserva.estado === 'CHECKED_IN' ? ' room-reservation--active' : '');
+                if (reservaFoco && String(reserva.id) === reservaFoco) {
+                    fila.classList.add('room-reservation--focus');
+                }
                 const datos = document.createElement('div');
                 const huesped = document.createElement('strong');
                 huesped.textContent = reserva.huesped || 'Sin huésped';
@@ -95,6 +100,11 @@
                     fila.appendChild(boton);
                 }
                 listaReservas.appendChild(fila);
+            }
+            if (reservaFoco) {
+                const foco = [...listaReservas.children].find(fila =>
+                    fila.dataset.reservaId === reservaFoco);
+                foco?.scrollIntoView({ block: 'center', behavior: 'smooth' });
             }
         }
 

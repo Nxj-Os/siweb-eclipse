@@ -4,6 +4,8 @@
     if (!tbody) return;
     const reservaFoco = new URLSearchParams(window.location.search).get('reserva');
     let focoAplicado = false;
+    const vistaRapida = document.getElementById('checkout-quick-view');
+    const accionVistaRapida = document.getElementById('checkout-quick-process');
 
     const esc = (valor) => String(valor ?? '').replace(/[&<>"']/g, (c) =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,6 +20,8 @@
     };
     document.getElementById('close-dialog')?.addEventListener('click', () =>
         document.getElementById('demo-dialog')?.close());
+    document.getElementById('checkout-quick-close')?.addEventListener('click', () =>
+        vistaRapida?.close());
 
     const fecha = (iso) => {
         if (!iso) return '—';
@@ -27,6 +31,40 @@
             day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
         });
     };
+
+    function mostrarVistaRapida(salida) {
+        document.getElementById('checkout-quick-title').textContent =
+            'Check-out · suite ' + (salida.suite || '—');
+        document.getElementById('checkout-quick-guest').textContent = salida.huesped || '—';
+        document.getElementById('checkout-quick-suite').textContent = salida.suite || '—';
+        document.getElementById('checkout-quick-type').textContent = salida.tipo || '—';
+        document.getElementById('checkout-quick-start').textContent = fecha(salida.fechaInicio);
+        document.getElementById('checkout-quick-end').textContent = fecha(salida.fechaFin);
+        document.getElementById('checkout-quick-status').textContent =
+            salida.estadoReserva === 'CHECKED_OUT' ? 'Check-out realizado'
+                : salida.vencida ? 'Salida vencida' : 'En estadía';
+        document.getElementById('checkout-quick-checkout').textContent =
+            fecha(salida.fechaCheckOut);
+        accionVistaRapida.hidden = !salida.puedeProcesar;
+        accionVistaRapida.onclick = () => procesar(salida.reservaId, salida.suite);
+        vistaRapida?.showModal();
+    }
+
+    async function mostrarDetalleReserva(reservaId) {
+        try {
+            const respuesta = await fetch('/empleado/api/checkout/'
+                + encodeURIComponent(reservaId), {
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+            if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+            mostrarVistaRapida(await respuesta.json());
+        } catch (error) {
+            dialogo('No se pudo abrir la estadía',
+                'Verifica que la reserva siga disponible para consulta.');
+            console.error('Detalle de check-out:', error);
+        }
+    }
 
     async function cargar() {
         try {
@@ -40,6 +78,10 @@
             const salidas = datos.salidas || [];
             if (!salidas.length) {
                 tbody.innerHTML = '<tr><td colspan="7">No hay estadías en curso.</td></tr>';
+                if (!focoAplicado && reservaFoco) {
+                    focoAplicado = true;
+                    await mostrarDetalleReserva(reservaFoco);
+                }
                 return;
             }
             tbody.replaceChildren();
@@ -67,10 +109,21 @@
                 tbody.append(tr);
             }
             if (!focoAplicado && reservaFoco) {
+                const salidaFoco = salidas.find(salida =>
+                    String(salida.reservaId) === reservaFoco);
                 const foco = tbody.querySelector('tr.is-focus');
-                if (foco) {
-                    foco.scrollIntoView({ block: 'center' });
-                    focoAplicado = true;
+                focoAplicado = true;
+                if (salidaFoco) {
+                    if (foco) {
+                        foco.scrollIntoView({ block: 'center' });
+                    }
+                    mostrarVistaRapida({
+                        ...salidaFoco,
+                        estadoReserva: 'CHECKED_IN',
+                        puedeProcesar: true
+                    });
+                } else {
+                    await mostrarDetalleReserva(reservaFoco);
                 }
             }
         } catch (error) {
@@ -91,15 +144,18 @@
             });
             const datos = await respuesta.json().catch(() => ({}));
             if (!respuesta.ok) {
+                vistaRapida?.close();
                 dialogo('No se pudo procesar',
                     datos.mensaje || 'Error al procesar la salida.');
                 return;
             }
+            vistaRapida?.close();
             dialogo('Check-out procesado',
                 'Suite ' + datos.suite + ' · ' + datos.estado
                 + '. Se creó la orden de limpieza.');
             cargar();
         } catch (error) {
+            vistaRapida?.close();
             dialogo('Sin conexión', 'No se pudo contactar con el servidor.');
             console.error('Check-out:', error);
         }

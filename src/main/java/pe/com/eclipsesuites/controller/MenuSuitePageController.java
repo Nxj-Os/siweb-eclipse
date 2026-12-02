@@ -6,11 +6,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Página pública de la carta de room service (Figma C-09). No requiere
- * sesión: el token de check-in llega en la URL (?token=...) y la
- * validación real la hace la API de /api/roomservice. Si el huésped
- * tiene sesión iniciada, el enlace "Inicio" de la barra inferior lo
- * devuelve al catálogo; si no, al landing público.
+ * Contenedor público de la página de room service (Figma C-09). La API
+ * valida el check-in o el QR antes de revelar la carta y vuelve a validar
+ * el acceso mientras la página permanece abierta.
  */
 @Controller
 public class MenuSuitePageController {

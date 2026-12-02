@@ -15,6 +15,7 @@ import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
@@ -242,6 +243,30 @@ public class ReservaServiceImpl implements IReservaService {
                                 && !reserva.getFechaFin().isAfter(ahora))
                         .build())
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CheckoutDetalleResponseDTO obtenerDetalleCheckOut(Long reservaId) {
+        ReservaEstadia reserva = reservaEstadiaRepository.findById(reservaId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró esa reserva."));
+        EstadoReserva estado = reserva.getEstadoReserva();
+        LocalDateTime ahora = LocalDateTime.now();
+        return CheckoutDetalleResponseDTO.builder()
+                .reservaId(reserva.getId())
+                .suite(reserva.getHabitacion() == null
+                        ? "Sin asignar" : reserva.getHabitacion().getNumHabitacion())
+                .huesped(nombreCompleto(reserva.getCliente()))
+                .tipo(reserva.getTipoHabitacion() == null
+                        ? "—" : reserva.getTipoHabitacion().getNombreTematico())
+                .fechaInicio(reserva.getFechaInicio())
+                .fechaFin(reserva.getFechaFin())
+                .fechaCheckOut(reserva.getFechaCheckOut())
+                .estadoReserva(estado == null ? null : estado.name())
+                .vencida(reserva.getFechaFin() != null
+                        && !reserva.getFechaFin().isAfter(ahora))
+                .puedeProcesar(estado == EstadoReserva.CHECKED_IN)
+                .build();
     }
 
     @Override

@@ -179,13 +179,13 @@ class EmpleadoNotificacionesApiControllerTest {
                 .andExpect(jsonPath("$.notificaciones[3].tipo").value("CHECK_IN"))
                 .andExpect(jsonPath("$.notificaciones[3].estado").value("CHECKED_IN"))
                 .andExpect(jsonPath("$.notificaciones[3].enlace")
-                        .value("/empleado/recepcion?reserva=12"))
+                        .value("/empleado/recepcion?reserva=12&suite=101"))
                 .andExpect(jsonPath("$.notificaciones[3].detalle")
                         .value("Suite Panorámica · suite 101 · 2 personas · S/ 170.00"));
     }
 
     @Test
-    void notificaciones_marcaElCheckOutConEnlaceARecepcion() throws Exception {
+    void notificaciones_checkOutDirigeALaVistaRapida() throws Exception {
         stubsBase();
         ReservaEstadia salida = reservaCheckIn();
         salida.setEstadoReserva(EstadoReserva.CHECKED_OUT);

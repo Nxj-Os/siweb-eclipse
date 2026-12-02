@@ -17,6 +17,7 @@ import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoReserva;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -340,6 +342,30 @@ class ReservaServiceTest {
         assertEquals(EstadoOrdenLimpieza.PENDIENTE, captor.getValue().getEstado());
         assertEquals("recepcion1", captor.getValue().getCreadoPor());
         assertSame(reserva, captor.getValue().getReserva());
+    }
+
+    @Test
+    void detalleCheckOutMuestraEstadoYFechaDeSalidaProcesada() {
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(12L)
+                .cliente(Cliente.builder().nombre("Ana").apellido("Torres").build())
+                .tipoHabitacion(TipoHabitacion.builder().nombreTematico("Suite Básica").build())
+                .habitacion(Habitacion.builder().numHabitacion("202").build())
+                .fechaInicio(LocalDateTime.now().minusDays(1))
+                .fechaFin(LocalDateTime.now().minusHours(2))
+                .fechaCheckOut(LocalDateTime.now().minusMinutes(20))
+                .estadoReserva(EstadoReserva.CHECKED_OUT)
+                .build();
+        when(reservaEstadiaRepository.findById(12L)).thenReturn(Optional.of(reserva));
+
+        CheckoutDetalleResponseDTO detalle = reservaService.obtenerDetalleCheckOut(12L);
+
+        assertEquals("202", detalle.getSuite());
+        assertEquals("Ana Torres", detalle.getHuesped());
+        assertEquals("CHECKED_OUT", detalle.getEstadoReserva());
+        assertNotNull(detalle.getFechaCheckOut());
+        assertTrue(detalle.isVencida());
+        assertFalse(detalle.isPuedeProcesar());
     }
 
     @Test

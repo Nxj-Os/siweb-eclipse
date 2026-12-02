@@ -270,13 +270,13 @@ No añadir secretos a archivos versionados. `application.properties` importa el 
 
 ## Módulos activos y pendientes
 
-El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
+El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
 
 Siguen pendientes o sin uso: `RackController` (reemplazado por `EmpleadoHabitacionesApiController`), `IFacturacionService`/`FacturacionServiceImpl`, `ExtensionTurnoRepository`/`ExtensionRequestDTO`/`ExtensionTurno`, los DTO `RackSuiteResponseDTO` y `LiquidacionResponseDTO`, `CacheConfig`, las utilidades vacías y algunos recursos estáticos/templates marcadores. No anunciar facturación/PDF como terminada sin implementar esos archivos.
 
 ## Validación técnica del estado documentado
 
-- Suite Maven más reciente: 309 pruebas, 0 fallos y 0 errores en `.\mvnw.cmd test` (incluye checkout, limpieza, averías, stock, notificaciones, room service, reservas, chatbot y portal del empleado).
+- Suite Maven más reciente: 328 pruebas, 0 fallos y 0 errores en `.\mvnw.cmd test` (incluye checkout, limpieza, averías, stock, notificaciones, room service, reservas, chatbot y portal del empleado).
 - Las pruebas de integración usan H2 en memoria.
 - El objetivo configurado en `pom.xml` es Java 21; no se ha cambiado aquí a Java 25.
 - Comando de pruebas en Windows: `.\mvnw.cmd test`.

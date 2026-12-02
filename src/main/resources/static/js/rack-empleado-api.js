@@ -97,6 +97,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             filtro.addEventListener("input", aplicar);
             aplicar();
         }
+        const parametros = new URLSearchParams(window.location.search);
+        const suiteFoco = parametros.get("suite");
+        if (suiteFoco) {
+            const objetivo = [...tarjetasPorHabitacion.values()].find(({ habitacion }) =>
+                texto(habitacion.numero) === suiteFoco);
+            objetivo?.tarjeta.click();
+        }
     } catch (error) {
         grid.textContent = "No se pudieron cargar las habitaciones. Verifica la conexión y los permisos.";
         console.error("Rack:", error);

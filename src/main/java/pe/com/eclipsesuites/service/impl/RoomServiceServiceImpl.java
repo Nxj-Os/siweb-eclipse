@@ -33,6 +33,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,11 +42,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Implementación de la carta de room service (flujo S2 del informe):
- * la carta y la comanda no exigen check-in (el QR se integrará luego);
- * el huésped elige la suite de entrega desde el selector. Comanda con
- * precio congelado y descuento atómico de stock, y estado que avanza
- * automáticamente con el tiempo (sin depender del rack).
+ * Implementación de la carta de room service. El acceso del huésped queda
+ * ligado a un check-in vigente y a la suite asignada a esa estadía.
  */
 @Slf4j
 @Service
@@ -84,10 +82,7 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
     @Transactional(readOnly = true)
     public CartaResponseDTO obtenerCarta(String token, String busqueda, Integer idCategoria,
                                          String correoCliente) {
-        Habitacion habitacion = resolverHabitacionPorToken(token);
-        if (habitacion == null) {
-            habitacion = suiteCheckeadaDelCliente(correoCliente);
-        }
+        Habitacion habitacion = resolverSuiteAutorizada(token, correoCliente);
 
         List<CategoriaCartaDTO> categorias = categoriaProductoRepository
                 .findAllByOrderByNombreCategoria()
@@ -110,24 +105,33 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
                 .toList();
 
         return CartaResponseDTO.builder()
-                .numHabitacion(habitacion == null ? null : habitacion.getNumHabitacion())
-                .suitesDisponibles(suitesOcupadas())
+                .numHabitacion(habitacion.getNumHabitacion())
+                .suitesDisponibles(List.of(habitacion.getNumHabitacion()))
                 .categorias(categorias)
                 .productos(productos)
                 .build();
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void validarAcceso(String token, String correoCliente) {
+        resolverSuiteAutorizada(token, correoCliente);
+    }
+
+    @Override
     @Transactional
     public PedidoResponseDTO crearPedido(CrearPedidoRequestDTO request) {
+        return crearPedido(request, null);
+    }
+
+    @Override
+    @Transactional
+    public PedidoResponseDTO crearPedido(CrearPedidoRequestDTO request, String correoCliente) {
         if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
             throw new IllegalArgumentException("El pedido debe incluir al menos un producto");
         }
-        Habitacion habitacion = resolverHabitacionParaPedido(request);
-        if (habitacion == null) {
-            throw new IllegalArgumentException(
-                    "Elige la suite a la que quieres que entreguemos el pedido");
-        }
+        Habitacion habitacion = resolverSuiteAutorizada(
+                request.getToken(), correoCliente, request.getNumHabitacion());
 
         // Consolidar cantidades por producto (el cliente puede repetir ítems).
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
@@ -256,34 +260,28 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
         return construirRespuesta(pedido, null);
     }
 
-    /**
-     * Resuelve la suite del pedido: primero por token de check-in
-     * (cuando se integre el QR) y, sin check-in, por el número de
-     * suite elegido en el selector de la carta.
-     */
-    private Habitacion resolverHabitacionParaPedido(CrearPedidoRequestDTO request) {
-        Habitacion porToken = resolverHabitacionPorToken(request.getToken());
-        if (porToken != null) {
-            return porToken;
+    private Habitacion resolverSuiteAutorizada(String token, String correoCliente) {
+        return resolverSuiteAutorizada(token, correoCliente, null);
+    }
+
+    private Habitacion resolverSuiteAutorizada(String token, String correoCliente,
+                                                String numeroSolicitado) {
+        if (StringUtils.isNotBlank(correoCliente)) {
+            return suiteCheckeadaDelCliente(correoCliente, token, numeroSolicitado);
         }
-        String numHabitacion = StringUtils.trimToEmpty(request.getNumHabitacion());
-        if (!numHabitacion.isEmpty()) {
-            return habitacionRepository.findByNumHabitacion(numHabitacion)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "La suite " + numHabitacion + " no está disponible"));
+
+        Habitacion conQr = resolverHabitacionPorToken(token);
+        if (conQr == null || (StringUtils.isNotBlank(numeroSolicitado)
+                && !numeroSolicitado.trim().equals(conQr.getNumHabitacion()))) {
+            throw new AccesoRoomServiceNoPermitidoException(
+                    "Necesitas un QR de check-in vigente para acceder al room service.");
         }
-        List<String> ocupadas = suitesOcupadas();
-        return ocupadas.isEmpty()
-                ? null
-                : habitacionRepository.findByNumHabitacion(ocupadas.get(0))
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No hay suites disponibles para la entrega"));
+        return conQr;
     }
 
     /**
-     * Suite por token de check-in: {@code null} cuando no hay token
-     * (el QR se integrará después) o el token no corresponde a ninguna
-     * suite vigente.
+     * Suite por token de check-in vigente; un token vacío, expirado o de
+     * una habitación que ya no está ocupada no habilita el servicio.
      */
     private Habitacion resolverHabitacionPorToken(String token) {
         String tokenLimpio = StringUtils.trimToEmpty(token);
@@ -291,34 +289,47 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
             return null;
         }
         return habitacionRepository.findByTokenQrDinamico(tokenLimpio)
+                .filter(habitacion -> "OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack()))
                 .filter(habitacion -> habitacion.getFechaExpiracionToken() == null
                         || habitacion.getFechaExpiracionToken().isAfter(OffsetDateTime.now()))
                 .orElse(null);
     }
 
-    /**
-     * Suite del huésped autenticado: la reserva que ya hizo check-in.
-     * Es la que se precarga en el selector de entrega de la carta.
-     */
-    private Habitacion suiteCheckeadaDelCliente(String correoCliente) {
+    /** Suite del huésped con check-in vigente y sin check-out registrado. */
+    private Habitacion suiteCheckeadaDelCliente(String correoCliente, String token,
+                                                 String numeroSolicitado) {
         if (StringUtils.isBlank(correoCliente)) {
-            return null;
+            throw new AccesoRoomServiceNoPermitidoException(
+                    "Inicia sesión con una estadía que tenga check-in vigente.");
         }
         return reservaEstadiaRepository
                 .findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(correoCliente)
                 .stream()
-                .filter(reserva -> reserva.getEstadoReserva() == EstadoReserva.CHECKED_IN)
+                .filter(this::estadiaRoomServiceVigente)
+                .filter(reserva -> StringUtils.isBlank(token)
+                        || token.trim().equals(reserva.getTokenQr()))
+                .filter(reserva -> StringUtils.isBlank(numeroSolicitado)
+                        || numeroSolicitado.trim().equals(
+                                reserva.getHabitacion().getNumHabitacion()))
                 .map(ReservaEstadia::getHabitacion)
-                .filter(java.util.Objects::nonNull)
                 .findFirst()
-                .orElse(null);
+                .orElseThrow(() -> new AccesoRoomServiceNoPermitidoException(
+                        "No tienes una estadía con check-in vigente para esa habitación o código QR."));
     }
 
-    /** Suites ocupadas para el selector de entrega de la carta. */
-    private List<String> suitesOcupadas() {
-        return habitacionRepository.findByEstadoRack("OCUPADA").stream()
-                .map(Habitacion::getNumHabitacion)
-                .toList();
+    private boolean estadiaRoomServiceVigente(ReservaEstadia reserva) {
+        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN
+                || reserva.getFechaCheckIn() == null
+                || reserva.getFechaCheckOut() != null
+                || reserva.getFechaFin() == null
+                || !reserva.getFechaFin().isAfter(LocalDateTime.now())
+                || reserva.getHabitacion() == null
+                || StringUtils.isBlank(reserva.getTokenQr())) {
+            return false;
+        }
+        Habitacion habitacion = reserva.getHabitacion();
+        return reserva.getTokenQr().equals(habitacion.getTokenQrDinamico())
+                && habitacion.getFechaExpiracionToken().isAfter(OffsetDateTime.now());
     }
 
     private ProductoCartaDTO aProductoCarta(Producto producto) {
