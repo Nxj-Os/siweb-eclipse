@@ -1,6 +1,8 @@
 package pe.com.eclipsesuites.service;
 
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 public interface IReservaService {
 
@@ -31,6 +34,9 @@ public interface IReservaService {
     Set<Integer> listarHabitacionesDisponibles(Integer tipoHabitacionId,
                                                LocalDateTime inicio,
                                                LocalDateTime fin);
+
+    HorarioHabitacionResponseDTO consultarHorarioHabitacion(
+            Integer tipoHabitacionId, Integer habitacionId, LocalDate fecha);
 
     ReservaEstadia crearReserva(String correoCliente, ReservaRequestDTO request);
 
@@ -79,6 +85,12 @@ public interface IReservaService {
     int procesarCheckOutsAutomaticos();
 
     ExtensionEstadia crearExtension(String correoCliente, Long reservaId, Integer modalidadId);
+
+    ExtensionEstadia crearExtensionPersonalizada(String correoCliente, Long reservaId,
+                                                  Integer horasPersonalizadas);
+
+    ExtensionDisponibilidadResponseDTO consultarDisponibilidadExtension(
+            String correoCliente, Long reservaId, Integer modalidadId, Integer horasPersonalizadas);
 
     Optional<ExtensionEstadia> buscarExtensionCliente(Long extensionId, String correoCliente);
 

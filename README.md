@@ -18,7 +18,9 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Reserva confirmada de inmediato mientras no haya pasarela de pago integrada (`app.reserva.pago-directo=true`): sin retención de cinco minutos ni pantalla de cobro. Poniendo `APP_RESERVA_PAGO_DIRECTO=false` vuelve la retención y la validación manual en recepción.
 - Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
 - Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
-- Catálogo de demostración con precios de muestra e inventario aislados en el perfil `demo`.
+- Catálogo de las siete categorías publicadas por Hotel Eclipse, con imágenes locales, tarifas
+  basadas en los precios L-J del sitio y los 39 números de habitación. Las duraciones 4/6/12 horas
+  conservan una tarifa uniforme todos los días.
 - Bloqueo temporal de 3 minutos a partir del quinto fallo para la combinación de IP y usuario/correo.
 - Validación de datos, normalización de correos, rechazo de correo/documento duplicados y respuestas JSON de error.
 - Interfaz de autenticación adaptable a móvil, con fondo del hotel, wizard de registro, transiciones y animaciones breves; respeta `prefers-reduced-motion`.
@@ -43,7 +45,9 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Recuperación de contraseña y controles independientes contra abuso distribuido (los límites actuales viven en memoria).
 - Paneles de trabajo distintos por rol: el portal comparte sidebar y permisos, pero todavía no hay un dashboard propio por rol.
 - Completar facturación/PDF y los reportes que aún no están conectados. Los paneles de rack, check-out, limpieza, averías y stock ya están activos; `ReporteExcelController`, `RoomServiceController` y sus pruebas están en verde.
-- Cargar en PostgreSQL el catálogo, inventario e importes reales del hotel. Los perfiles `demo` y el por defecto siembran un catálogo de demostración (7 suites + la suite 101 de room service) con precios de muestra; sobrescríbelo con los datos reales del hotel.
+- El seed oficial se aplica únicamente cuando no hay habitaciones registradas. En bases existentes
+  se conserva el inventario y sus asociaciones para proteger reservas e historial; la suite técnica
+  101 de room service se excluye del catálogo público y de las tarjetas del asistente.
 - Validar la actualización del esquema sobre una copia de la base PostgreSQL usada por el equipo. Las pruebas automáticas usan H2 y no modifican esa base.
 - Cambiar o eliminar las credenciales de empleados de prueba antes de desplegar.
 - Conectar la cola de derivación del asistente a una pantalla de recepción. Hoy solo se registra `derivo_a_reserva` y el estado de cola en memoria.
@@ -116,7 +120,8 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva pagada. |
 | `GET` | `/cliente/reservas` | Lista las reservas del cliente autenticado. |
 | `GET` | `/cliente/reservas/{id}` | Muestra el estado, habitación, horario y QR de una reserva propia. |
-| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | En demo, retiene y cobra una ampliación después del check-in. |
+| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | En demo, consulta en vivo si el intervalo seleccionado sigue libre y devuelve su precio estimado. |
+| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | En demo, permite al huésped ampliar después del check-in de recepción; las horas personalizadas (1–72) se cotizan proporcionalmente a la tarifa vigente de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Cancela una reserva propia aún pendiente de pago. |
 | `GET` | `/recepcion/reservas` | Bandeja para validar pagos y consultar reservas que esperan check-in. |
 | `POST` | `/recepcion/reservas/check-in` | Valida el token QR y registra el check-in. |

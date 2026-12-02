@@ -44,7 +44,8 @@
                 <div><dt>Habitación</dt><dd th:text="${extension.reserva.habitacion.numHabitacion}">509</dd></div>
                 <div><dt>Desde</dt><dd th:text="${#temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
                 <div><dt>Hasta</dt><dd th:text="${#temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                <div><dt>Duración extra</dt><dd th:text="${extension.modalidadTurno.nombreTurno}">4 horas</dd></div>
+                <div><dt>Duración extra</dt><dd
+                    th:text="${extension.duracionHoras != null ? #numbers.formatDecimal(extension.duracionHoras, 1, 0) + ' horas' : extension.modalidadTurno.nombreTurno}">4 horas</dd></div>
                 <div><dt>Total adicional</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">S/ 0.00</dd></div>
             </dl>
             <form class="hold-payment-form"

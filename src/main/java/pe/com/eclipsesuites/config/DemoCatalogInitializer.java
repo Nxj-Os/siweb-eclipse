@@ -43,41 +43,55 @@ public class DemoCatalogInitializer implements ApplicationRunner, Ordered {
 
     private static final List<DemoSuite> SUITES = List.of(
             new DemoSuite("BASICA", "Suite Básica",
-                    "Una opción clásica y confortable para una estadía breve.",
-                    "/img/suite-romana.webp", (short) 2, List.of("201", "202"),
+                    "Una experiencia diferente, con un toque especial para una estadía inolvidable.",
+                    "/img/habitaciones/suite-basica.webp", (short) 2,
+                    List.of("301", "304", "305", "308", "309", "310", "311", "312",
+                            "403", "404", "405", "406", "408", "503", "504", "505", "506"),
                     List.of(50, 80, 120),
-                    "Wi-Fi|Smart TV|Agua caliente|Frigobar"),
+                    "Cama matrimonial|Smart TV|Frigobar|Agua caliente|Luces psicodélicas"
+                            + "|Espejo pared|Wi-Fi gratis|Ventilador|Netflix"),
             new DemoSuite("JUNIOR", "Suite Junior",
-                    "Un ambiente temático para descansar y relajarse.",
-                    "/img/suite-vip-deluxe.webp", (short) 2, List.of("301", "303"),
+                    "Una habitación que combina sofisticación, confort y un diseño pensado para sorprenderte.",
+                    "/img/habitaciones/suite-junior.webp", (short) 2,
+                    List.of("313", "314", "315", "317", "508"),
                     List.of(60, 90, 140),
-                    "Wi-Fi|Smart TV|Agua caliente|Frigobar|Aire acondicionado"),
+                    "Cama matrimonial|Smart TV|Frigobar|Agua caliente|Luces psicodélicas"
+                            + "|Wi-Fi gratis|Ventilador|Vista a la calle|Sillón tántrico|Netflix"),
             new DemoSuite("PANORAMICA", "Suite Panorámica",
-                    "Disfruta de una vista panorámica al exterior. Incluye cama matrimonial, Smart TV, frigobar, agua caliente, luces psicodélicas, ventilador, espejo de pared, Wi-Fi y videos.",
-                    "/img/suite-galaxia.webp", (short) 2,
+                    "Vive una experiencia única con vistas que inspiran y un ambiente para desconectarte.",
+                    "/img/habitaciones/suite-panoramica.jpg", (short) 2,
                     List.of("302", "316", "318", "402", "502", "509", "510", "512"),
                     List.of(80, 120, 170),
-                    "Vista panorámica|Cama matrimonial|Smart TV|Frigobar|Agua caliente|Luces psicodélicas|Wi-Fi|Ventilador"),
+                    "Cama matrimonial|Smart TV|Frigobar|Agua caliente|Luces psicodélicas"
+                            + "|Wi-Fi gratis|Ventilador|Vista a la calle|Sillón tántrico"
+                            + "|Espejo pared|Butacas y mesa|Netflix"),
             new DemoSuite("ROJA", "Suite Roja",
-                    "Una suite temática con ambientación en tonos rojos.",
-                    "/img/suite-placeholder.svg", (short) 2, List.of("401"),
+                    "Un ambiente intenso y provocador, diseñado para una experiencia atrevida y exclusiva.",
+                    "/img/habitaciones/suite-roja.jpg", (short) 2, List.of("401", "407"),
                     List.of(100, 150, 180),
-                    "Ambientación temática|Smart TV|Frigobar|Agua caliente|Wi-Fi"),
+                    "Cama matrimonial|Smart TV|Frigobar|Agua caliente|Luces psicodélicas"
+                            + "|Wi-Fi gratis|Ventilador|Sillón tántrico|Netflix"),
             new DemoSuite("JACUZZI", "Suite Jacuzzi",
-                    "Una suite privada para disfrutar de un momento de descanso.",
-                    "/img/suite-galaxia.webp", (short) 2, List.of("501"),
+                    "Sumérgete en el lujo y la relajación; cada detalle ofrece una experiencia incomparable.",
+                    "/img/habitaciones/suite-jacuzzi.webp", (short) 2, List.of("303", "306"),
                     List.of(120, 160, 190),
-                    "Jacuzzi privado|Smart TV|Frigobar|Agua caliente|Wi-Fi"),
-            new DemoSuite("SAUNA_JACUZZI", "Sauna con Jacuzzi",
-                    "Un espacio privado con sauna y jacuzzi para una experiencia de relajación completa.",
-                    "/img/suite-placeholder.svg", (short) 2, List.of("601"),
-                    List.of(150, 200, 250),
-                    "Sauna privada|Jacuzzi privado|Smart TV|Frigobar|Wi-Fi"),
+                    "Jacuzzi|Cama matrimonial|Smart TV|Frigobar|Agua caliente"
+                            + "|Luces psicodélicas|Wi-Fi gratis|Ventilador|Netflix"),
             new DemoSuite("PRESIDENCIAL", "Suite Presidencial",
-                    "Una suite de categoría superior para una estadía especial.",
-                    "/img/suite-vip-deluxe.webp", (short) 2, List.of("701"),
+                    "Lujo, amplitud y detalles premium se combinan para brindar momentos memorables.",
+                    "/img/habitaciones/suite-presidencial.jpg", (short) 2,
+                    List.of("409", "410", "411", "412"),
                     List.of(160, 200, 260),
-                    "Jacuzzi privado|Sala de estar|Smart TV|Frigobar|Aire acondicionado|Wi-Fi")
+                    "Jacuzzi|Cama matrimonial|Smart TV|Frigobar|Agua caliente"
+                            + "|Luces psicodélicas|Wi-Fi gratis|Ventilador|Vista a la calle"
+                            + "|Sillón tántrico|Butacas y mesa|Netflix"),
+            new DemoSuite("SAUNA_JACUZZI", "Sauna con Jacuzzi",
+                    "Relájate en un espacio donde el calor y el confort se unen para una experiencia envolvente.",
+                    "/img/habitaciones/sauna-jacuzzi.jpg", (short) 2, List.of("501"),
+                    List.of(150, 200, 250),
+                    "Jacuzzi|Cama matrimonial|Smart TV|Frigobar|Agua caliente"
+                            + "|Luces psicodélicas|Wi-Fi gratis|Ventilador|Sillón tántrico"
+                            + "|Butacas y mesa|Netflix")
     );
 
     private final TipoHabitacionRepository tipoHabitacionRepository;
@@ -88,6 +102,13 @@ public class DemoCatalogInitializer implements ApplicationRunner, Ordered {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        if (habitacionRepository.count() > 0) {
+            actualizarImagenesPublicadas();
+            log.info("Se conserva el inventario existente; el catálogo oficial solo se carga "
+                    + "en bases sin habitaciones. Se actualizaron únicamente las imágenes de suites.");
+            return;
+        }
+
         List<ModalidadTurno> modalidades = List.of(
                 obtenerOCrearModalidad("4 horas", "4.00", LocalTime.of(18, 0),
                         LocalTime.of(22, 0), false),
@@ -103,8 +124,19 @@ public class DemoCatalogInitializer implements ApplicationRunner, Ordered {
             demoSuite.habitaciones().forEach(numero -> crearHabitacionDemo(tipo, numero));
         }
 
-        log.info("Catálogo de demostración listo: {} suites, {} modalidades y precios de muestra.",
+        log.info("Catálogo de demostración listo: {} suites, {} modalidades y tarifas configuradas.",
                 SUITES.size(), modalidades.size());
+    }
+
+    private void actualizarImagenesPublicadas() {
+        for (DemoSuite demoSuite : SUITES) {
+            tipoHabitacionRepository.findByCodTipo(demoSuite.codigo()).ifPresent(tipo -> {
+                if (!demoSuite.imagen().equals(tipo.getGaleriaFotos())) {
+                    tipo.setGaleriaFotos(demoSuite.imagen());
+                    tipoHabitacionRepository.save(tipo);
+                }
+            });
+        }
     }
 
     private ModalidadTurno obtenerOCrearModalidad(String nombre, String duracion,
@@ -180,7 +212,7 @@ public class DemoCatalogInitializer implements ApplicationRunner, Ordered {
         habitacionRepository.save(Habitacion.builder()
                 .tipoHabitacion(tipo)
                 .numHabitacion(numeroHabitacion)
-                .piso((short) 1)
+                .piso(Short.parseShort(numeroHabitacion.substring(0, 1)))
                 .estadoRack("LIBRE")
                 .tokenQrDinamico("demo-" + UUID.randomUUID())
                 .fechaExpiracionToken(ahora.plusYears(1))

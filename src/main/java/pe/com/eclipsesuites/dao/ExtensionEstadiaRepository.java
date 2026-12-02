@@ -9,6 +9,7 @@ import pe.com.eclipsesuites.entity.ExtensionEstadia;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface ExtensionEstadiaRepository extends JpaRepository<ExtensionEstadia, Long> {
@@ -40,6 +41,21 @@ public interface ExtensionEstadiaRepository extends JpaRepository<ExtensionEstad
                                      @Param("fin") LocalDateTime fin,
                                      @Param("estadoPendiente") EstadoExtensionReserva estadoPendiente,
                                      @Param("ahora") OffsetDateTime ahora);
+
+    @Query("""
+            select e from ExtensionEstadia e
+            where e.reserva.habitacion.id = :habitacionId
+              and e.fechaInicio < :fin and e.fechaFin > :inicio
+              and e.estado = :estadoPendiente
+              and e.reservaTemporalHasta > :ahora
+            order by e.fechaInicio asc
+            """)
+    List<ExtensionEstadia> buscarExtensionesPendientesDeHabitacion(
+            @Param("habitacionId") Integer habitacionId,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin,
+            @Param("estadoPendiente") EstadoExtensionReserva estadoPendiente,
+            @Param("ahora") OffsetDateTime ahora);
 
     Optional<ExtensionEstadia> findByIdAndReservaClienteCorreoElectronicoIgnoreCase(
             Long id, String correoElectronico);

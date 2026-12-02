@@ -40,10 +40,12 @@
                 El pago se confirmó. Presenta este código QR al personal al llegar para realizar el check-in.
                 </span>
             </p>
-            <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and demoMode}">
+            <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and (demoMode or pagoDirecto)}"
+               id="reservation-status-copy">
                 Recepción registró tu check-in. Ya puedes pedir room service y solicitar tiempo extra mientras tu estadía siga activa.
             </p>
-            <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and not demoMode}">
+            <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and not demoMode and not pagoDirecto}"
+               id="reservation-status-copy">
                 Recepción validó tu código QR. Ya puedes pedir room service.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CANCELADA'}">
@@ -85,7 +87,9 @@
                    th:hidden="${reserva.estadoReserva.name() != 'CHECKED_IN'}"
                    th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
                 <a class="button button--primary"
-                   th:if="${demoMode and reserva.estadoReserva.name() == 'CHECKED_IN'}"
+                   id="extension-action"
+                   th:if="${demoMode or pagoDirecto}"
+                   th:hidden="${reserva.estadoReserva.name() != 'CHECKED_IN'}"
                    th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">Solicitar tiempo extra</a>
                 <a class="button button--secondary" th:href="@{/cliente/reservas}">Ver mis reservas</a>
                 <a class="button button--secondary" th:href="@{/catalogo}">Volver a suites</a>

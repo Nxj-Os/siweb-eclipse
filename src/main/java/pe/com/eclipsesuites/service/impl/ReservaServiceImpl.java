@@ -17,6 +17,8 @@ import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
@@ -32,10 +34,12 @@ import pe.com.eclipsesuites.entity.TipoHabitacion;
 import pe.com.eclipsesuites.service.IReservaService;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -51,6 +55,8 @@ public class ReservaServiceImpl implements IReservaService {
     private static final List<EstadoReserva> ESTADOS_QUE_OCUPAN_HABITACION =
             List.of(EstadoReserva.CONFIRMADA, EstadoReserva.CHECKED_IN);
     private static final int MINUTOS_PARA_PAGAR = 5;
+    private static final int MAX_HORAS_PERSONALIZADAS = 72;
+    private static final int HORAS_TARIFA_ESTANDAR = 4;
 
     private final ClienteRepository clienteRepository;
     private final TipoHabitacionRepository tipoHabitacionRepository;
@@ -76,7 +82,7 @@ public class ReservaServiceImpl implements IReservaService {
     @Override
     @Transactional(readOnly = true)
     public List<TipoHabitacion> listarTiposHabitacion() {
-        return tipoHabitacionRepository.findAll();
+        return tipoHabitacionRepository.findAllByCodTipoNot("SUITE-DEMO");
     }
 
     @Override
@@ -116,14 +122,80 @@ public class ReservaServiceImpl implements IReservaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public HorarioHabitacionResponseDTO consultarHorarioHabitacion(
+            Integer tipoHabitacionId, Integer habitacionId, LocalDate fecha) {
+        Habitacion habitacion = habitacionRepository.findById(habitacionId)
+                .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
+        if (habitacion.getTipoHabitacion() == null
+                || !habitacion.getTipoHabitacion().getId().equals(tipoHabitacionId)) {
+            throw new IllegalArgumentException("La habitación no pertenece a la suite seleccionada.");
+        }
+
+        LocalDateTime inicioDia = fecha.atStartOfDay();
+        LocalDateTime finDia = inicioDia.plusDays(1);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        List<ReservaEstadia> reservas = reservaEstadiaRepository
+                .buscarOcupacionClientePorHabitacion(habitacionId,
+                        ESTADOS_QUE_OCUPAN_HABITACION, EstadoReserva.PENDIENTE_PAGO,
+                        inicioDia, finDia, ahora);
+        List<ExtensionEstadia> extensiones = extensionEstadiaRepository
+                .buscarExtensionesPendientesDeHabitacion(habitacionId, inicioDia, finDia,
+                        EstadoExtensionReserva.PENDIENTE_PAGO, ahora);
+        boolean estadoRackBloqueado = habitacion.getEstadoRack() == null
+                || !(habitacion.getEstadoRack().equalsIgnoreCase("LIBRE")
+                || habitacion.getEstadoRack().equalsIgnoreCase("DISPONIBLE")
+                || habitacion.getEstadoRack().equalsIgnoreCase("OCUPADA"));
+        LocalDateTime ahoraLocal = LocalDateTime.now();
+        List<HorarioHabitacionResponseDTO.FranjaHoraria> horas = new ArrayList<>(24);
+        for (int hora = 0; hora < 24; hora++) {
+            LocalDateTime inicioHora = fecha.atTime(hora, 0);
+            LocalDateTime finHora = inicioHora.plusHours(1);
+            boolean ocupada = reservas.stream().anyMatch(reserva ->
+                    reserva.getFechaInicio().isBefore(finHora)
+                            && reserva.getFechaFin().isAfter(inicioHora))
+                    || extensiones.stream().anyMatch(extension ->
+                    extension.getFechaInicio().isBefore(finHora)
+                            && extension.getFechaFin().isAfter(inicioHora));
+            String estado = inicioHora.isBefore(ahoraLocal) ? "PASADA"
+                    : estadoRackBloqueado ? "NO_DISPONIBLE"
+                    : ocupada ? "OCUPADA" : "DISPONIBLE";
+            horas.add(new HorarioHabitacionResponseDTO.FranjaHoraria(hora, estado));
+        }
+        return new HorarioHabitacionResponseDTO(
+                habitacion.getId(), habitacion.getNumHabitacion(), fecha, horas);
+    }
+
+    @Override
     @Transactional
     public ReservaEstadia crearReserva(String correoCliente, ReservaRequestDTO request) {
         var cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(correoCliente)
                 .orElseThrow(() -> new IllegalStateException("No se encontró el cliente de la sesión."));
         TipoHabitacion tipo = tipoHabitacionRepository.findById(request.getTipoHabitacionId())
                 .orElseThrow(() -> new IllegalArgumentException("La suite seleccionada no existe."));
-        ModalidadTurno modalidad = modalidadTurnoRepository.findById(request.getModalidadId())
-                .orElseThrow(() -> new IllegalArgumentException("La duración seleccionada no existe."));
+        LocalDateTime inicio = calcularInicio(request.getFechaReserva(), request.getHoraInicio());
+        validarFechaFutura(inicio);
+        ModalidadTurno modalidad;
+        BigDecimal duracionHoras;
+        BigDecimal montoTotal;
+        TarifaHabitacion tarifa;
+        if (request.isDuracionPersonalizada()) {
+            validarHorasPersonalizadas(request.getHorasPersonalizadas());
+            modalidad = buscarModalidadEstandar4Horas();
+            duracionHoras = BigDecimal.valueOf(request.getHorasPersonalizadas());
+            tarifa = buscarTarifa(tipo.getId(), modalidad.getId(), inicio.toLocalDate());
+            montoTotal = calcularPrecioPersonalizado(tarifa, duracionHoras);
+        } else {
+            if (request.getModalidadId() == null) {
+                throw new IllegalArgumentException("Selecciona una duración para la reserva.");
+            }
+            modalidad = modalidadTurnoRepository.findById(request.getModalidadId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "La duración seleccionada no existe."));
+            duracionHoras = modalidad.getDuracionHoras();
+            tarifa = buscarTarifa(tipo.getId(), modalidad.getId(), inicio.toLocalDate());
+            montoTotal = tarifa.getPrecioEstadiaBase();
+        }
         Habitacion habitacion = habitacionRepository.findByIdForUpdate(request.getHabitacionId())
                 .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
 
@@ -131,10 +203,7 @@ public class ReservaServiceImpl implements IReservaService {
             throw new IllegalArgumentException("La habitación no pertenece a la suite seleccionada.");
         }
         validarCapacidad(tipo, request.getCantidadPersonas());
-        LocalDateTime inicio = calcularInicio(request.getFechaReserva(), request.getHoraInicio());
-        LocalDateTime fin = calcularFin(inicio, modalidad);
-        validarFechaFutura(inicio);
-        TarifaHabitacion tarifa = buscarTarifa(tipo.getId(), modalidad.getId(), inicio.toLocalDate());
+        LocalDateTime fin = calcularFin(inicio, duracionHoras);
         validarDisponibilidad(habitacion, inicio, fin);
 
         ReservaEstadia reserva = ReservaEstadia.builder()
@@ -142,10 +211,11 @@ public class ReservaServiceImpl implements IReservaService {
                 .tipoHabitacion(tipo)
                 .habitacion(habitacion)
                 .modalidadTurno(modalidad)
+                .duracionHoras(duracionHoras)
                 .fechaInicio(inicio)
                 .fechaFin(fin)
                 .cantidadPersonas(request.getCantidadPersonas())
-                .montoTotal(tarifa.getPrecioEstadiaBase())
+                .montoTotal(montoTotal)
                 .metodoPago(MetodoPagoReserva.EFECTIVO)
                 .estadoReserva(pagoDirecto ? EstadoReserva.CONFIRMADA
                         : EstadoReserva.PENDIENTE_PAGO)
@@ -402,40 +472,146 @@ public class ReservaServiceImpl implements IReservaService {
     @Transactional
     public ExtensionEstadia crearExtension(String correoCliente, Long reservaId,
                                             Integer modalidadId) {
-        if (!demoMode) {
-            throw new IllegalStateException("Las ampliaciones de estadía solo están disponibles en modo demo.");
-        }
+        return crearExtension(correoCliente, reservaId, modalidadId, null);
+    }
+
+    @Override
+    @Transactional
+    public ExtensionEstadia crearExtensionPersonalizada(String correoCliente, Long reservaId,
+                                                         Integer horasPersonalizadas) {
+        return crearExtension(correoCliente, reservaId, null, horasPersonalizadas);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ExtensionDisponibilidadResponseDTO consultarDisponibilidadExtension(
+            String correoCliente, Long reservaId, Integer modalidadId,
+            Integer horasPersonalizadas) {
+        validarExtensionHabilitada();
         ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
-        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN) {
-            throw new IllegalStateException("Solo puedes pedir tiempo extra después del check-in.");
-        }
-        if (reserva.getFechaFin().isBefore(LocalDateTime.now())) {
-            throw new IllegalStateException("La estadía ya terminó y no se puede ampliar.");
-        }
-        ModalidadTurno modalidad = modalidadTurnoRepository.findById(modalidadId)
-                .orElseThrow(() -> new IllegalArgumentException("La duración seleccionada no existe."));
+        ExtensionCalculo calculo = calcularExtension(reserva, modalidadId, horasPersonalizadas);
+        boolean disponible = habitacionDisponibleParaExtension(reserva.getHabitacion(), reserva,
+                calculo.fechaInicio(), calculo.fechaFin());
+        return new ExtensionDisponibilidadResponseDTO(disponible, calculo.fechaInicio(),
+                calculo.fechaFin(), calculo.montoTotal(),
+                disponible ? "La habitación está libre para este horario."
+                        : "La habitación ya está reservada en ese horario. Prueba una duración menor.");
+    }
+
+    private ExtensionEstadia crearExtension(String correoCliente, Long reservaId,
+                                             Integer modalidadId, Integer horasPersonalizadas) {
+        validarExtensionHabilitada();
+        ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
+        ExtensionCalculo calculo = calcularExtension(reserva, modalidadId, horasPersonalizadas);
         Habitacion habitacion = habitacionRepository.findByIdForUpdate(reserva.getHabitacion().getId())
                 .orElseThrow(() -> new IllegalStateException("La habitación de la reserva ya no existe."));
-        LocalDateTime inicio = reserva.getFechaFin();
-        LocalDateTime fin = calcularFin(inicio, modalidad);
-        TarifaHabitacion tarifa = buscarTarifa(
-                reserva.getTipoHabitacion().getId(), modalidad.getId(), inicio.toLocalDate());
-        if (!habitacionDisponibleParaExtension(habitacion, reserva, inicio, fin)) {
+        if (!habitacionDisponibleParaExtension(habitacion, reserva,
+                calculo.fechaInicio(), calculo.fechaFin())) {
             throw new IllegalStateException("La habitación ya está reservada después de tu horario.");
         }
 
         ExtensionEstadia extension = ExtensionEstadia.builder()
                 .reserva(reserva)
-                .modalidadTurno(modalidad)
-                .fechaInicio(inicio)
-                .fechaFin(fin)
-                .montoTotal(tarifa.getPrecioEstadiaBase())
+                .modalidadTurno(calculo.modalidad())
+                .duracionHoras(calculo.duracionHoras())
+                .fechaInicio(calculo.fechaInicio())
+                .fechaFin(calculo.fechaFin())
+                .montoTotal(calculo.montoTotal())
                 .metodoPago(MetodoPagoReserva.EFECTIVO)
                 .estado(EstadoExtensionReserva.PENDIENTE_PAGO)
                 .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(MINUTOS_PARA_PAGAR))
                 .fechaCreacion(LocalDateTime.now())
                 .build();
+        if (!demoMode && pagoDirecto) {
+            MetodoPagoReserva metodoPago = reserva.getMetodoPago() == null
+                    ? MetodoPagoReserva.EFECTIVO : reserva.getMetodoPago();
+            aplicarExtension(extension, reserva, habitacion, metodoPago);
+        }
         return extensionEstadiaRepository.save(extension);
+    }
+
+    private ExtensionCalculo calcularExtension(ReservaEstadia reserva, Integer modalidadId,
+                                                Integer horasPersonalizadas) {
+        if ((modalidadId == null) == (horasPersonalizadas == null)) {
+            throw new IllegalArgumentException("Selecciona una duración válida.");
+        }
+        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN) {
+            throw new IllegalStateException("Solo puedes pedir tiempo extra después del check-in.");
+        }
+        if (reserva.getFechaFin() == null || reserva.getFechaFin().isBefore(LocalDateTime.now())) {
+            throw new IllegalStateException("La estadía ya terminó y no se puede ampliar.");
+        }
+        if (reserva.getHabitacion() == null || reserva.getTipoHabitacion() == null) {
+            throw new IllegalStateException("La reserva no tiene una habitación disponible para ampliar.");
+        }
+
+        LocalDateTime inicio = reserva.getFechaFin();
+        ModalidadTurno modalidad;
+        BigDecimal duracionHoras;
+        BigDecimal montoTotal;
+        if (horasPersonalizadas != null) {
+            validarHorasPersonalizadas(horasPersonalizadas);
+            ModalidadTurno modalidadTarifa = buscarModalidadEstandar4Horas();
+            TarifaHabitacion tarifa = buscarTarifa(
+                    reserva.getTipoHabitacion().getId(), modalidadTarifa.getId(),
+                    inicio.toLocalDate());
+            modalidad = modalidadTarifa;
+            duracionHoras = BigDecimal.valueOf(horasPersonalizadas);
+            montoTotal = calcularPrecioPersonalizado(tarifa, duracionHoras);
+        } else {
+            modalidad = modalidadTurnoRepository.findById(modalidadId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "La duración seleccionada no existe."));
+            TarifaHabitacion tarifa = buscarTarifa(
+                    reserva.getTipoHabitacion().getId(), modalidad.getId(), inicio.toLocalDate());
+            duracionHoras = modalidad.getDuracionHoras();
+            montoTotal = tarifa.getPrecioEstadiaBase();
+        }
+        LocalDateTime fin = calcularFin(inicio, duracionHoras);
+        return new ExtensionCalculo(modalidad, duracionHoras, montoTotal, inicio, fin);
+    }
+
+    private void validarExtensionHabilitada() {
+        if (!demoMode && !pagoDirecto) {
+            throw new IllegalStateException(
+                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
+        }
+    }
+
+    private void validarHorasPersonalizadas(Integer horas) {
+        if (horas == null || horas < 1 || horas > MAX_HORAS_PERSONALIZADAS) {
+            throw new IllegalArgumentException(
+                    "Elige una duración personalizada entre 1 y 72 horas.");
+        }
+    }
+
+    private ModalidadTurno buscarModalidadEstandar4Horas() {
+        return modalidadTurnoRepository.findAll().stream()
+                .filter(item -> item.getDuracionHoras() != null
+                        && item.getDuracionHoras()
+                        .compareTo(BigDecimal.valueOf(HORAS_TARIFA_ESTANDAR)) == 0)
+                .min(Comparator.comparing(ModalidadTurno::getId))
+                .orElseThrow(() -> new IllegalStateException(
+                        "No está configurada la tarifa estándar de 4 horas."));
+    }
+
+    private BigDecimal calcularPrecioPersonalizado(TarifaHabitacion tarifa,
+                                                   BigDecimal duracionHoras) {
+        return tarifa.getPrecioEstadiaBase().multiply(duracionHoras)
+                .divide(BigDecimal.valueOf(HORAS_TARIFA_ESTANDAR), 2, RoundingMode.HALF_UP);
+    }
+
+    private LocalDateTime calcularFin(LocalDateTime inicio, BigDecimal duracionHoras) {
+        if (duracionHoras == null || duracionHoras.signum() <= 0) {
+            throw new IllegalStateException("La duración seleccionada no es válida.");
+        }
+        int minutos = duracionHoras.multiply(BigDecimal.valueOf(60)).intValueExact();
+        return inicio.plusMinutes(minutos);
+    }
+
+    private record ExtensionCalculo(ModalidadTurno modalidad, BigDecimal duracionHoras,
+                                    BigDecimal montoTotal, LocalDateTime fechaInicio,
+                                    LocalDateTime fechaFin) {
     }
 
     @Override
@@ -468,13 +644,23 @@ public class ReservaServiceImpl implements IReservaService {
             throw new IllegalStateException("La habitación ya está reservada después de tu horario.");
         }
 
+        aplicarExtension(extension, reserva, habitacion, metodoPago);
+        return extensionEstadiaRepository.save(extension);
+    }
+
+    private void aplicarExtension(ExtensionEstadia extension, ReservaEstadia reserva,
+                                  Habitacion habitacion, MetodoPagoReserva metodoPago) {
         extension.setMetodoPago(metodoPago);
         extension.setEstado(EstadoExtensionReserva.CONFIRMADA);
-        extension.setReservaTemporalHasta(null);
+        extension.setReservaTemporalHasta(OffsetDateTime.now().minusSeconds(1));
         reserva.setFechaFin(extension.getFechaFin());
         reserva.setMontoTotal(reserva.getMontoTotal().add(extension.getMontoTotal()));
+        if (reserva.getTokenQr() != null
+                && reserva.getTokenQr().equals(habitacion.getTokenQrDinamico())) {
+            habitacion.setFechaExpiracionToken(extension.getFechaFin()
+                    .atZone(ZoneId.systemDefault()).toOffsetDateTime());
+        }
         reservaEstadiaRepository.save(reserva);
-        return extensionEstadiaRepository.save(extension);
     }
 
     @Scheduled(fixedDelay = 10_000)
@@ -569,9 +755,10 @@ public class ReservaServiceImpl implements IReservaService {
     }
 
     private boolean estaDisponible(Habitacion habitacion, LocalDateTime inicio, LocalDateTime fin) {
-        if (habitacion.getEstadoRack() == null
-                || !(habitacion.getEstadoRack().equalsIgnoreCase("LIBRE")
-                || habitacion.getEstadoRack().equalsIgnoreCase("DISPONIBLE"))) {
+        String estadoRack = habitacion.getEstadoRack();
+        if (estadoRack == null || !(estadoRack.equalsIgnoreCase("LIBRE")
+                || estadoRack.equalsIgnoreCase("DISPONIBLE")
+                || estadoRack.equalsIgnoreCase("OCUPADA"))) {
             return false;
         }
         return !tieneCruceActivo(habitacion.getId(), inicio, fin);
@@ -585,9 +772,12 @@ public class ReservaServiceImpl implements IReservaService {
     private boolean habitacionDisponibleParaExtension(Habitacion habitacion, ReservaEstadia reserva,
                                                        LocalDateTime inicio, LocalDateTime fin,
                                                        Long extensionExcluir) {
-        if (habitacion.getEstadoRack() == null
-                || !(habitacion.getEstadoRack().equalsIgnoreCase("LIBRE")
-                || habitacion.getEstadoRack().equalsIgnoreCase("DISPONIBLE"))) {
+        String estadoRack = habitacion.getEstadoRack();
+        boolean suiteOcupadaPorEstaReserva = "OCUPADA".equalsIgnoreCase(estadoRack)
+                && reserva.getHabitacion() != null
+                && Objects.equals(reserva.getHabitacion().getId(), habitacion.getId());
+        if (estadoRack == null || !(estadoRack.equalsIgnoreCase("LIBRE")
+                || estadoRack.equalsIgnoreCase("DISPONIBLE") || suiteOcupadaPorEstaReserva)) {
             return false;
         }
         if (reservaEstadiaRepository.existeCruceActivo(habitacion.getId(), inicio, fin,

@@ -24,7 +24,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.com.eclipsesuites.dto.request.ExtensionReservaRequestDTO;
 import pe.com.eclipsesuites.dto.request.PagoReservaRequestDTO;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
+import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.ModalidadTurno;
@@ -45,6 +48,7 @@ import java.util.Set;
 public class ClienteReservaController {
 
     public record EstadoReservaVista(String estado) {}
+    private record ExtensionSeleccion(Integer modalidadId, Integer horasPersonalizadas) {}
 
     private static final List<MetodoPagoReserva> METODOS_PAGO =
             List.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
@@ -78,17 +82,27 @@ public class ClienteReservaController {
             @RequestParam Integer tipoHabitacionId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaReserva,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime horaInicio,
-            @RequestParam Integer modalidadId) {
-        ModalidadTurno modalidad = reservaService.listarModalidades().stream()
-                .filter(item -> item.getId().equals(modalidadId))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
-        int minutos = modalidad.getDuracionHoras().multiply(java.math.BigDecimal.valueOf(60))
-                .intValueExact();
+            @RequestParam(required = false) Integer modalidadId,
+            @RequestParam(required = false) Integer horasPersonalizadas) {
+        int minutos = calcularMinutosReserva(modalidadId, horasPersonalizadas);
         LocalDateTime inicio = fechaReserva.atTime(horaInicio);
         try {
             return reservaService.listarHabitacionesDisponibles(
                     tipoHabitacionId, inicio, inicio.plusMinutes(minutos));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
+    @GetMapping("/ocupacion-horaria")
+    @ResponseBody
+    public HorarioHabitacionResponseDTO ocupacionHoraria(
+            @RequestParam Integer tipoHabitacionId,
+            @RequestParam Integer habitacionId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaReserva) {
+        try {
+            return reservaService.consultarHorarioHabitacion(
+                    tipoHabitacionId, habitacionId, fechaReserva);
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
         }
@@ -194,17 +208,43 @@ public class ClienteReservaController {
 
     @GetMapping("/{id}/extensiones/nueva")
     public String nuevaExtension(@PathVariable Long id, Authentication authentication, Model model) {
-        if (!demoMode) {
+        if (!demoMode && !pagoDirecto) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Las ampliaciones están habilitadas únicamente en modo demo.");
+                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
         }
         ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (reserva.getEstadoReserva()
+                != EstadoReserva.CHECKED_IN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "La ampliación está disponible después del check-in de recepción.");
+        }
         model.addAttribute("reserva", reserva);
         model.addAttribute("modalidades", reservaService.listarModalidades());
         model.addAttribute("extensionRequest", new ExtensionReservaRequestDTO());
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/extension-reserva";
+    }
+
+    @GetMapping("/{id}/extensiones/disponibilidad")
+    @ResponseBody
+    public ExtensionDisponibilidadResponseDTO disponibilidadExtension(
+            @PathVariable Long id,
+            @RequestParam String modalidadId,
+            @RequestParam(required = false) Integer horasPersonalizadas,
+            Authentication authentication) {
+        String correoCliente = authentication.getName();
+        if (reservaService.buscarReservaCliente(id, correoCliente).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        try {
+            ExtensionSeleccion seleccion = seleccionarExtension(modalidadId, horasPersonalizadas);
+            return reservaService.consultarDisponibilidadExtension(correoCliente, id,
+                    seleccion.modalidadId(), seleccion.horasPersonalizadas());
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
     }
 
     @PostMapping("/{id}/extensiones")
@@ -214,18 +254,47 @@ public class ClienteReservaController {
                                  BindingResult bindingResult,
                                  Authentication authentication,
                                  RedirectAttributes redirectAttributes) {
+        if (!demoMode && !pagoDirecto) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
+        }
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
                     "Selecciona la duración adicional.");
             return "redirect:/cliente/reservas/" + id + "/extensiones/nueva";
         }
         try {
-            ExtensionEstadia extension = reservaService.crearExtension(
-                    authentication.getName(), id, request.getModalidadId());
+            ExtensionSeleccion seleccion = seleccionarExtension(
+                    request.getModalidadId(), request.getHorasPersonalizadas());
+            ExtensionEstadia extension = seleccion.horasPersonalizadas() == null
+                    ? reservaService.crearExtension(authentication.getName(), id,
+                    seleccion.modalidadId())
+                    : reservaService.crearExtensionPersonalizada(authentication.getName(), id,
+                    seleccion.horasPersonalizadas());
+            if (!demoMode && pagoDirecto) {
+                return "redirect:/cliente/reservas/" + id;
+            }
             return "redirect:/cliente/reservas/extensiones/" + extension.getId() + "/pago";
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
             return "redirect:/cliente/reservas/" + id + "/extensiones/nueva";
+        }
+    }
+
+    private ExtensionSeleccion seleccionarExtension(String modalidadId,
+                                                      Integer horasPersonalizadas) {
+        if ("personalizada".equals(modalidadId)) {
+            if (horasPersonalizadas == null || horasPersonalizadas < 1
+                    || horasPersonalizadas > 72) {
+                throw new IllegalArgumentException(
+                        "Elige una duración personalizada entre 1 y 72 horas.");
+            }
+            return new ExtensionSeleccion(null, horasPersonalizadas);
+        }
+        try {
+            return new ExtensionSeleccion(Integer.valueOf(modalidadId), null);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("La duración seleccionada no es válida.");
         }
     }
 
@@ -244,6 +313,7 @@ public class ClienteReservaController {
         model.addAttribute("metodosPago", METODOS_PAGO);
         model.addAttribute("pago", new PagoReservaRequestDTO());
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         model.addAttribute("extensionExpirada",
                 extension.getEstado() == EstadoExtensionReserva.EXPIRADA);
         return "cliente/extension-pago";
@@ -275,6 +345,7 @@ public class ClienteReservaController {
         model.addAttribute("reservas",
                 reservaService.listarReservasCliente(authentication.getName()));
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/mis-reservas";
     }
 
@@ -317,17 +388,28 @@ public class ClienteReservaController {
         if (request.getHoraInicio() == null) {
             request.setHoraInicio(LocalTime.of(18, 0));
         }
-        if (request.getModalidadId() == null && !modalidades.isEmpty()) {
+        if (!request.isDuracionPersonalizada()
+                && request.getModalidadId() == null && !modalidades.isEmpty()) {
             request.setModalidadId(modalidades.get(0).getId());
         }
         Set<Integer> disponibles = Set.of();
-        ModalidadTurno modalidad = modalidades.stream()
-                .filter(item -> item.getId().equals(request.getModalidadId()))
-                .findFirst().orElse(null);
-        if (modalidad != null) {
+        int minutos = 0;
+        if (request.isDuracionPersonalizada()
+                && request.getHorasPersonalizadas() != null
+                && request.getHorasPersonalizadas() >= 1
+                && request.getHorasPersonalizadas() <= 72) {
+            minutos = request.getHorasPersonalizadas() * 60;
+        } else if (!request.isDuracionPersonalizada()) {
+            ModalidadTurno modalidad = modalidades.stream()
+                    .filter(item -> item.getId().equals(request.getModalidadId()))
+                    .findFirst().orElse(null);
+            if (modalidad != null) {
+                minutos = modalidad.getDuracionHoras()
+                        .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
+            }
+        }
+        if (minutos > 0) {
             LocalDateTime inicio = request.getFechaReserva().atTime(request.getHoraInicio());
-            int minutos = modalidad.getDuracionHoras()
-                    .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
             disponibles = reservaService.listarHabitacionesDisponibles(
                     tipo.getId(), inicio, inicio.plusMinutes(minutos));
         }
@@ -340,6 +422,27 @@ public class ClienteReservaController {
         model.addAttribute("tarifas", reservaService.listarTarifas());
         model.addAttribute("fechaMinima", LocalDate.now());
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
+    }
+
+    private int calcularMinutosReserva(Integer modalidadId, Integer horasPersonalizadas) {
+        if ((modalidadId == null) == (horasPersonalizadas == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Selecciona una duración válida.");
+        }
+        if (horasPersonalizadas != null) {
+            if (horasPersonalizadas < 1 || horasPersonalizadas > 72) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "La duración personalizada debe ser de 1 a 72 horas.");
+            }
+            return horasPersonalizadas * 60;
+        }
+        ModalidadTurno modalidad = reservaService.listarModalidades().stream()
+                .filter(item -> item.getId().equals(modalidadId))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        return modalidad.getDuracionHoras()
+                .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
     }
 
 }

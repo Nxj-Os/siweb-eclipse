@@ -3,6 +3,7 @@
 
     const tarjeta = document.getElementById('reservation-confirmation');
     const enlaceRoomService = document.getElementById('room-service-action');
+    const enlaceExtension = document.getElementById('extension-action');
     const estadoListo = document.getElementById('room-service-ready');
     if (!tarjeta || !enlaceRoomService || !estadoListo
         || tarjeta.dataset.estado !== 'CONFIRMADA') return;
@@ -26,14 +27,16 @@
                 tarjeta.querySelector('h1').textContent = 'Check-in completado';
                 const descripcion = document.getElementById('reservation-status-copy');
                 if (descripcion) {
-                    descripcion.textContent =
-                        'Recepción registró tu check-in. Ya puedes pedir room service.';
+                    descripcion.textContent = enlaceExtension
+                        ? 'Recepción registró tu check-in. Ya puedes pedir room service y solicitar tiempo extra.'
+                        : 'Recepción registró tu check-in. Ya puedes pedir room service.';
                 }
                 const estado = tarjeta.querySelector('.status-pill');
                 estado.textContent = 'Check-in realizado';
                 estado.classList.remove('status-pill--confirmada');
                 estado.classList.add('status-pill--checked_in');
                 enlaceRoomService.hidden = false;
+                if (enlaceExtension) enlaceExtension.hidden = false;
                 estadoListo.hidden = false;
                 window.clearInterval(temporizador);
             } else if (datos.estado !== 'CONFIRMADA') {

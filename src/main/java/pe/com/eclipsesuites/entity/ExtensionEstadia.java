@@ -44,6 +44,9 @@ public class ExtensionEstadia {
     @ToString.Exclude
     private ModalidadTurno modalidadTurno;
 
+    @Column(name = "duracion_horas", precision = 4, scale = 2)
+    private BigDecimal duracionHoras;
+
     @Column(name = "fecha_inicio", nullable = false)
     private LocalDateTime fechaInicio;
 

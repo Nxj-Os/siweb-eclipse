@@ -103,7 +103,8 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET/POST` | `/cliente/reservas/{id}/pago` y `/pagar` | Requiere rol `CLIENTE`; muestra la cuenta regresiva y simula pago solo en demo cuando existe una reserva pendiente. |
 | `GET` | `/cliente/reservas/{id}/qr` | Requiere rol `CLIENTE`; entrega el QR de una reserva propia pagada. |
 | `GET` | `/cliente/reservas` y `/cliente/reservas/{id}` | Requiere rol `CLIENTE`; lista y muestra únicamente las reservas del cliente autenticado. |
-| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Requiere rol `CLIENTE`; en demo permite solicitar y pagar una ampliación tras check-in. |
+| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | Requiere rol `CLIENTE`; consulta en demo la disponibilidad y el precio del intervalo de ampliación. |
+| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Requiere rol `CLIENTE`; en demo permite ampliar tras check-in, con duraciones personalizadas cotizadas desde la tarifa de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Requiere rol `CLIENTE`; permite cancelar una reserva pendiente propia. |
 | `GET` | `/recepcion/reservas` | Requiere rol `RECEPCION` o `ADMIN`; lista pagos pendientes y reservas que esperan check-in. |
 | `POST` | `/recepcion/reservas/check-in` | Requiere rol `RECEPCION` o `ADMIN`; valida el token QR y registra el ingreso. |
@@ -157,7 +158,11 @@ En `/api/**`, los errores de autenticación/autorización tienen respuestas JSON
 
 `GET /api/catalogo/disponibilidad` es la versión pública de la consulta de disponibilidad y usa `DisponibilidadRateLimiter` (30 solicitudes por minuto e IP) para evitar abuso. La API no requiere CSRF porque solo expone lecturas GET.
 
-En el perfil `demo`, `DemoCatalogInitializer` carga siete suites con las tarifas oficiales, amenidades y 16 habitaciones. Los datos se actualizan de forma idempotente al arrancar.
+En una base sin habitaciones, `DemoCatalogInitializer` carga las siete categorías públicas del hotel,
+sus amenidades, imágenes locales, tarifas L-J (aplicadas todos los días por decisión de producto) y
+los 39 números publicados. Si ya hay inventario, el inicializador no reasigna ni elimina habitaciones.
+La suite técnica 101 que crea `RoomServiceDataInitializer` permanece disponible para probar room service,
+pero se excluye del catálogo público, la reserva y las tarjetas del asistente.
 
 ### Registro de cliente
 

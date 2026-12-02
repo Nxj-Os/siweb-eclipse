@@ -19,6 +19,7 @@ import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
@@ -94,7 +95,7 @@ class ReservaServiceTest {
         Habitacion habitacion = Habitacion.builder()
                 .id(27)
                 .tipoHabitacion(tipo)
-                .estadoRack("LIBRE")
+                .estadoRack("OCUPADA")
                 .build();
         TarifaHabitacion tarifa = TarifaHabitacion.builder()
                 .id(new TarifaHabitacionPK(3, 5))
@@ -131,17 +132,107 @@ class ReservaServiceTest {
     }
 
     @Test
+    void crearReservaPersonalizadaCalculaPrecioYSalidaDesdeLasCuatroHoras() {
+        Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        ReservaRequestDTO solicitud = request(3, 27, null, FECHA_FUTURA, 2);
+        solicitud.setDuracionPersonalizada(true);
+        solicitud.setHorasPersonalizadas(5);
+        when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
+                .thenReturn(Optional.of(cliente));
+        when(tipoHabitacionRepository.findById(3)).thenReturn(Optional.of(tipo));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+        when(reservaEstadiaRepository.save(any(ReservaEstadia.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ReservaEstadia reserva = reservaService.crearReserva("ana@example.com", solicitud);
+
+        assertEquals(new BigDecimal("5"), reserva.getDuracionHoras());
+        assertEquals(FECHA_FUTURA.atTime(23, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("100.00"), reserva.getMontoTotal());
+    }
+
+    @Test
+    void calendarioDeHabitacionMuestraLasHorasOcupadasYLibres() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("509")
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("OCUPADA")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .fechaInicio(FECHA_FUTURA.atTime(18, 30))
+                .fechaFin(FECHA_FUTURA.atTime(20, 30))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        ExtensionEstadia extension = ExtensionEstadia.builder()
+                .fechaInicio(FECHA_FUTURA.atTime(21, 0))
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .estado(EstadoExtensionReserva.PENDIENTE_PAGO)
+                .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(5))
+                .build();
+        when(habitacionRepository.findById(27)).thenReturn(Optional.of(habitacion));
+        when(reservaEstadiaRepository.buscarOcupacionClientePorHabitacion(
+                eq(27), any(), eq(EstadoReserva.PENDIENTE_PAGO),
+                eq(FECHA_FUTURA.atStartOfDay()), eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                any(OffsetDateTime.class))).thenReturn(List.of(reserva));
+        when(extensionEstadiaRepository.buscarExtensionesPendientesDeHabitacion(
+                eq(27), eq(FECHA_FUTURA.atStartOfDay()),
+                eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                eq(EstadoExtensionReserva.PENDIENTE_PAGO), any(OffsetDateTime.class)))
+                .thenReturn(List.of(extension));
+
+        HorarioHabitacionResponseDTO calendario = reservaService.consultarHorarioHabitacion(
+                3, 27, FECHA_FUTURA);
+
+        assertEquals(24, calendario.horas().size());
+        assertEquals("OCUPADA", calendario.horas().get(18).estado());
+        assertEquals("OCUPADA", calendario.horas().get(19).estado());
+        assertEquals("OCUPADA", calendario.horas().get(20).estado());
+        assertEquals("OCUPADA", calendario.horas().get(21).estado());
+        assertEquals("DISPONIBLE", calendario.horas().get(22).estado());
+    }
+
+    @Test
     void crearReservaRechazaCantidadMayorALaCapacidad() {
         TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("125.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
         when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
                 .thenReturn(Optional.of(Cliente.builder().correoElectronico("ana@example.com").build()));
         when(tipoHabitacionRepository.findById(3)).thenReturn(Optional.of(tipo));
         when(modalidadTurnoRepository.findById(5)).thenReturn(Optional.of(modalidad()));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
         when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(
                 Habitacion.builder().id(27).tipoHabitacion(tipo).estadoRack("LIBRE").build()));
 
-        assertThrows(IllegalArgumentException.class, () -> reservaService.crearReserva(
-                "ana@example.com", request(3, 27, 5, FECHA_FUTURA, 3)));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> reservaService.crearReserva(
+                        "ana@example.com", request(3, 27, 5, FECHA_FUTURA, 3)));
+        assertEquals("La cantidad de personas supera la capacidad de la suite.", error.getMessage());
     }
 
     @Test
@@ -196,7 +287,7 @@ class ReservaServiceTest {
         Habitacion habitacion = Habitacion.builder()
                 .id(27)
                 .tipoHabitacion(tipo)
-                .estadoRack("LIBRE")
+                .estadoRack("OCUPADA")
                 .build();
         ReservaEstadia reserva = ReservaEstadia.builder()
                 .id(11L)
@@ -235,6 +326,225 @@ class ReservaServiceTest {
         assertEquals(FECHA_FUTURA.atTime(22, 0), extension.getFechaInicio());
         assertEquals(FECHA_FUTURA.plusDays(1).atTime(2, 0), extension.getFechaFin());
         assertEquals(new BigDecimal("80.00"), extension.getMontoTotal());
+        assertEquals(new BigDecimal("4.00"), extension.getDuracionHoras());
+    }
+
+    @Test
+    void extensionPersonalizadaCotizaDesdeLaTarifaEstandarDeCuatroHoras() {
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(tipo)
+                .habitacion(habitacion)
+                .fechaInicio(FECHA_FUTURA.atTime(18, 0))
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .montoTotal(new BigDecimal("125.00"))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
+                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.save(any(ExtensionEstadia.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ExtensionEstadia extension = reservaService.crearExtensionPersonalizada(
+                "ana@example.com", 11L, 3);
+
+        assertEquals(5, extension.getModalidadTurno().getId());
+        assertEquals(new BigDecimal("3"), extension.getDuracionHoras());
+        assertEquals(FECHA_FUTURA.atTime(22, 0), extension.getFechaInicio());
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(1, 0), extension.getFechaFin());
+        assertEquals(new BigDecimal("60.00"), extension.getMontoTotal());
+    }
+
+    @Test
+    void disponibilidadDeExtensionPersonalizadaDevuelveHorarioYPrecioEstimado() {
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(tipo)
+                .habitacion(habitacion)
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
+                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+
+        var disponibilidad = reservaService.consultarDisponibilidadExtension(
+                "ana@example.com", 11L, null, 3);
+
+        assertTrue(disponibilidad.disponible());
+        assertEquals(FECHA_FUTURA.atTime(22, 0), disponibilidad.fechaInicio());
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(1, 0), disponibilidad.fechaFin());
+        assertEquals(new BigDecimal("60.00"), disponibilidad.precioEstimado());
+    }
+
+    @Test
+    void extensionPersonalizadaNoSuperaElMaximoDeSetentaYDosHoras() {
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .habitacion(Habitacion.builder().id(27).estadoRack("OCUPADA").build())
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
+                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> reservaService.crearExtensionPersonalizada("ana@example.com", 11L, 73));
+    }
+
+    @Test
+    void pagarExtensionActualizaSalidaQrYConservaVencimientoNoNulo() {
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .estadoRack("OCUPADA")
+                .tokenQrDinamico("qr-11")
+                .fechaExpiracionToken(FECHA_FUTURA.atTime(22, 0).atZone(
+                        java.time.ZoneId.systemDefault()).toOffsetDateTime())
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(tipo)
+                .habitacion(habitacion)
+                .tokenQr("qr-11")
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .montoTotal(new BigDecimal("125.00"))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        ExtensionEstadia extension = ExtensionEstadia.builder()
+                .id(31L)
+                .reserva(reserva)
+                .modalidadTurno(modalidad())
+                .duracionHoras(new BigDecimal("4.00"))
+                .fechaInicio(FECHA_FUTURA.atTime(22, 0))
+                .fechaFin(FECHA_FUTURA.plusDays(1).atTime(2, 0))
+                .montoTotal(new BigDecimal("80.00"))
+                .estado(EstadoExtensionReserva.PENDIENTE_PAGO)
+                .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(5))
+                .fechaCreacion(LocalDateTime.now())
+                .build();
+        when(extensionEstadiaRepository.findByIdAndReservaClienteCorreoElectronicoIgnoreCase(
+                31L, "ana@example.com")).thenReturn(Optional.of(extension));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeOtroCrucePendiente(
+                eq(31L), eq(27), any(LocalDateTime.class), any(LocalDateTime.class),
+                any(), any(OffsetDateTime.class))).thenReturn(false);
+        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
+        when(extensionEstadiaRepository.save(extension)).thenReturn(extension);
+
+        ExtensionEstadia pagada = reservaService.simularPagoExtension(
+                "ana@example.com", 31L, MetodoPagoReserva.YAPE);
+
+        assertEquals(EstadoExtensionReserva.CONFIRMADA, pagada.getEstado());
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(2, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("205.00"), reserva.getMontoTotal());
+        assertTrue(pagada.getReservaTemporalHasta().isBefore(OffsetDateTime.now()));
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(2, 0),
+                habitacion.getFechaExpiracionToken().toLocalDateTime());
+    }
+
+    @Test
+    void extensionDirectaConfirmaHorarioYAcumulaMontoSinPasarPorPago() {
+        ReflectionTestUtils.setField(reservaService, "demoMode", false);
+        ReflectionTestUtils.setField(reservaService, "pagoDirecto", true);
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .estadoRack("OCUPADA")
+                .tokenQrDinamico("qr-11")
+                .fechaExpiracionToken(FECHA_FUTURA.atTime(22, 0).atZone(
+                        java.time.ZoneId.systemDefault()).toOffsetDateTime())
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(tipo)
+                .habitacion(habitacion)
+                .tokenQr("qr-11")
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .montoTotal(new BigDecimal("125.00"))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .metodoPago(MetodoPagoReserva.EFECTIVO)
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
+                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
+        when(extensionEstadiaRepository.save(any(ExtensionEstadia.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ExtensionEstadia extension = reservaService.crearExtensionPersonalizada(
+                "ana@example.com", 11L, 3);
+
+        assertEquals(EstadoExtensionReserva.CONFIRMADA, extension.getEstado());
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(1, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("185.00"), reserva.getMontoTotal());
+        assertTrue(extension.getReservaTemporalHasta().isBefore(OffsetDateTime.now()));
+        assertEquals(FECHA_FUTURA.plusDays(1).atTime(1, 0),
+                habitacion.getFechaExpiracionToken().toLocalDateTime());
+        verify(reservaEstadiaRepository).save(reserva);
     }
 
     @Test

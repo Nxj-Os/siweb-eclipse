@@ -18,6 +18,8 @@ import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
 import pe.com.eclipsesuites.entity.TarifaHabitacionPK;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 import pe.com.eclipsesuites.service.IClientePerfilService;
 import pe.com.eclipsesuites.service.IReservaService;
@@ -86,7 +88,10 @@ class ClienteReservaControllerTest {
                 .andExpect(content().string(containsString("Elige habitación y horario")))
                 .andExpect(content().string(containsString("Habitación 509")))
                 .andExpect(content().string(containsString("Modo demo")))
-                .andExpect(content().string(containsString("Vista previa")));
+                .andExpect(content().string(containsString("Vista previa")))
+                .andExpect(content().string(containsString("Personalizar duración")))
+                .andExpect(content().string(containsString("Horario de la habitación")))
+                .andExpect(content().string(containsString("max=\"72\"")));
     }
 
     @Test
@@ -169,7 +174,33 @@ class ClienteReservaControllerTest {
                         .with(user("cliente@example.com").roles("CLIENTE")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
-                        "href=\"/menu-suite?token=qr-reserva-17\">Pedir room service</a>")));
+                        "href=\"/menu-suite?token=qr-reserva-17\">Pedir room service</a>")))
+                .andExpect(content().string(containsString(
+                        "href=\"/cliente/reservas/17/extensiones/nueva\">Solicitar tiempo extra</a>")));
+    }
+
+    @Test
+    void misReservasOfreceExtensionSoloDuranteCheckInEnDemo() throws Exception {
+        ReservaEstadia reserva = reservaPendiente();
+        reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
+        when(reservaService.listarReservasCliente("cliente@example.com"))
+                .thenReturn(List.of(reserva));
+
+        mockMvc.perform(get("/cliente/reservas")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "href=\"/cliente/reservas/17/extensiones/nueva\">")));
+    }
+
+    @Test
+    void extensionNoSeAbreAntesDelCheckInDeRecepcion() throws Exception {
+        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
+                .thenReturn(Optional.of(reservaPendiente()));
+
+        mockMvc.perform(get("/cliente/reservas/17/extensiones/nueva")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -207,6 +238,39 @@ class ClienteReservaControllerTest {
     }
 
     @Test
+    void endpointDeDisponibilidadAceptaDuracionPersonalizada() throws Exception {
+        when(reservaService.listarHabitacionesDisponibles(
+                3, LocalDateTime.of(2099, 6, 15, 18, 0),
+                LocalDateTime.of(2099, 6, 15, 23, 0))).thenReturn(Set.of(27));
+
+        mockMvc.perform(get("/cliente/reservas/disponibilidad")
+                        .param("tipoHabitacionId", "3")
+                        .param("fechaReserva", "2099-06-15")
+                        .param("horaInicio", "18:00")
+                        .param("horasPersonalizadas", "5")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("27")));
+    }
+
+    @Test
+    void calendarioDeClienteDevuelveEstadoPorCadaHora() throws Exception {
+        when(reservaService.consultarHorarioHabitacion(3, 27, LocalDate.of(2099, 6, 15)))
+                .thenReturn(new HorarioHabitacionResponseDTO(27, "509",
+                        LocalDate.of(2099, 6, 15),
+                        List.of(new HorarioHabitacionResponseDTO.FranjaHoraria(18, "OCUPADA"))));
+
+        mockMvc.perform(get("/cliente/reservas/ocupacion-horaria")
+                        .param("tipoHabitacionId", "3")
+                        .param("habitacionId", "27")
+                        .param("fechaReserva", "2099-06-15")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value("509"))
+                .andExpect(jsonPath("$.horas[0].estado").value("OCUPADA"));
+    }
+
+    @Test
     void extensionDeEstadiaMuestraDuracionesDisponibles() throws Exception {
         ReservaEstadia reserva = reservaPendiente();
         reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
@@ -224,7 +288,49 @@ class ClienteReservaControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("cliente/extension-reserva"))
                 .andExpect(content().string(containsString("¿Quieres más tiempo?")))
-                .andExpect(content().string(containsString("4 horas")));
+                .andExpect(content().string(containsString("4 horas")))
+                .andExpect(content().string(containsString("Escoge las horas")))
+                .andExpect(content().string(containsString("max=\"72\"")))
+                .andExpect(content().string(containsString(
+                        "data-disponibilidad-url=\"/cliente/reservas/17/extensiones/disponibilidad\"")));
+    }
+
+    @Test
+    void disponibilidadDeExtensionDevuelveHorarioYPrecioEstimado() throws Exception {
+        ReservaEstadia reserva = reservaPendiente();
+        reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
+        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
+                .thenReturn(Optional.of(reserva));
+        when(reservaService.consultarDisponibilidadExtension(
+                "cliente@example.com", 17L, null, 3))
+                .thenReturn(new ExtensionDisponibilidadResponseDTO(true,
+                        LocalDateTime.of(2099, 6, 15, 22, 0),
+                        LocalDateTime.of(2099, 6, 16, 1, 0),
+                        new BigDecimal("60.00"), "Disponible"));
+
+        mockMvc.perform(get("/cliente/reservas/17/extensiones/disponibilidad")
+                        .param("modalidadId", "personalizada")
+                        .param("horasPersonalizadas", "3")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disponible").value(true))
+                .andExpect(jsonPath("$.precioEstimado").value(60.00))
+                .andExpect(jsonPath("$.fechaFin").value("2099-06-16T01:00:00"));
+    }
+
+    @Test
+    void clientePuedeSolicitarUnaExtensionPersonalizada() throws Exception {
+        ExtensionEstadia extension = ExtensionEstadia.builder().id(31L).build();
+        when(reservaService.crearExtensionPersonalizada("cliente@example.com", 17L, 5))
+                .thenReturn(extension);
+
+        mockMvc.perform(post("/cliente/reservas/17/extensiones")
+                        .param("modalidadId", "personalizada")
+                        .param("horasPersonalizadas", "5")
+                        .with(user("cliente@example.com").roles("CLIENTE"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(view().name("redirect:/cliente/reservas/extensiones/31/pago"));
     }
 
     @Test
