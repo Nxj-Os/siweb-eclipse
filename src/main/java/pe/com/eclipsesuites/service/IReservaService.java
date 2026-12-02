@@ -1,6 +1,8 @@
 package pe.com.eclipsesuites.service;
 
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.Habitacion;
@@ -58,6 +60,24 @@ public interface IReservaService {
     List<ReservaEstadia> listarReservasPendientesCheckIn();
 
     List<ReservaEstadia> listarReservasEnCurso();
+
+    /**
+     * Estadías en curso listas para salir, con la suite y el huésped ya
+     * resueltos para el panel de check-out de recepción.
+     */
+    List<CheckoutPendienteResponseDTO> listarCheckOutPendientes();
+
+    /**
+     * Check-out manual desde recepción: cierra la estadía, deja la suite en
+     * {@code LIMPIEZA} y genera la orden de limpieza.
+     */
+    CheckoutResultadoResponseDTO registrarCheckOut(Long reservaId, String usuario);
+
+    /**
+     * Check-out de las estadías cuya fecha fin ya venció (job automático).
+     * Devuelve la cantidad de check-outs procesados.
+     */
+    int procesarCheckOutsAutomaticos();
 
     ExtensionEstadia crearExtension(String correoCliente, Long reservaId, Integer modalidadId);
 

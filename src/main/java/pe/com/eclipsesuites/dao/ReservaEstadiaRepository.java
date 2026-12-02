@@ -10,6 +10,7 @@ import pe.com.eclipsesuites.entity.ReservaEstadia;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -69,4 +70,54 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
     int expirarReservasPendientes(@Param("estadoPendiente") EstadoReserva estadoPendiente,
                                   @Param("estadoExpirado") EstadoReserva estadoExpirado,
                                   @Param("ahora") OffsetDateTime ahora);
+
+    /**
+     * Reservas con suite asignada que se solapan con el rango [inicio, fin),
+     * con cliente y suite ya resueltos. Alimenta el calendario de ocupación
+     * del rack del empleado.
+     */
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.habitacion h
+            join fetch r.cliente c
+            where r.estadoReserva in :estados
+              and r.habitacion is not null
+              and r.fechaInicio is not null
+              and r.fechaFin is not null
+              and r.fechaInicio < :fin and r.fechaFin > :inicio
+            order by h.numHabitacion asc, r.fechaInicio asc
+            """)
+    List<ReservaEstadia> buscarSolapadasEntre(@Param("estados") Collection<EstadoReserva> estados,
+                                              @Param("inicio") LocalDateTime inicio,
+                                              @Param("fin") LocalDateTime fin);
+
+    /**
+     * Estadías en curso listas para check-out (salidas del panel de
+     * recepción), con cliente, tipo y suite ya resueltos.
+     */
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.cliente c
+            join fetch r.tipoHabitacion t
+            left join fetch r.habitacion h
+            where r.estadoReserva = :estado
+            order by r.fechaFin asc, r.id asc
+            """)
+    List<ReservaEstadia> buscarPorEstadoConDetalle(@Param("estado") EstadoReserva estado);
+
+    /**
+     * Estadías en curso cuya fecha fin ya pasó: es la cola del check-out
+     * automático. Se trae la suite resuelta porque el alta de la orden de
+     * limpieza la necesita dentro de la misma transacción.
+     */
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.habitacion h
+            join fetch r.cliente c
+            where r.estadoReserva = :estado
+              and r.fechaFin <= :ahora
+            order by r.fechaFin asc, r.id asc
+            """)
+    List<ReservaEstadia> buscarEnCursoVencidas(@Param("estado") EstadoReserva estado,
+                                               @Param("ahora") LocalDateTime ahora);
 }

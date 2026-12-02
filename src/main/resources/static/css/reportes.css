@@ -8,7 +8,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.metrics--4 strong {
+/* .dash sube la especificidad: en el portal .employee-portal .metrics strong gana a 30px */
+.dash .metrics--4 strong {
     font-size: 30px;
 }
 
@@ -218,11 +219,10 @@
     filter: brightness(.94);
 }
 
-/* El botón flotante "Mi cuenta" cubre la esquina superior derecha: se baja el título */
-@media (min-width: 1151px) {
-    .dash-export h2 {
-        margin-top: 56px;
-    }
+/* El enlace del pie hereda el color del texto y se subraya al pasar el cursor */
+footer a {
+    color: #687482;
+    text-decoration: underline;
 }
 
 @media (max-width: 1150px) {

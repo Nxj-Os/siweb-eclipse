@@ -89,4 +89,7 @@ public class ReservaEstadia {
 
     @Column(name = "fecha_check_in")
     private LocalDateTime fechaCheckIn;
+
+    @Column(name = "fecha_check_out")
+    private LocalDateTime fechaCheckOut;
 }

@@ -18,7 +18,11 @@ public class EmpleadoFrontendController {
     public String averias() { return "operaciones/reporte-averias"; }
 
     @GetMapping("/empleado/reportes")
-    public String reportes() { return "reportes/panel-reportes"; }
+    public String reportes() {
+        // El panel real de reportes vive en /reportes (ReportePanelController);
+        // esta ruta queda como alias para no romper enlaces antiguos.
+        return "redirect:/reportes";
+    }
     @GetMapping("/empleado/roomservice")
     public String roomservice() {
         // Panel del empleado con las comandas reales; la carta del huésped

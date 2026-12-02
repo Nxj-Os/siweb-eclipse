@@ -3,7 +3,7 @@
 <body>
 <aside class="sidebar" th:fragment="sidebar(active)">
     <div class="brand"><span class="brand-icon" aria-hidden="true"><span></span></span><span>Empleado</span></div>
-    <div class="role">Rol: <span sec:authorize="hasRole('ADMIN')">Admin</span><span sec:authorize="hasRole('RECEPCION')">Recepción</span><span sec:authorize="hasRole('LIMPIEZA')">Limpieza</span><span sec:authorize="hasRole('ROOMSERVICE')">Room Service</span></div>
+    <div class="role">Rol: <span th:replace="~{fragments/empleado-sidebar :: roleName}"></span></div>
     <nav aria-label="Navegación del empleado">
         <a sec:authorize="hasAnyRole('ADMIN','RECEPCION')" th:href="@{/empleado/recepcion}" th:classappend="${active == 'recepcion'} ? 'active' : ''" th:attr="aria-current=${active == 'recepcion' ? 'page' : null}">Rack y Recepción</a>
         <a sec:authorize="hasAnyRole('ADMIN','LIMPIEZA')" th:href="@{/empleado/limpieza}" th:classappend="${active == 'limpieza'} ? 'active' : ''" th:attr="aria-current=${active == 'limpieza' ? 'page' : null}">Limpieza móvil</a>
@@ -12,7 +12,7 @@
             <summary>Más operaciones</summary>
             <div class="sidebar-subnav">
                 <a sec:authorize="hasAnyRole('ADMIN','RECEPCION')" th:href="@{/empleado/checkout}" th:classappend="${active == 'checkout'} ? 'active' : ''">Check-out</a>
-                <a sec:authorize="hasRole('ADMIN')" th:href="@{/empleado/reportes}" th:classappend="${active == 'reportes'} ? 'active' : ''">Reportes</a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/reportes}" th:classappend="${active == 'reportes'} ? 'active' : ''" th:attr="aria-current=${active == 'reportes' ? 'page' : null}">Reportes</a>
                 <a sec:authorize="hasAnyRole('ADMIN','ROOMSERVICE')" th:href="@{/empleado/roomservice}" th:classappend="${active == 'roomservice'} ? 'active' : ''">Room Service</a>
                 <a sec:authorize="hasAnyRole('ADMIN','ROOMSERVICE')" th:href="@{/empleado/extension}" th:classappend="${active == 'extension'} ? 'active' : ''">Extensión de tiempo</a>
                 <a sec:authorize="hasRole('ADMIN')" th:href="@{/empleado/admin}" th:classappend="${active == 'admin'} ? 'active' : ''">Administración</a>
@@ -28,4 +28,11 @@
         <form th:action="@{/logout}" method="post"><button type="submit" class="logout">Cerrar sesión</button></form>
     </div>
 </aside>
+<th:block th:fragment="roleName">
+    <span sec:authorize="hasRole('ADMIN')">Admin</span><span sec:authorize="hasRole('RECEPCION')">Recepción</span><span sec:authorize="hasRole('LIMPIEZA')">Limpieza</span><span sec:authorize="hasRole('ROOMSERVICE')">Room Service</span>
+</th:block>
+<div class="user" th:fragment="identity">
+    <span class="user-icon" aria-hidden="true"><span sec:authorize="hasRole('ADMIN')">A</span><span sec:authorize="hasRole('RECEPCION')">R</span><span sec:authorize="hasRole('LIMPIEZA')">L</span><span sec:authorize="hasRole('ROOMSERVICE')">R</span></span>
+    <div><b th:replace="~{fragments/empleado-sidebar :: roleName}">Empleado</b><small>Sesión de trabajo</small></div>
+</div>
 </body></html>

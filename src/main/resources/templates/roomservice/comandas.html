@@ -17,27 +17,15 @@
         .rs-acciones button { background: #e8bb36; padding: 7px 11px; font-size: 12px; }
         .rs-contenido { color: #5b6472; font-size: 12px; }
         .rs-actualizar { background: #1a2432; color: #fff; }
+        .rs-stock { display: flex; gap: 8px; align-items: center; }
+        .rs-stock input { width: 84px; padding: 6px 8px; border-radius: 10px; border: 1px solid #d7dde6; font: inherit; }
+        .rs-stock button { padding: 6px 10px; font-size: 12px; }
     </style>
 </head>
 
-<body>
+<body class="employee-portal">
     <div class="layout">
-        <aside class="sidebar">
-            <div class="brand">
-                <div class="brand-icon">✦</div>
-                <div><b>HOTEL ECLIPSE</b><small>Portal de empleados</small></div>
-            </div>
-            <div class="role">Área operativa</div>
-            <nav><a href="/empleado/recepcion" class="">Rack y recepción</a><a href="/empleado/checkout"
-                    class="">Check-out</a><a href="/empleado/limpieza" class="">Limpieza móvil</a><a
-                    href="/empleado/averias" class="">Reportar averías</a><a href="/empleado/reportes"
-                    class="">Reportes</a><a href="/empleado/roomservice" class="active">Room Service</a><a
-                    href="/empleado/extension" class="">Extensión de tiempo</a></nav>
-            <div class="sidebar-bottom"><a href="/empleado/perfil">Mi cuenta</a>
-                <form action="/logout" method="post"><input type="hidden" th:name="${_csrf.parameterName}"
-                        th:value="${_csrf.token}"><button type="submit" class="logout">Cerrar sesión</button></form>
-            </div>
-        </aside>
+        <aside th:replace="~{fragments/empleado-sidebar :: sidebar('roomservice')}"></aside>
         <main class="main">
             <header class="top">
                 <div>
@@ -45,9 +33,7 @@
                     <h1>Room Service</h1>
                     <p class="subtitle">Comandas de las suites en tiempo real</p>
                 </div>
-                <div class="user"><span class="user-icon">E</span>
-                    <div><b>Empleado</b><small>Sesión de trabajo</small></div>
-                </div>
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
                 <div class="metrics">
@@ -86,6 +72,31 @@
                     </div>
                     <p id="comandas-vacias" hidden>No hay comandas registradas todavía.</p>
                 </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Stock de productos</h2>
+                        <span class="muted">Ajusta existencias de la carta</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Categoría</th>
+                                    <th>Precio</th>
+                                    <th>Stock</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stock-tbody">
+                                <tr>
+                                    <td colspan="5">Cargando stock…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p id="stock-aviso" class="muted" aria-live="polite"></p>
+                </div>
             </div>
             <footer>Hotel Eclipse Sta. Clara · Room Service conectado a PostgreSQL (consulta)</footer>
         </main>
@@ -94,6 +105,7 @@
             <p>Reservas y room service en vivo</p>
         </aside>
     </div>
+    <script th:src="@{/js/room-service-stock.js}" defer></script>
     <script th:src="@{/js/room-service-comandas.js}" defer></script>
     <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
     <script th:src="@{/js/cuenta-eclipse.js}" defer></script>

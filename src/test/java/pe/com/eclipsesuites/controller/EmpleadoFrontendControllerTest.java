@@ -34,7 +34,20 @@ class EmpleadoFrontendControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("roomservice/comandas"))
                 .andExpect(content().string(containsString("comandas-tbody")))
+                .andExpect(content().string(containsString("class=\"employee-portal\"")))
+                .andExpect(content().string(containsString("Room Service")))
                 .andExpect(content().string(not(containsString("bottom-nav"))));
+    }
+
+    @Test
+    void roomserviceMuestraElRolAutenticadoEnLaCabecera() throws Exception {
+        mockMvc.perform(get("/empleado/roomservice")
+                        .with(user("ana").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "class=\"user-icon\" aria-hidden=\"true\"><span>A</span>")))
+                .andExpect(content().string(containsString("Admin</span>")))
+                .andExpect(content().string(not(containsString("<b>Empleado</b>"))));
     }
 
     @Test

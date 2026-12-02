@@ -92,6 +92,18 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.BAD_REQUEST, "Solicitud inválida", mensaje, null, request);
     }
 
+    /**
+     * Estados inválidos del dominio (check-out de una reserva que no está en
+     * curso, orden de limpieza en fase equivocada, etc.): el cliente envió una
+     * acción que el negocio rechaza, no un error del servidor.
+     */
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiErrorDTO> manejarEstadoInvalido(IllegalStateException ex,
+                                                             HttpServletRequest request) {
+        String mensaje = ex.getMessage() == null ? "La operación no puede realizarse" : ex.getMessage();
+        return construir(HttpStatus.CONFLICT, "Conflicto", mensaje, null, request);
+    }
+
     @ExceptionHandler(AccesoRoomServiceNoPermitidoException.class)
     public ResponseEntity<ApiErrorDTO> manejarAccesoRoomService(
             AccesoRoomServiceNoPermitidoException ex, HttpServletRequest request) {

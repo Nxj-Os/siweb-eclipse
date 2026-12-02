@@ -17,7 +17,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
 - Reserva confirmada de inmediato mientras no haya pasarela de pago integrada (`app.reserva.pago-directo=true`): sin retención de cinco minutos ni pantalla de cobro. Poniendo `APP_RESERVA_PAGO_DIRECTO=false` vuelve la retención y la validación manual en recepción.
 - Código QR desde el alta de la reserva para el check-in del huésped o de recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
-- Tablero de novedades del portal del empleado: últimas reservas y comandas de room service en un solo panel, con conteos y refresco automático.
+- Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
 - Catálogo de demostración con precios de muestra e inventario aislados en el perfil `demo`.
 - Bloqueo temporal de 3 minutos a partir del quinto fallo para la combinación de IP y usuario/correo.
 - Validación de datos, normalización de correos, rechazo de correo/documento duplicados y respuestas JSON de error.
@@ -41,8 +41,8 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 ### Pendiente o limitado
 
 - Recuperación de contraseña y controles independientes contra abuso distribuido (los límites actuales viven en memoria).
-- Paneles distintos por rol. `/inicio` ya enlaza al perfil correcto según el rol, pero todavía no hay un panel o dashboard propio por rol.
-- Activar checkout, rack, operaciones y los módulos de reportes que faltan. `ReporteExcelController` ya tiene ruta; `RoomServiceController` está completo y sus pruebas están en verde.
+- Paneles de trabajo distintos por rol: el portal comparte sidebar y permisos, pero todavía no hay un dashboard propio por rol.
+- Completar facturación/PDF y los reportes que aún no están conectados. Los paneles de rack, check-out, limpieza, averías y stock ya están activos; `ReporteExcelController`, `RoomServiceController` y sus pruebas están en verde.
 - Cargar en PostgreSQL el catálogo, inventario e importes reales del hotel. Los perfiles `demo` y el por defecto siembran un catálogo de demostración (7 suites + la suite 101 de room service) con precios de muestra; sobrescríbelo con los datos reales del hotel.
 - Validar la actualización del esquema sobre una copia de la base PostgreSQL usada por el equipo. Las pruebas automáticas usan H2 y no modifican esa base.
 - Cambiar o eliminar las credenciales de empleados de prueba antes de desplegar.
@@ -145,7 +145,21 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/roomservice/pedidos/{codigo}?token=...` | Estado de la comanda del huésped con avance automático; sin token se consulta solo por código. |
 | `PATCH` | `/api/roomservice/pedidos/{codigo}/estado` | Fuerza el estado desde el sistema de empleado (rol ROOMSERVICE o ADMIN); solo permite avances. |
 | `POST` | `/cliente/reservas/{id}/check-in` | Check-in hecho por el huésped desde su cuenta: valida propiedad, deja la reserva en `CHECKED_IN` y marca la suite `OCUPADA` en el rack. Se permite check-in anticipado mientras la estadía no haya terminado. |
-| `GET` | `/api/empleado/novedades` | Tablero del empleado (roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE): `{resumen, notificaciones}` con las últimas reservas y comandas de room service. El panel del rack y el de comandas lo consultan cada 20 s. |
+| `GET` | `/empleado/recepcion` | Rack visual con suites, métricas y calendario de ocupación; roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE. |
+| `GET` | `/empleado/checkout` | Salidas de recepción (ADMIN/RECEPCION), check-out manual y creación de la orden de limpieza. Acepta `?reserva=` para resaltar una estadía. |
+| `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
+| `GET` | `/empleado/averias` | Reporte de incidencias (ADMIN/LIMPIEZA): crear, atender y resolver averías. Acepta `?inc=` para resaltar una incidencia. |
+| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (placeholder `/img/suite-placeholder.svg` si no hay galería) para las pantallas del empleado. |
+| `GET` | `/empleado/api/habitaciones/calendario?anio=&mes=` | Calendario mensual de ocupación por suite. |
+| `GET` | `/empleado/api/checkout` | Resumen y lista de estadías en curso listas para salida. |
+| `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, la suite en `LIMPIEZA` y crea la orden. |
+| `GET` | `/empleado/api/limpieza` | Resumen y órdenes de limpieza abiertas. |
+| `POST` | `/empleado/api/limpieza/{id}/iniciar` y `/finalizar` | Transiciones de la orden; al finalizar libera la suite si no hay otras incidencias. |
+| `GET/POST` | `/empleado/api/averias` | Resumen/lista y alta de incidencias por suite. |
+| `POST` | `/empleado/api/averias/{id}/atender` y `/resolver` | Cambian el estado de la avería y sincronizan el rack. |
+| `GET` | `/empleado/api/roomservice/stock` | Stock de la carta con categoría, precio y marcas `stockBajo`/`agotado`; roles ROOMSERVICE/ADMIN. |
+| `PATCH` | `/empleado/api/roomservice/stock/{id}` | Ajusta `stockDisponible` (entero ≥ 0); roles ROOMSERVICE/ADMIN. |
+| `GET` | `/api/empleado/novedades` | Tablero del empleado (roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE): `{resumen, notificaciones}` con reservas, comandas, check-outs, limpiezas y averías. El panel se consulta cada 20 s. |
 | `GET` | `/asistente` | Página pública del asistente con catálogo de suites y chat. |
 | `GET` | `/api/chatbot/catalogo` | Suites, tarifas y disponibilidad tomadas de la base de datos. |
 | `GET` | `/api/chatbot/estado` | Estado de cola, modo, uso de mensajes y bandera de derivación. |
@@ -161,7 +175,7 @@ La carta de room service no exige sesión ni check-in: el token de check-in (`to
 
 La reserva y el room service están unidos: `POST /cliente/reservas/{id}/check-in` (o el check-in de recepción con el QR) deja la suite en `OCUPADA` en el rack y liga `token_qr_dinamico` de la habitación al token de la reserva, por lo que la carta la reconoce y la reserva de esa suite queda bloqueada mientras esté ocupada. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
 
-El panel de recepción (`/empleado/recepcion`) y el de room service (`/empleado/roomservice`) muestran el mismo tablero de novedades: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla las últimas diez reservas con las comandas reales, las ordena por fecha y devuelve un resumen de reservas pendientes, confirmadas, en curso y comandas activas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN` o `COMANDA`), `titulo`, `detalle`, `estado` y `fecha`. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
+El portal del empleado comparte el tablero de novedades en todas las pantallas: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla reservas, comandas, check-outs, limpiezas y averías, las ordena por fecha y resume reservas pendientes/confirmadas/en curso, comandas activas, limpiezas activas y averías abiertas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN`, `CHECKOUT`, `COMANDA`, `LIMPIEZA` o `AVERIA`), `titulo`, `detalle`, `estado`, `fecha` y `enlace`; el botón «Ver» usa deep-links `?reserva=`, `?comanda=`, `?orden=` o `?inc=`. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
 
 ### Asistente Eclipse
 

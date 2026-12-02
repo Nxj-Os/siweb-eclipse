@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +18,7 @@
                     <h1>Monitoreo de Recepción</h1>
                     <p class="subtitle">Gestión interna · Datos de habitaciones en tiempo real</p>
                 </div>
-                
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
                 <div class="metrics">
@@ -34,6 +33,22 @@
                     </div>
                     <div class="room-grid" id="rooms" aria-live="polite"><p>Cargando habitaciones...</p></div>
                 </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Calendario de ocupación</h2>
+                        <div class="cal-nav">
+                            <button type="button" id="cal-prev" aria-label="Mes anterior">&#8249;</button>
+                            <strong id="cal-label">Cargando...</strong>
+                            <button type="button" id="cal-next" aria-label="Mes siguiente">&#8250;</button>
+                        </div>
+                    </div>
+                    <div class="cal-wrap">
+                        <div class="cal-grid" id="cal-grid" aria-live="polite"><p>Cargando calendario...</p></div>
+                    </div>
+                    <div class="cal-leyenda"><span class="cal-key cal-libre"></span> Libre <span
+                            class="cal-key cal-ocupada"></span> Ocupada <span class="cal-key cal-aviso"></span>
+                        Limpieza o avería (hoy) <span class="cal-key cal-hoy"></span> Día de hoy</div>
+                </div>
             </div>
             <footer>Hotel Eclipse Sta. Clara · Rack conectado a PostgreSQL (consulta)</footer>
         </main>
@@ -45,12 +60,11 @@
         </aside>
     </div>
     <dialog id="demo-dialog">
-        <h2>Vista de demostración</h2>
-        <p id="demo-message"></p>
-        <p>Esta acción se conectará al backend en la siguiente etapa. No se han guardado cambios.</p><button
-            id="close-dialog">Entendido</button>
+        <h2>Detalle de habitación</h2>
+        <p id="demo-message"></p><button id="close-dialog">Cerrar</button>
     </dialog>
-    <script th:src="@{/js/empleado-portal-demo.js}" defer></script>
+    <script th:src="@{/js/rack-empleado-api.js}" defer></script>
+    <script th:src="@{/js/rack-calendario.js}" defer></script>
     <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 

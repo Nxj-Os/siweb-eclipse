@@ -2,13 +2,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     const grid = document.getElementById("rooms");
     if (!grid) return;
     const texto = (valor) => String(valor ?? "");
-    const clasificar = (estado) => {
+    const IMAGEN_POR_DEFECTO = "/img/suite-placeholder.svg";
+
+    const esAveria = (estado) => texto(estado).toUpperCase().includes("AVERIA");
+    const claveEstado = (estado) => {
         const e = texto(estado).toUpperCase();
-        if (e.includes("LIMPI")) return "warn";
-        if (e.includes("DISPON") || e.includes("LIBRE")) return "ok";
-        return "busy";
+        if (e.includes("AVERIA")) return "averia";
+        if (e.includes("LIMPI")) return "limpieza";
+        if (e.includes("OCUP")) return "ocupada";
+        return "disponible";
+    };
+    const etiquetaEstado = (estado) => {
+        const e = texto(estado).toUpperCase();
+        if (e.includes("AVERIA")) return "Sin servicio";
+        if (e.includes("LIMPI")) return "En limpieza";
+        if (e.includes("OCUP")) return "Ocupada";
+        return "Disponible";
     };
     const contar = (habitaciones, predicado) => habitaciones.filter(h => predicado(texto(h.estado).toUpperCase())).length;
+    const caja = document.getElementById("demo-dialog");
+    const mensaje = document.getElementById("demo-message");
+    document.getElementById("close-dialog")?.addEventListener("click", () => caja?.close());
+
     try {
         const respuesta = await fetch("/empleado/api/habitaciones", { credentials: "same-origin", cache: "no-store" });
         if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
@@ -19,22 +34,52 @@ document.addEventListener("DOMContentLoaded", async () => {
         grid.replaceChildren();
         if (!habitaciones.length) { grid.textContent = "No hay habitaciones registradas."; return; }
         for (const h of habitaciones) {
-            const tarjeta = document.createElement("article"); tarjeta.className = "room";
+            const clave = claveEstado(h.estado);
+            const tarjeta = document.createElement("button");
+            tarjeta.type = "button";
+            tarjeta.className = "rack-card" + (esAveria(h.estado) ? " rack-out" : "");
             tarjeta.dataset.search = [h.numero, h.tipo, h.estado].map(texto).join(" ").toLowerCase();
-            const visual = document.createElement("div"); visual.className = "room-visual"; visual.textContent = texto(h.numero);
-            const titulo = document.createElement("h3"); titulo.textContent = texto(h.tipo);
-            const piso = document.createElement("p"); piso.textContent = `Hab. ${texto(h.numero)} · Piso ${texto(h.piso)}`;
-            const estado = document.createElement("span"); estado.className = `status ${clasificar(h.estado)}`; estado.textContent = texto(h.estado);
-            const boton = document.createElement("button"); boton.type = "button"; boton.textContent = "Ver detalles";
-            boton.addEventListener("click", () => {
-                const dialogo = document.getElementById("demo-dialog");
-                document.getElementById("demo-message").textContent = `Habitación ${texto(h.numero)} · ${texto(h.tipo)} · Piso ${texto(h.piso)} · Estado: ${texto(h.estado)}`;
-                dialogo?.showModal();
+            tarjeta.setAttribute("aria-label", `Habitación ${texto(h.numero)}, ${etiquetaEstado(h.estado)}, ver detalles`);
+
+            const imagen = document.createElement("img");
+            imagen.src = texto(h.imagen) || IMAGEN_POR_DEFECTO;
+            imagen.alt = "";
+            imagen.loading = "lazy";
+
+            const pie = document.createElement("span");
+            pie.className = "rack-caption";
+            const numero = document.createElement("strong");
+            numero.textContent = `Habitación ${texto(h.numero)}`;
+            const estado = document.createElement("span");
+            estado.className = `rack-state state-${clave}`;
+            estado.textContent = etiquetaEstado(h.estado);
+            pie.append(numero, estado);
+
+            tarjeta.append(imagen, pie);
+            tarjeta.addEventListener("click", () => {
+                if (!mensaje) return;
+                mensaje.replaceChildren();
+                const foto = document.createElement("img");
+                foto.className = "suite-detail-photo";
+                foto.src = texto(h.imagen) || IMAGEN_POR_DEFECTO;
+                foto.alt = "";
+                mensaje.append(foto, document.createTextNode(
+                    `Habitación ${texto(h.numero)} · ${texto(h.tipo)} · Piso ${texto(h.piso)} · Estado: ${texto(h.estado)}`));
+                caja?.showModal();
             });
-            tarjeta.append(visual, titulo, piso, estado, boton); grid.append(tarjeta);
+            grid.append(tarjeta);
         }
         const filtro = document.querySelector('[data-filter="rooms"]');
-        filtro?.dispatchEvent(new Event("input"));
+        if (filtro) {
+            const aplicar = () => {
+                const consulta = filtro.value.toLowerCase().trim();
+                grid.querySelectorAll("[data-search]").forEach(el => {
+                    el.hidden = !el.dataset.search.includes(consulta);
+                });
+            };
+            filtro.addEventListener("input", aplicar);
+            aplicar();
+        }
     } catch (error) {
         grid.textContent = "No se pudieron cargar las habitaciones. Verifica la conexión y los permisos.";
         console.error("Rack:", error);

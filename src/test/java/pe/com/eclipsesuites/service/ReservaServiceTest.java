@@ -3,6 +3,7 @@ package pe.com.eclipsesuites.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -11,17 +12,21 @@ import pe.com.eclipsesuites.dao.ClienteRepository;
 import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
+import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
+import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.ModalidadTurno;
+import pe.com.eclipsesuites.entity.OrdenLimpieza;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
 import pe.com.eclipsesuites.entity.TarifaHabitacionPK;
@@ -38,10 +43,13 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -64,6 +72,9 @@ class ReservaServiceTest {
     private ReservaEstadiaRepository reservaEstadiaRepository;
     @Mock
     private ExtensionEstadiaRepository extensionEstadiaRepository;
+
+    @Mock
+    private OrdenLimpiezaRepository ordenLimpiezaRepository;
 
     @InjectMocks
     private ReservaServiceImpl reservaService;
@@ -264,6 +275,88 @@ class ReservaServiceTest {
 
         assertThrows(IllegalStateException.class,
                 () -> reservaService.registrarCheckInCliente(11L, "ana@example.com"));
+    }
+
+    @Test
+    void checkOutDejaLaSuiteEnLimpiezaYGeneraLaOrden() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("401")
+                .estadoRack("OCUPADA")
+                .tokenQrDinamico("qr-11")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .tokenQr("qr-11")
+                .fechaFin(LocalDateTime.now().plusHours(2))
+                .build();
+        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
+        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
+        when(ordenLimpiezaRepository.save(any(OrdenLimpieza.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        CheckoutResultadoResponseDTO resultado =
+                reservaService.registrarCheckOut(11L, "recepcion1");
+
+        assertEquals(EstadoReserva.CHECKED_OUT, reserva.getEstadoReserva());
+        assertNotNull(reserva.getFechaCheckOut());
+        assertEquals("LIMPIEZA", habitacion.getEstadoRack());
+        assertEquals("qr-11", habitacion.getTokenQrDinamico());
+        assertTrue(habitacion.getFechaExpiracionToken().isBefore(OffsetDateTime.now()));
+        assertEquals("401", resultado.getSuite());
+
+        ArgumentCaptor<OrdenLimpieza> captor = ArgumentCaptor.forClass(OrdenLimpieza.class);
+        verify(ordenLimpiezaRepository).save(captor.capture());
+        assertEquals(EstadoOrdenLimpieza.PENDIENTE, captor.getValue().getEstado());
+        assertEquals("recepcion1", captor.getValue().getCreadoPor());
+        assertSame(reserva, captor.getValue().getReserva());
+    }
+
+    @Test
+    void checkOutRequiereUnaEstadiaEnCurso() {
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .estadoReserva(EstadoReserva.CONFIRMADA)
+                .build();
+        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
+
+        assertThrows(IllegalStateException.class,
+                () -> reservaService.registrarCheckOut(11L, "recepcion1"));
+        verify(ordenLimpiezaRepository, never()).save(any(OrdenLimpieza.class));
+    }
+
+    @Test
+    void checkOutAutomaticoCierraSoloLasEstadiasVencidas() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("401")
+                .estadoRack("OCUPADA")
+                .tokenQrDinamico("qr-12")
+                .build();
+        ReservaEstadia vencida = ReservaEstadia.builder()
+                .id(12L)
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .tokenQr("qr-12")
+                .fechaFin(LocalDateTime.now().minusMinutes(5))
+                .build();
+        when(reservaEstadiaRepository.buscarEnCursoVencidas(
+                eq(EstadoReserva.CHECKED_IN), any(LocalDateTime.class)))
+                .thenReturn(List.of(vencida));
+        when(reservaEstadiaRepository.save(vencida)).thenReturn(vencida);
+        when(ordenLimpiezaRepository.save(any(OrdenLimpieza.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        int procesados = reservaService.procesarCheckOutsAutomaticos();
+
+        assertEquals(1, procesados);
+        assertEquals(EstadoReserva.CHECKED_OUT, vencida.getEstadoReserva());
+        assertEquals("LIMPIEZA", habitacion.getEstadoRack());
+        assertEquals("qr-12", habitacion.getTokenQrDinamico());
+        assertTrue(habitacion.getFechaExpiracionToken().isBefore(OffsetDateTime.now()));
+        verify(ordenLimpiezaRepository).save(any(OrdenLimpieza.class));
     }
 
     private ReservaRequestDTO request(Integer tipoId, Integer habitacionId, Integer modalidadId,

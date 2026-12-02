@@ -171,6 +171,18 @@ public class SecurityConfig {
                 .requestMatchers("/empleado/agenda", "/empleado/perfil")
                 .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
 
+                // APIs JSON del portal del empleado (rack, calendario):
+                // mismos roles que /api/empleado/**, pero resueltas en la
+                // cadena web porque su ruta no empieza con /api/.
+                .requestMatchers("/empleado/api/checkout/**")
+                .hasAnyRole("RECEPCION", "ADMIN")
+                .requestMatchers("/empleado/api/limpieza/**")
+                .hasAnyRole("LIMPIEZA", "ADMIN")
+                .requestMatchers("/empleado/api/roomservice/**")
+                .hasAnyRole("ROOMSERVICE", "ADMIN")
+                .requestMatchers("/empleado/api/**")
+                .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
+
                 .requestMatchers("/empleado")
                 .hasAnyRole(
                     "ADMIN",

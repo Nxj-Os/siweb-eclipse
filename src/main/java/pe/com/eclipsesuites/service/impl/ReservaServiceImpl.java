@@ -9,16 +9,22 @@ import pe.com.eclipsesuites.dao.ClienteRepository;
 import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
+import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
+import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
+import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.ModalidadTurno;
+import pe.com.eclipsesuites.entity.OrdenLimpieza;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
@@ -51,6 +57,7 @@ public class ReservaServiceImpl implements IReservaService {
     private final TarifaHabitacionRepository tarifaHabitacionRepository;
     private final ReservaEstadiaRepository reservaEstadiaRepository;
     private final ExtensionEstadiaRepository extensionEstadiaRepository;
+    private final OrdenLimpiezaRepository ordenLimpiezaRepository;
 
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
@@ -216,6 +223,99 @@ public class ReservaServiceImpl implements IReservaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<CheckoutPendienteResponseDTO> listarCheckOutPendientes() {
+        LocalDateTime ahora = LocalDateTime.now();
+        return reservaEstadiaRepository.buscarPorEstadoConDetalle(EstadoReserva.CHECKED_IN)
+                .stream()
+                .map(reserva -> CheckoutPendienteResponseDTO.builder()
+                        .reservaId(reserva.getId())
+                        .suite(reserva.getHabitacion() == null
+                                ? "Sin asignar" : reserva.getHabitacion().getNumHabitacion())
+                        .huesped(nombreCompleto(reserva.getCliente()))
+                        .tipo(reserva.getTipoHabitacion() == null
+                                ? "—" : reserva.getTipoHabitacion().getNombreTematico())
+                        .fechaInicio(reserva.getFechaInicio())
+                        .fechaFin(reserva.getFechaFin())
+                        .vencida(reserva.getFechaFin() != null
+                                && !reserva.getFechaFin().isAfter(ahora))
+                        .build())
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public CheckoutResultadoResponseDTO registrarCheckOut(Long reservaId, String usuario) {
+        ReservaEstadia reserva = reservaEstadiaRepository.findById(reservaId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró esa reserva."));
+        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN) {
+            throw new IllegalStateException(
+                    "Solo se puede hacer check-out de una estadía en curso.");
+        }
+        return ejecutarCheckOut(reserva, usuario);
+    }
+
+    @Override
+    @Transactional
+    public int procesarCheckOutsAutomaticos() {
+        List<ReservaEstadia> vencidas = reservaEstadiaRepository.buscarEnCursoVencidas(
+                EstadoReserva.CHECKED_IN, LocalDateTime.now());
+        for (ReservaEstadia reserva : vencidas) {
+            ejecutarCheckOut(reserva, "sistema");
+        }
+        return vencidas.size();
+    }
+
+    /**
+     * Núcleo del check-out (manual y automático): cierra la estadía, libera
+     * el QR de room service, deja la suite en {@code LIMPIEZA} del rack y
+     * crea la orden de limpieza pendiente.
+     */
+    private CheckoutResultadoResponseDTO ejecutarCheckOut(ReservaEstadia reserva, String usuario) {
+        LocalDateTime ahora = LocalDateTime.now();
+        Habitacion habitacion = reserva.getHabitacion();
+        String suite = habitacion == null ? "Sin asignar" : habitacion.getNumHabitacion();
+
+        reserva.setEstadoReserva(EstadoReserva.CHECKED_OUT);
+        reserva.setFechaCheckOut(ahora);
+
+        if (habitacion != null) {
+            if ("OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack())) {
+                habitacion.setEstadoRack("LIMPIEZA");
+            }
+            if (habitacion.getTokenQrDinamico() != null
+                    && habitacion.getTokenQrDinamico().equals(reserva.getTokenQr())) {
+                habitacion.setFechaExpiracionToken(OffsetDateTime.now().minusSeconds(1));
+            }
+            ordenLimpiezaRepository.save(OrdenLimpieza.builder()
+                    .habitacion(habitacion)
+                    .reserva(reserva)
+                    .estado(EstadoOrdenLimpieza.PENDIENTE)
+                    .fechaCreacion(ahora)
+                    .creadoPor(usuario)
+                    .build());
+        }
+        reservaEstadiaRepository.save(reserva);
+
+        return CheckoutResultadoResponseDTO.builder()
+                .reservaId(reserva.getId())
+                .suite(suite)
+                .estado(reserva.getEstadoReserva().getEtiqueta())
+                .fechaCheckOut(ahora)
+                .build();
+    }
+
+    private String nombreCompleto(Cliente cliente) {
+        if (cliente == null) {
+            return "Sin huésped";
+        }
+        String nombre = cliente.getNombre() == null ? "" : cliente.getNombre().trim();
+        String apellido = cliente.getApellido() == null ? "" : cliente.getApellido().trim();
+        String completo = (nombre + " " + apellido).trim();
+        return completo.isEmpty() ? "Sin huésped" : completo;
+    }
+
+    @Override
     @Transactional
     public ReservaEstadia actualizarEstadoPendiente(Long id, EstadoReserva nuevoEstado) {
         if (nuevoEstado != EstadoReserva.CONFIRMADA && nuevoEstado != EstadoReserva.CANCELADA) {
@@ -355,6 +455,16 @@ public class ReservaServiceImpl implements IReservaService {
                 EstadoExtensionReserva.PENDIENTE_PAGO, EstadoExtensionReserva.EXPIRADA, ahora);
     }
 
+    /**
+     * Check-out automático: cada 30 segundos cierra las estadías cuya fecha
+     * fin ya pasó y deja sus suites en limpieza, igual que el manual.
+     */
+    @Scheduled(fixedDelay = 30_000)
+    @Transactional
+    public void checkOutAutomaticosVencidos() {
+        procesarCheckOutsAutomaticos();
+    }
+
     private ReservaEstadia confirmarPago(ReservaEstadia reserva, MetodoPagoReserva metodoPago) {
         if (reserva.getHabitacion() == null) {
             throw new IllegalStateException("La reserva no tiene una habitación asignada.");
@@ -397,8 +507,7 @@ public class ReservaServiceImpl implements IReservaService {
         }
         if (habitacion.getTokenQrDinamico() != null
                 && habitacion.getTokenQrDinamico().equals(reserva.getTokenQr())) {
-            habitacion.setTokenQrDinamico(null);
-            habitacion.setFechaExpiracionToken(null);
+            habitacion.setFechaExpiracionToken(OffsetDateTime.now().minusSeconds(1));
         }
     }
 
