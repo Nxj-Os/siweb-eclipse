@@ -36,8 +36,8 @@ public class EmpleadoHabitacionesApiController {
     private static final List<EstadoReserva> ESTADOS_OCUPADOS =
             List.of(EstadoReserva.CONFIRMADA, EstadoReserva.CHECKED_IN);
 
-    /** Imagen por defecto cuando la suite no tiene fotos publicadas. */
-    private static final String IMAGEN_POR_DEFECTO = "/img/suite-placeholder.svg";
+    /** Imagen genérica del catálogo cuando la suite no tiene fotos publicadas. */
+    private static final String IMAGEN_POR_DEFECTO = "/img/habitaciones/suite-basica.webp";
 
     public record HabitacionVista(Integer id, String numero, Short piso,
                                  String tipo, String estado, String imagen) {}

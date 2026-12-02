@@ -10,6 +10,7 @@ import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
 import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
+import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
@@ -20,6 +21,7 @@ import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
+import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.EstadoReserva;
@@ -54,6 +56,8 @@ public class ReservaServiceImpl implements IReservaService {
 
     private static final List<EstadoReserva> ESTADOS_QUE_OCUPAN_HABITACION =
             List.of(EstadoReserva.CONFIRMADA, EstadoReserva.CHECKED_IN);
+    private static final List<EstadoAveria> ESTADOS_AVERIA_ABIERTOS =
+            List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO);
     private static final int MINUTOS_PARA_PAGAR = 5;
     private static final int MAX_HORAS_PERSONALIZADAS = 72;
     private static final int HORAS_TARIFA_ESTANDAR = 4;
@@ -66,6 +70,7 @@ public class ReservaServiceImpl implements IReservaService {
     private final ReservaEstadiaRepository reservaEstadiaRepository;
     private final ExtensionEstadiaRepository extensionEstadiaRepository;
     private final OrdenLimpiezaRepository ordenLimpiezaRepository;
+    private final ReporteAveriaRepository reporteAveriaRepository;
 
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
@@ -142,10 +147,8 @@ public class ReservaServiceImpl implements IReservaService {
         List<ExtensionEstadia> extensiones = extensionEstadiaRepository
                 .buscarExtensionesPendientesDeHabitacion(habitacionId, inicioDia, finDia,
                         EstadoExtensionReserva.PENDIENTE_PAGO, ahora);
-        boolean estadoRackBloqueado = habitacion.getEstadoRack() == null
-                || !(habitacion.getEstadoRack().equalsIgnoreCase("LIBRE")
-                || habitacion.getEstadoRack().equalsIgnoreCase("DISPONIBLE")
-                || habitacion.getEstadoRack().equalsIgnoreCase("OCUPADA"));
+        boolean estadoRackBloqueado = !estadoRackPermiteReserva(habitacion)
+                || tieneAveriaAbierta(habitacionId);
         LocalDateTime ahoraLocal = LocalDateTime.now();
         List<HorarioHabitacionResponseDTO.FranjaHoraria> horas = new ArrayList<>(24);
         for (int hora = 0; hora < 24; hora++) {
@@ -377,7 +380,8 @@ public class ReservaServiceImpl implements IReservaService {
 
         if (habitacion != null) {
             if ("OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack())) {
-                habitacion.setEstadoRack("LIMPIEZA");
+                habitacion.setEstadoRack(tieneAveriaAbierta(habitacion.getId())
+                        ? "AVERIA" : "LIMPIEZA");
             }
             if (habitacion.getTokenQrDinamico() != null
                     && habitacion.getTokenQrDinamico().equals(reserva.getTokenQr())) {
@@ -444,6 +448,12 @@ public class ReservaServiceImpl implements IReservaService {
         // esté vigente, aunque la hora de ingreso aún no haya llegado.
         if (reserva.getFechaFin() != null && !ahora.isBefore(reserva.getFechaFin())) {
             throw new IllegalStateException("La estadía de esta reserva ya terminó; no se puede hacer check-in.");
+        }
+        Habitacion habitacion = reserva.getHabitacion();
+        if (habitacion != null && (tieneAveriaAbierta(habitacion.getId())
+                || estadoEnMantenimiento(habitacion.getEstadoRack()))) {
+            throw new IllegalStateException(
+                    "La habitación está bloqueada por limpieza o avería y no puede recibir check-in.");
         }
         reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
         reserva.setFechaCheckIn(ahora);
@@ -755,13 +765,27 @@ public class ReservaServiceImpl implements IReservaService {
     }
 
     private boolean estaDisponible(Habitacion habitacion, LocalDateTime inicio, LocalDateTime fin) {
-        String estadoRack = habitacion.getEstadoRack();
-        if (estadoRack == null || !(estadoRack.equalsIgnoreCase("LIBRE")
-                || estadoRack.equalsIgnoreCase("DISPONIBLE")
-                || estadoRack.equalsIgnoreCase("OCUPADA"))) {
+        if (!estadoRackPermiteReserva(habitacion) || tieneAveriaAbierta(habitacion.getId())) {
             return false;
         }
         return !tieneCruceActivo(habitacion.getId(), inicio, fin);
+    }
+
+    private boolean estadoRackPermiteReserva(Habitacion habitacion) {
+        String estadoRack = habitacion.getEstadoRack();
+        return estadoRack != null && (estadoRack.equalsIgnoreCase("LIBRE")
+                || estadoRack.equalsIgnoreCase("DISPONIBLE")
+                || estadoRack.equalsIgnoreCase("OCUPADA"));
+    }
+
+    private boolean estadoEnMantenimiento(String estadoRack) {
+        return "LIMPIEZA".equalsIgnoreCase(estadoRack)
+                || "AVERIA".equalsIgnoreCase(estadoRack);
+    }
+
+    private boolean tieneAveriaAbierta(Integer habitacionId) {
+        return reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(
+                habitacionId, ESTADOS_AVERIA_ABIERTOS).isPresent();
     }
 
     private boolean habitacionDisponibleParaExtension(Habitacion habitacion, ReservaEstadia reserva,
@@ -777,7 +801,8 @@ public class ReservaServiceImpl implements IReservaService {
                 && reserva.getHabitacion() != null
                 && Objects.equals(reserva.getHabitacion().getId(), habitacion.getId());
         if (estadoRack == null || !(estadoRack.equalsIgnoreCase("LIBRE")
-                || estadoRack.equalsIgnoreCase("DISPONIBLE") || suiteOcupadaPorEstaReserva)) {
+                || estadoRack.equalsIgnoreCase("DISPONIBLE") || suiteOcupadaPorEstaReserva)
+                || tieneAveriaAbierta(habitacion.getId())) {
             return false;
         }
         if (reservaEstadiaRepository.existeCruceActivo(habitacion.getId(), inicio, fin,

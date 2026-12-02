@@ -119,4 +119,7 @@
     }
 
     cargar();
+    window.setInterval(() => {
+        if (!document.hidden) cargar();
+    }, 30000);
 })();

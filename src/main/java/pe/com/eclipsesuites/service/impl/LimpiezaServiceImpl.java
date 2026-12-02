@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
+import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dto.response.OrdenLimpiezaResponseDTO;
+import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.OrdenLimpieza;
@@ -21,9 +23,12 @@ public class LimpiezaServiceImpl implements ILimpiezaService {
 
     private static final List<EstadoOrdenLimpieza> ESTADOS_ABIERTOS =
             List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO);
+    private static final List<EstadoAveria> ESTADOS_AVERIA_ABIERTOS =
+            List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO);
 
     private final OrdenLimpiezaRepository ordenLimpiezaRepository;
     private final HabitacionRepository habitacionRepository;
+    private final ReporteAveriaRepository reporteAveriaRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -69,7 +74,11 @@ public class LimpiezaServiceImpl implements ILimpiezaService {
         orden.setFechaFinalizacion(LocalDateTime.now());
         Habitacion habitacion = orden.getHabitacion();
         if (habitacion != null && "LIMPIEZA".equalsIgnoreCase(habitacion.getEstadoRack())) {
-            habitacion.setEstadoRack("LIBRE");
+            boolean averiaPendiente = reporteAveriaRepository
+                    .findFirstByHabitacionIdAndEstadoIn(habitacion.getId(),
+                            ESTADOS_AVERIA_ABIERTOS)
+                    .isPresent();
+            habitacion.setEstadoRack(averiaPendiente ? "AVERIA" : "LIBRE");
             habitacionRepository.save(habitacion);
         }
         return vista(ordenLimpiezaRepository.save(orden));

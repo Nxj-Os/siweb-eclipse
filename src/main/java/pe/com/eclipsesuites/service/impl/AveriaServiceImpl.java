@@ -4,10 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
+import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dto.request.AveriaRequestDTO;
 import pe.com.eclipsesuites.dto.response.AveriaResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoAveria;
+import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.service.IAveriaService;
@@ -21,9 +23,12 @@ public class AveriaServiceImpl implements IAveriaService {
 
     private static final List<EstadoAveria> ESTADOS_ABIERTOS =
             List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO);
+    private static final List<EstadoOrdenLimpieza> ESTADOS_LIMPIEZA_ABIERTOS =
+            List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO);
 
     private final ReporteAveriaRepository reporteAveriaRepository;
     private final HabitacionRepository habitacionRepository;
+    private final OrdenLimpiezaRepository ordenLimpiezaRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -48,7 +53,7 @@ public class AveriaServiceImpl implements IAveriaService {
                 .reportadoPor(usuario)
                 .fechaCreacion(ahora)
                 .build();
-        if ("LIBRE".equalsIgnoreCase(habitacion.getEstadoRack())) {
+        if (!"OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack())) {
             habitacion.setEstadoRack("AVERIA");
             habitacionRepository.save(habitacion);
         }
@@ -78,7 +83,11 @@ public class AveriaServiceImpl implements IAveriaService {
         Habitacion habitacion = reporte.getHabitacion();
         if (habitacion != null && "AVERIA".equalsIgnoreCase(habitacion.getEstadoRack())
                 && !hayOtraAveriaAbierta(habitacion.getId())) {
-            habitacion.setEstadoRack("LIBRE");
+            boolean limpiezaPendiente = ordenLimpiezaRepository
+                    .findFirstByHabitacionIdAndEstadoIn(habitacion.getId(),
+                            ESTADOS_LIMPIEZA_ABIERTOS)
+                    .isPresent();
+            habitacion.setEstadoRack(limpiezaPendiente ? "LIMPIEZA" : "LIBRE");
             habitacionRepository.save(habitacion);
         }
         return vista(reporteAveriaRepository.save(reporte));

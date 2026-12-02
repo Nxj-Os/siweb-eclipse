@@ -13,6 +13,7 @@ import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
 import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
+import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
@@ -21,6 +22,7 @@ import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
+import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
@@ -29,6 +31,7 @@ import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.ModalidadTurno;
 import pe.com.eclipsesuites.entity.OrdenLimpieza;
+import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
 import pe.com.eclipsesuites.entity.TarifaHabitacionPK;
@@ -42,6 +45,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -78,6 +82,9 @@ class ReservaServiceTest {
 
     @Mock
     private OrdenLimpiezaRepository ordenLimpiezaRepository;
+
+    @Mock
+    private ReporteAveriaRepository reporteAveriaRepository;
 
     @InjectMocks
     private ReservaServiceImpl reservaService;
@@ -210,6 +217,25 @@ class ReservaServiceTest {
         assertEquals("OCUPADA", calendario.horas().get(20).estado());
         assertEquals("OCUPADA", calendario.horas().get(21).estado());
         assertEquals("DISPONIBLE", calendario.horas().get(22).estado());
+    }
+
+    @Test
+    void disponibilidadExcluyeHabitacionOcupadaConAveriaAbierta() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("OCUPADA")
+                .build();
+        when(tipoHabitacionRepository.existsById(3)).thenReturn(true);
+        when(habitacionRepository.findByTipoHabitacionId(3)).thenReturn(List.of(habitacion));
+        when(reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(eq(27), any()))
+                .thenReturn(Optional.of(ReporteAveria.builder()
+                        .estado(EstadoAveria.PENDIENTE).build()));
+
+        Set<Integer> disponibles = reservaService.listarHabitacionesDisponibles(
+                3, FECHA_FUTURA.atTime(18, 0), FECHA_FUTURA.atTime(22, 0));
+
+        assertTrue(disponibles.isEmpty());
     }
 
     @Test
@@ -420,6 +446,42 @@ class ReservaServiceTest {
     }
 
     @Test
+    void disponibilidadDeExtensionSeBloqueaSiHayUnaAveriaAbierta() {
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .tipoHabitacion(tipo)
+                .habitacion(habitacion)
+                .fechaFin(FECHA_FUTURA.atTime(22, 0))
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
+                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(eq(27), any()))
+                .thenReturn(Optional.of(ReporteAveria.builder()
+                        .estado(EstadoAveria.PENDIENTE).build()));
+
+        var disponibilidad = reservaService.consultarDisponibilidadExtension(
+                "ana@example.com", 11L, null, 3);
+
+        assertFalse(disponibilidad.disponible());
+    }
+
+    @Test
     void extensionPersonalizadaNoSuperaElMaximoDeSetentaYDosHoras() {
         ReservaEstadia reserva = ReservaEstadia.builder()
                 .id(11L)
@@ -576,6 +638,29 @@ class ReservaServiceTest {
     }
 
     @Test
+    void checkInRechazaHabitacionConAveriaAbierta() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .estadoRack("LIBRE")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CONFIRMADA)
+                .tokenQr("qr-11")
+                .fechaFin(LocalDateTime.now().plusHours(3))
+                .build();
+        when(reservaEstadiaRepository.findByTokenQr("qr-11")).thenReturn(Optional.of(reserva));
+        when(reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(eq(27), any()))
+                .thenReturn(Optional.of(ReporteAveria.builder()
+                        .estado(EstadoAveria.PENDIENTE).build()));
+
+        assertThrows(IllegalStateException.class, () -> reservaService.registrarCheckIn("qr-11"));
+        assertEquals(EstadoReserva.CONFIRMADA, reserva.getEstadoReserva());
+        assertEquals("LIBRE", habitacion.getEstadoRack());
+    }
+
+    @Test
     void recepcionSoloPuedeRegistrarCheckInDeLaHabitacionDeLaReserva() {
         Habitacion habitacion = Habitacion.builder().id(27).build();
         ReservaEstadia pendiente = ReservaEstadia.builder()
@@ -652,6 +737,32 @@ class ReservaServiceTest {
         assertEquals(EstadoOrdenLimpieza.PENDIENTE, captor.getValue().getEstado());
         assertEquals("recepcion1", captor.getValue().getCreadoPor());
         assertSame(reserva, captor.getValue().getReserva());
+    }
+
+    @Test
+    void checkOutMantieneLaHabitacionBloqueadaSiTieneAveriaAbierta() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("401")
+                .estadoRack("OCUPADA")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .fechaFin(LocalDateTime.now().plusHours(1))
+                .build();
+        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
+        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
+        when(reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(eq(27), any()))
+                .thenReturn(Optional.of(ReporteAveria.builder()
+                        .estado(EstadoAveria.EN_PROCESO).build()));
+        when(ordenLimpiezaRepository.save(any(OrdenLimpieza.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        reservaService.registrarCheckOut(11L, "recepcion1");
+
+        assertEquals("AVERIA", habitacion.getEstadoRack());
     }
 
     @Test

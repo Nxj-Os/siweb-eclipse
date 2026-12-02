@@ -7,11 +7,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
+import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dto.request.AveriaRequestDTO;
 import pe.com.eclipsesuites.dto.response.AveriaResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoAveria;
+import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.Habitacion;
+import pe.com.eclipsesuites.entity.OrdenLimpieza;
 import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.entity.TipoAveria;
 
@@ -34,6 +37,9 @@ class AveriaServiceTest {
 
     @Mock
     private HabitacionRepository habitacionRepository;
+
+    @Mock
+    private OrdenLimpiezaRepository ordenLimpiezaRepository;
 
     @InjectMocks
     private AveriaServiceImpl averiaService;
@@ -102,6 +108,19 @@ class AveriaServiceTest {
     }
 
     @Test
+    void crearAveriaDuranteLimpiezaMantieneElBloqueoPorAveria() {
+        Habitacion habitacion = habitacion("LIMPIEZA");
+        when(habitacionRepository.findById(27)).thenReturn(Optional.of(habitacion));
+        when(reporteAveriaRepository.save(any(ReporteAveria.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        averiaService.crear(request(27), "recepcion1");
+
+        assertEquals("AVERIA", habitacion.getEstadoRack());
+        verify(habitacionRepository).save(habitacion);
+    }
+
+    @Test
     void atenderPasaDePendienteAEnProceso() {
         ReporteAveria reporte = reporte(habitacion("AVERIA"), EstadoAveria.PENDIENTE);
         when(reporteAveriaRepository.findById(9L)).thenReturn(Optional.of(reporte));
@@ -135,6 +154,24 @@ class AveriaServiceTest {
         assertEquals(EstadoAveria.RESUELTA.name(), vista.getEstado());
         assertNotNull(reporte.getFechaResolucion());
         assertEquals("LIBRE", habitacion.getEstadoRack());
+        verify(habitacionRepository).save(habitacion);
+    }
+
+    @Test
+    void resolverMantieneBloqueoDeLimpiezaSiQuedaUnaOrdenAbierta() {
+        Habitacion habitacion = habitacion("AVERIA");
+        ReporteAveria reporte = reporte(habitacion, EstadoAveria.EN_PROCESO);
+        when(reporteAveriaRepository.findById(9L)).thenReturn(Optional.of(reporte));
+        when(reporteAveriaRepository.save(reporte)).thenReturn(reporte);
+        when(reporteAveriaRepository.findFirstByHabitacionIdAndEstadoIn(
+                any(Integer.class), any())).thenReturn(Optional.empty());
+        when(ordenLimpiezaRepository.findFirstByHabitacionIdAndEstadoIn(
+                any(Integer.class), any())).thenReturn(Optional.of(OrdenLimpieza.builder()
+                .id(5L).estado(EstadoOrdenLimpieza.EN_CURSO).build()));
+
+        averiaService.resolver(9L);
+
+        assertEquals("LIMPIEZA", habitacion.getEstadoRack());
         verify(habitacionRepository).save(habitacion);
     }
 

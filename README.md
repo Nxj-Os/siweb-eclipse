@@ -113,7 +113,7 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/catalogo/{codTipo}` | Detalle JSON de una suite. |
 | `GET` | `/api/catalogo/disponibilidad?tipoHabitacionId=...&fecha=...&hora=...` | Disponibilidad pública por intervalo; acepta `modalidadId` y limita consultas por IP. |
 | `GET` | `/cliente/reservas/nueva?tipoId={id}` | Requiere rol `CLIENTE`; permite elegir habitación física, fecha, hora y duración. |
-| `GET` | `/cliente/reservas/disponibilidad` | Devuelve habitaciones libres para el intervalo seleccionado. |
+| `GET` | `/cliente/reservas/disponibilidad` | Devuelve habitaciones libres para el intervalo; excluye las bloqueadas por limpieza o avería abierta. |
 | `POST` | `/cliente/reservas` | Con `app.reserva.pago-directo=true` (por defecto) crea la reserva `CONFIRMADA` con QR, sin retención ni pantalla de pago. Con `false`, retiene la habitación cinco minutos y la deja `PENDIENTE_PAGO`. |
 | `GET` | `/cliente/reservas/{id}/pago` | Muestra el método de pago y la cuenta regresiva de la retención (solo si la reserva sigue pendiente). |
 | `POST` | `/cliente/reservas/{id}/pagar` | Simula el pago en demo; en modo normal registra el método para validación manual. |
@@ -155,11 +155,11 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/empleado/checkout` | Salidas de recepción (ADMIN/RECEPCION), check-out manual y creación de la orden de limpieza. Acepta `?reserva=` para resaltar una estadía. |
 | `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
 | `GET` | `/empleado/averias` | Reporte de incidencias (ADMIN/LIMPIEZA): crear, atender y resolver averías. Acepta `?inc=` para resaltar una incidencia. |
-| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (placeholder `/img/suite-placeholder.svg` si no hay galería) para recepción. |
+| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (foto genérica `/img/habitaciones/suite-basica.webp` si no hay galería) para recepción. |
 | `GET` | `/empleado/api/habitaciones/{id}/ocupacion?anio=&mes=` | Reservas de una habitación con sus horas exactas para el detalle mensual del rack. |
 | `POST` | `/empleado/api/habitaciones/{id}/reservas/{reservaId}/check-in` | Registra el check-in desde el rack; solo ADMIN/RECEPCION y solo para una reserva de esa habitación. |
 | `GET` | `/empleado/api/checkout` | Resumen y lista de estadías en curso listas para salida. |
-| `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, la suite en `LIMPIEZA` y crea la orden. |
+| `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, bloquea la suite para limpieza (o avería activa) y crea la orden. |
 | `GET` | `/empleado/api/limpieza` | Resumen y órdenes de limpieza abiertas. |
 | `POST` | `/empleado/api/limpieza/{id}/iniciar` y `/finalizar` | Transiciones de la orden; al finalizar libera la suite si no hay otras incidencias. |
 | `GET/POST` | `/empleado/api/averias` | Resumen/lista y alta de incidencias por suite. |
@@ -177,6 +177,8 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 El registro de cliente recibe `tipoDocumento`, `numDocumento`, `paisEmisionDoc`, `correoElectronico`, `nombre`, `apellido`, `telefono`, `edad` y `password`. El formulario pide repetir el correo y la contraseña; compara ambos valores en el navegador y no envía los campos de confirmación al servidor.
 
 Las rutas API usan sesión HTTP y responden JSON. CSRF también está activo para la API; la interfaz obtiene el token con `GET /api/auth/csrf` y lo envía como `X-XSRF-TOKEN`. Las contraseñas se almacenan con BCrypt. Los clientes tienen autoridad `ROLE_CLIENTE`; los empleados reciben sus roles y permisos desde la base.
+
+Las habitaciones bloqueadas por limpieza o con averías abiertas no se ofrecen para reservas, check-in ni extensiones. Si coinciden ambas tareas, el bloqueo continúa hasta que las dos estén resueltas.
 
 El room service solo está disponible para un cliente con reserva `CHECKED_IN`, check-out pendiente y estadía no vencida, o mediante el QR vigente ligado a la habitación; el acceso por QR es válido hasta su expiración en check-out. La carta limita `suitesDisponibles` a la única habitación autorizada y el servidor vuelve a validar el acceso al crear pedidos, por lo que no se puede elegir otra suite enviando un número manipulado. La página consulta `GET /api/roomservice/acceso` periódicamente y oculta la carta cuando el check-in deja de ser vigente. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos` y avanza estados con el mismo `PATCH`.
 

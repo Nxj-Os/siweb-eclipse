@@ -106,7 +106,7 @@ class EmpleadoHabitacionesApiControllerTest {
     }
 
     @Test
-    void listar_usaElPlaceholderCuandoLaSuiteNoTieneFotos() throws Exception {
+    void listar_usaUnaImagenDelCatalogoCuandoLaSuiteNoTieneFotos() throws Exception {
         when(habitacionRepository.findAll()).thenReturn(List.of(
                 habitacionSinFoto(1, "101", "[]"),
                 habitacionSinFoto(2, "102", "  "),
@@ -116,8 +116,8 @@ class EmpleadoHabitacionesApiControllerTest {
                         .with(user("lucia").roles("RECEPCION"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].imagen").value("/img/suite-placeholder.svg"))
-                .andExpect(jsonPath("$[1].imagen").value("/img/suite-placeholder.svg"))
+                .andExpect(jsonPath("$[0].imagen").value("/img/habitaciones/suite-basica.webp"))
+                .andExpect(jsonPath("$[1].imagen").value("/img/habitaciones/suite-basica.webp"))
                 .andExpect(jsonPath("$[2].imagen").value("/img/suite-galaxia.webp"));
     }
 
