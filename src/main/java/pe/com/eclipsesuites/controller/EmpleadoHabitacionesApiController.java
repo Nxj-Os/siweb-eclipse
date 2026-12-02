@@ -3,6 +3,7 @@ package pe.com.eclipsesuites.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,6 +46,12 @@ public class EmpleadoHabitacionesApiController {
 
     public record CalendarioVista(int anio, int mes, int dias, String hoy,
                                   List<FilaCalendario> habitaciones) {}
+
+    public record ReservaOcupacion(Long id, String inicio, String fin, String estado) {}
+
+    public record OcupacionHabitacionVista(Integer id, String numero, int anio, int mes,
+                                            int dias, String hoy, String estadoRack,
+                                            List<ReservaOcupacion> reservas) {}
 
     @GetMapping
     public ResponseEntity<List<HabitacionVista>> listar() {
@@ -89,6 +96,32 @@ public class EmpleadoHabitacionesApiController {
 
         return ResponseEntity.ok(new CalendarioVista(anio, mes, totalDias,
                 hoy.toString(), filas));
+    }
+
+    @GetMapping("/{id}/ocupacion")
+    public ResponseEntity<OcupacionHabitacionVista> ocupacion(
+            @PathVariable("id") Integer id, @RequestParam int anio, @RequestParam int mes) {
+        if (anio < 2000 || anio > 2100 || mes < 1 || mes > 12) {
+            return ResponseEntity.badRequest().build();
+        }
+        Habitacion habitacion = habitacionRepository.findById(id).orElse(null);
+        if (habitacion == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        LocalDate primerDia = LocalDate.of(anio, mes, 1);
+        LocalDateTime inicio = primerDia.atStartOfDay();
+        LocalDateTime fin = inicio.plusMonths(1);
+        List<ReservaOcupacion> reservas = reservaEstadiaRepository
+                .buscarOcupacionDeHabitacion(id, ESTADOS_OCUPADOS, inicio, fin).stream()
+                .map(reserva -> new ReservaOcupacion(reserva.getId(),
+                        reserva.getFechaInicio().toString(), reserva.getFechaFin().toString(),
+                        reserva.getEstadoReserva().name()))
+                .toList();
+
+        return ResponseEntity.ok(new OcupacionHabitacionVista(id, habitacion.getNumHabitacion(),
+                anio, mes, primerDia.lengthOfMonth(), LocalDate.now().toString(),
+                habitacion.getEstadoRack(), reservas));
     }
 
     private List<DiaCalendario> construirDias(Habitacion habitacion,

@@ -57,6 +57,16 @@ class EmpleadoFrontendControllerTest {
     }
 
     @Test
+    void rackMuestraOcupacionDentroDelDetalleDeHabitacion() throws Exception {
+        mockMvc.perform(get("/empleado/recepcion")
+                        .with(user("lucia").roles("RECEPCION")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("room-detail-dialog")))
+                .andExpect(content().string(containsString("room-occupancy-grid")))
+                .andExpect(content().string(not(containsString("Calendario de ocupación"))));
+    }
+
+    @Test
     void cartaDelHuespedNoSeSirveDesdeElDashboardDelEmpleado() throws Exception {
         mockMvc.perform(get("/empleado/roomservice")
                         .with(user("luis").roles("ROOMSERVICE")))

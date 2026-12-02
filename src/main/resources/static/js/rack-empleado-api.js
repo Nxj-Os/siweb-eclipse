@@ -20,9 +20,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         return "Disponible";
     };
     const contar = (habitaciones, predicado) => habitaciones.filter(h => predicado(texto(h.estado).toUpperCase())).length;
-    const caja = document.getElementById("demo-dialog");
-    const mensaje = document.getElementById("demo-message");
-    document.getElementById("close-dialog")?.addEventListener("click", () => caja?.close());
+    const caja = document.getElementById("room-detail-dialog");
+    const imagenDetalle = document.getElementById("room-detail-image");
+    const resumenDetalle = document.getElementById("room-detail-summary");
+    const tituloDetalle = document.getElementById("room-detail-title");
+    document.getElementById("close-room-dialog")?.addEventListener("click", () => caja?.close());
 
     try {
         const respuesta = await fetch("/empleado/api/habitaciones", { credentials: "same-origin", cache: "no-store" });
@@ -57,15 +59,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             tarjeta.append(imagen, pie);
             tarjeta.addEventListener("click", () => {
-                if (!mensaje) return;
-                mensaje.replaceChildren();
-                const foto = document.createElement("img");
-                foto.className = "suite-detail-photo";
-                foto.src = texto(h.imagen) || IMAGEN_POR_DEFECTO;
-                foto.alt = "";
-                mensaje.append(foto, document.createTextNode(
-                    `Habitación ${texto(h.numero)} · ${texto(h.tipo)} · Piso ${texto(h.piso)} · Estado: ${texto(h.estado)}`));
-                caja?.showModal();
+                if (!caja || !imagenDetalle || !resumenDetalle || !tituloDetalle) return;
+                tituloDetalle.textContent = `Habitación ${texto(h.numero)}`;
+                imagenDetalle.src = texto(h.imagen) || IMAGEN_POR_DEFECTO;
+                resumenDetalle.textContent =
+                    `${texto(h.tipo)} · Piso ${texto(h.piso)} · Estado del rack: ${texto(h.estado)}`;
+                if (!caja.open) caja.showModal();
+                document.dispatchEvent(new CustomEvent("habitacion:seleccionada", { detail: h }));
             });
             grid.append(tarjeta);
         }

@@ -686,3 +686,32 @@ dialog h2 {
 .employee-portal .cal-key.cal-hoy { background:transparent; border:2px solid #fc0; }
 .employee-portal .cal-vacio { grid-column:1/-1; color:#d2c8b1; font-size:13px; padding:14px; text-align:center; }
 @media(max-width:760px) { .employee-portal .cal-nav strong { min-width:110px; } .employee-portal .cal-grid { min-width:640px; } }
+.employee-rack .room-detail-dialog { max-width:980px; width:min(980px,96vw); max-height:92vh; overflow:auto; padding:20px; }
+.employee-rack .room-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.employee-rack .room-detail-heading h2 { margin:0 0 12px; color:#ffcf36; }
+.employee-rack .room-detail-heading .detail-close { flex:none; margin:0 0 12px; }
+.employee-rack .room-detail-dialog .suite-detail-photo { height:clamp(120px,20vh,190px); margin-bottom:10px; }
+.employee-rack .room-detail-summary { margin:0 0 14px; color:#e0e7ee; font-size:13px; }
+.employee-rack .room-occupancy { border-top:1px solid #8c7d5e; padding-top:12px; }
+.employee-rack .room-occupancy-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.employee-rack .room-occupancy-heading h3 { margin:0; }
+.employee-rack .room-occupancy-heading p { margin:4px 0 0; color:#d2c8b1; font-size:12px; }
+.employee-rack .room-occupancy-heading .cal-nav { flex:none; }
+.employee-rack .room-occupancy-status { min-height:18px; margin:10px 0; color:#d2c8b1; font-size:11px; }
+.employee-rack .room-schedule-scroll { max-height:min(50vh,520px); overflow:auto; border:1px solid #8c7d5e; border-radius:8px; }
+.employee-rack .room-schedule { display:grid; gap:2px; min-width:760px; padding:4px; background:#181915; }
+.employee-rack .schedule-date,.employee-rack .schedule-hour-label { display:flex; align-items:center; justify-content:center; min-height:24px; font-size:10px; }
+.employee-rack .schedule-date { position:sticky; left:0; z-index:1; justify-content:flex-start; padding-left:5px; background:#25231e; color:#fff2ce; }
+.employee-rack .schedule-date--today { color:#ffcf36; font-weight:700; }
+.employee-rack .schedule-hour-label { color:#d2c8b1; }
+.employee-rack .schedule-header { position:sticky; top:0; z-index:2; background:#3b382f; color:#fff2ce; font-weight:700; }
+.employee-rack .schedule-header.schedule-date { z-index:3; }
+.employee-rack .schedule-hour { min-height:24px; border-radius:3px; background:#233025; }
+.employee-rack .schedule-hour--reserved { background:#a28a36; }
+.employee-rack .schedule-hour--occupied { background:#705a9e; }
+.employee-rack .room-occupancy-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; color:#e0e7ee; font-size:11px; }
+.employee-rack .room-occupancy-legend span { display:inline-flex; align-items:center; gap:5px; }
+.employee-rack .schedule-key { width:11px; height:11px; border-radius:3px; background:#233025; }
+.employee-rack .schedule-key--reserved { background:#a28a36; }
+.employee-rack .schedule-key--occupied { background:#705a9e; }
+@media(max-width:760px) { .employee-rack .room-detail-dialog { padding:14px; } .employee-rack .room-occupancy-heading { align-items:flex-start; } .employee-rack .room-schedule-scroll { max-height:55vh; } }

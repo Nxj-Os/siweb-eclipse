@@ -1,116 +1,175 @@
 (() => {
     'use strict';
+
     const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-    const ETIQUETA = { LIBRE: 'Libre', OCUPADA: 'Ocupada', LIMPIEZA: 'En limpieza', AVERIA: 'Sin servicio' };
+    const dialogo = document.getElementById('room-detail-dialog');
+    const etiquetaMes = document.getElementById('room-month-label');
+    const grilla = document.getElementById('room-occupancy-grid');
+    const aviso = document.getElementById('room-occupancy-status');
+    const botonAnterior = document.getElementById('room-month-prev');
+    const botonSiguiente = document.getElementById('room-month-next');
 
-    const grid = document.getElementById('cal-grid');
-    const etiqueta = document.getElementById('cal-label');
-    const botonAnterior = document.getElementById('cal-prev');
-    const botonSiguiente = document.getElementById('cal-next');
-    if (!grid) return;
+    if (!dialogo || !etiquetaMes || !grilla || !aviso) return;
 
-    const ahora = new Date();
+    let habitacion = null;
+    let ahora = new Date();
     let anio = ahora.getFullYear();
     let mes = ahora.getMonth() + 1;
-    let cargando = false;
-    const reservaFoco = new URLSearchParams(window.location.search).get('reserva');
-    let focoAplicado = false;
+    let solicitud = null;
+    let intervaloActualizacion = null;
 
-    const celda = (clase, contenido) => {
-        const c = document.createElement('div');
-        c.className = clase;
-        if (contenido !== undefined) c.textContent = contenido;
-        return c;
-    };
+    function fechaLocal(valor) {
+        const [fecha, hora = '00:00:00'] = valor.split('T');
+        const [a, m, d] = fecha.split('-').map(Number);
+        const [h = 0, min = 0, seg = 0] = hora.split(':').map(Number);
+        return new Date(a, m - 1, d, h, min, seg);
+    }
 
-    function render(datos) {
-        const dias = datos.dias;
-        const hoy = datos.hoy ? datos.hoy.split('-').map(Number) : null;
-        const esHoy = (d) => hoy && hoy[0] === datos.anio && hoy[1] === datos.mes && hoy[2] === d;
-        grid.replaceChildren();
-        grid.style.gridTemplateColumns = `minmax(120px, 1.5fr) repeat(${dias}, minmax(28px, 1fr))`;
-        grid.appendChild(celda('cal-celda cal-esquina', 'Suite'));
-        for (let d = 1; d <= dias; d++) {
-            const fecha = new Date(datos.anio, datos.mes - 1, d);
-            const head = celda('cal-celda cal-dia' + (esHoy(d) ? ' is-hoy' : ''), String(d));
-            head.title = `${d} de ${MESES[datos.mes - 1]} de ${datos.anio}`;
-            const letra = document.createElement('small');
-            letra.textContent = DIAS[fecha.getDay()];
-            head.appendChild(letra);
-            grid.appendChild(head);
+    function horaLegible(fecha) {
+        return fecha.toLocaleTimeString('es-PE', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+    }
+
+    function etiquetaReserva(reserva) {
+        const inicio = fechaLocal(reserva.inicio);
+        const fin = fechaLocal(reserva.fin);
+        const estado = reserva.estado === 'CHECKED_IN' ? 'En curso' : 'Reservada';
+        return `${estado} · ${horaLegible(inicio)}–${horaLegible(fin)} · reserva #${reserva.id}`;
+    }
+
+    function crearCelda(clase, texto) {
+        const celda = document.createElement('div');
+        celda.className = clase;
+        if (texto) celda.textContent = texto;
+        return celda;
+    }
+
+    function renderizar(datos) {
+        const reservas = Array.isArray(datos.reservas) ? datos.reservas : [];
+        grilla.replaceChildren();
+        grilla.style.gridTemplateColumns = 'minmax(78px, 96px) repeat(24, minmax(24px, 1fr))';
+        grilla.appendChild(crearCelda('schedule-date schedule-header', 'Día'));
+
+        for (let hora = 0; hora < 24; hora++) {
+            const encabezado = crearCelda('schedule-hour-label schedule-header',
+                String(hora).padStart(2, '0'));
+            encabezado.title = `${String(hora).padStart(2, '0')}:00–${String(hora + 1).padStart(2, '0')}:00`;
+            grilla.appendChild(encabezado);
         }
-        for (const fila of datos.habitaciones) {
-            const etiquetaFila = celda('cal-celda cal-suite');
-            const numero = document.createElement('strong');
-            numero.textContent = 'Suite ' + fila.numero;
-            const tipo = document.createElement('small');
-            tipo.textContent = fila.tipo + (fila.estadoRack ? ' · ' + fila.estadoRack : '');
-            etiquetaFila.append(numero, tipo);
-            grid.appendChild(etiquetaFila);
-            for (const dia of fila.dias) {
-                const clase = dia.estado === 'OCUPADA' ? 'ocupada'
-                    : dia.estado === 'LIBRE' ? 'libre'
-                        : dia.estado === 'AVERIA' ? 'averia' : 'aviso';
-                const c = celda(`cal-celda cal-c ${clase}` + (esHoy(dia.dia) ? ' is-hoy' : ''));
-                if (reservaFoco && String(dia.reservaId) === reservaFoco) {
-                    c.classList.add('is-focus');
-                }
-                c.dataset.search = [fila.numero, fila.tipo, dia.estado, dia.huesped || '']
-                    .filter(Boolean).join(' ').toLowerCase();
-                c.title = `Suite ${fila.numero} · ${dia.dia} ${MESES[datos.mes - 1]} · ` +
-                    `${ETIQUETA[dia.estado] || dia.estado}` +
-                    (dia.huesped ? ` · ${dia.huesped}` : '') +
-                    (dia.reservaId ? ` (reserva #${dia.reservaId})` : '');
-                grid.appendChild(c);
-            }
-        }
-        if (!datos.habitaciones.length) {
-            grid.replaceChildren();
-            grid.style.gridTemplateColumns = '1fr';
-            grid.appendChild(celda('cal-vacio', 'No hay habitaciones registradas.'));
-        }
-        etiqueta.textContent = `${MESES[datos.mes - 1]} ${datos.anio}`;
-        if (!focoAplicado && reservaFoco) {
-            const foco = grid.querySelector('.is-focus');
-            if (foco) {
-                foco.scrollIntoView({ block: 'center', inline: 'center' });
-                focoAplicado = true;
+
+        for (let dia = 1; dia <= datos.dias; dia++) {
+            const inicioDia = new Date(datos.anio, datos.mes - 1, dia);
+            const finDia = new Date(datos.anio, datos.mes - 1, dia + 1);
+            const etiquetaDia = `${DIAS[inicioDia.getDay()]} ${dia}`;
+            const reservasDia = reservas.filter(reserva =>
+                fechaLocal(reserva.inicio) < finDia && fechaLocal(reserva.fin) > inicioDia);
+            const esHoy = datos.hoy === [
+                datos.anio,
+                String(datos.mes).padStart(2, '0'),
+                String(dia).padStart(2, '0')
+            ].join('-');
+            const celdaDia = crearCelda(
+                `schedule-date${esHoy ? ' schedule-date--today' : ''}`,
+                etiquetaDia);
+            celdaDia.title = inicioDia.toLocaleDateString('es-PE', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            grilla.appendChild(celdaDia);
+
+            for (let hora = 0; hora < 24; hora++) {
+                const inicioHora = new Date(datos.anio, datos.mes - 1, dia, hora);
+                const finHora = new Date(datos.anio, datos.mes - 1, dia, hora + 1);
+                const reservasHora = reservasDia.filter(reserva =>
+                    fechaLocal(reserva.inicio) < finHora && fechaLocal(reserva.fin) > inicioHora);
+                const enCurso = reservasHora.some(reserva => reserva.estado === 'CHECKED_IN');
+                const claseEstado = !reservasHora.length ? 'free' : enCurso ? 'occupied' : 'reserved';
+                const celdaHora = crearCelda(`schedule-hour schedule-hour--${claseEstado}`);
+                const detalles = reservasHora.map(etiquetaReserva);
+                celdaHora.title = detalles.length ? detalles.join('\n') : 'Disponible';
+                celdaHora.setAttribute('aria-label',
+                    `${etiquetaDia}, ${String(hora).padStart(2, '0')}:00: ` +
+                    (detalles.length ? detalles.join('; ') : 'Disponible'));
+                grilla.appendChild(celdaHora);
             }
         }
     }
 
-    async function cargar() {
-        if (cargando) return;
-        cargando = true;
-        etiqueta.textContent = 'Cargando...';
+    async function cargarOcupacion(cancelarAnterior) {
+        if (!habitacion) return;
+        if (solicitud) {
+            if (!cancelarAnterior) return;
+            solicitud.abort();
+        }
+
+        const actual = new AbortController();
+        solicitud = actual;
+        etiquetaMes.textContent = `${MESES[mes - 1]} ${anio}`;
+        aviso.textContent = 'Cargando disponibilidad...';
+
         try {
             const respuesta = await fetch(
-                `/empleado/api/habitaciones/calendario?anio=${anio}&mes=${mes}`,
-                { credentials: 'same-origin', cache: 'no-store' });
-            if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
-            render(await respuesta.json());
+                `/empleado/api/habitaciones/${encodeURIComponent(habitacion.id)}/ocupacion?anio=${anio}&mes=${mes}`,
+                { credentials: 'same-origin', cache: 'no-store', signal: actual.signal });
+            if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+            const datos = await respuesta.json();
+            if (solicitud !== actual) return;
+            renderizar(datos);
+            aviso.textContent = `Actualizado ${new Date().toLocaleTimeString('es-PE', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            })}. Se actualiza automáticamente.`;
         } catch (error) {
-            grid.replaceChildren();
-            grid.style.gridTemplateColumns = '1fr';
-            grid.appendChild(celda('cal-vacio',
-                'No se pudo cargar el calendario. Verifica la conexión y los permisos.'));
-            etiqueta.textContent = `${MESES[mes - 1]} ${anio}`;
-            console.error('Calendario:', error);
+            if (error.name === 'AbortError' || solicitud !== actual) return;
+            grilla.replaceChildren();
+            aviso.textContent = 'No se pudo cargar la ocupación. Verifica la conexión y los permisos.';
+            console.error('Ocupación de habitación:', error);
         } finally {
-            cargando = false;
+            if (solicitud === actual) solicitud = null;
         }
     }
 
-    function mover(paso) {
+    function moverMes(paso) {
         const fecha = new Date(anio, mes - 1 + paso, 1);
         anio = fecha.getFullYear();
         mes = fecha.getMonth() + 1;
-        cargar();
+        cargarOcupacion(true);
     }
 
-    botonAnterior?.addEventListener('click', () => mover(-1));
-    botonSiguiente?.addEventListener('click', () => mover(1));
-    cargar();
+    function iniciarActualizacion() {
+        window.clearInterval(intervaloActualizacion);
+        intervaloActualizacion = window.setInterval(() => {
+            if (dialogo.open) cargarOcupacion(false);
+        }, 30000);
+    }
+
+    document.addEventListener('habitacion:seleccionada', evento => {
+        habitacion = evento.detail;
+        ahora = new Date();
+        anio = ahora.getFullYear();
+        mes = ahora.getMonth() + 1;
+        cargarOcupacion(true);
+        iniciarActualizacion();
+    });
+
+    dialogo.addEventListener('close', () => {
+        window.clearInterval(intervaloActualizacion);
+        intervaloActualizacion = null;
+        if (solicitud) {
+            solicitud.abort();
+            solicitud = null;
+        }
+    });
+
+    botonAnterior?.addEventListener('click', () => moverMes(-1));
+    botonSiguiente?.addEventListener('click', () => moverMes(1));
 })();

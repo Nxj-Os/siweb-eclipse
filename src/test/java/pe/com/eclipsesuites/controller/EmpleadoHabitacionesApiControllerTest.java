@@ -19,9 +19,11 @@ import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -139,6 +141,40 @@ class EmpleadoHabitacionesApiControllerTest {
                 .andExpect(jsonPath("$.habitaciones[0].dias[4].huesped").value("Ana Torres"))
                 .andExpect(jsonPath("$.habitaciones[0].dias[7].estado").value("OCUPADA"))
                 .andExpect(jsonPath("$.habitaciones[0].dias[8].estado").value("LIBRE"));
+    }
+
+    @Test
+    void ocupacion_retornaElIntervaloExactoDeLaHabitacion() throws Exception {
+        Habitacion suite = habitacion(1, "301", "OCUPADA");
+        when(habitacionRepository.findById(1)).thenReturn(Optional.of(suite));
+        when(reservaEstadiaRepository.buscarOcupacionDeHabitacion(anyInt(), anyCollection(), any(), any()))
+                .thenReturn(List.of(reservaOcupada(12L, suite,
+                        LocalDateTime.of(2026, 12, 5, 10, 0),
+                        LocalDateTime.of(2026, 12, 5, 14, 0))));
+
+        mockMvc.perform(get("/empleado/api/habitaciones/1/ocupacion")
+                        .param("anio", "2026").param("mes", "12")
+                        .with(user("lucia").roles("RECEPCION"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value("301"))
+                .andExpect(jsonPath("$.reservas.length()").value(1))
+                .andExpect(jsonPath("$.reservas[0].id").value(12))
+                .andExpect(jsonPath("$.reservas[0].inicio").value("2026-12-05T10:00"))
+                .andExpect(jsonPath("$.reservas[0].fin").value("2026-12-05T14:00"))
+                .andExpect(jsonPath("$.reservas[0].estado").value("CHECKED_IN"));
+    }
+
+    @Test
+    void ocupacion_habitacionInexistenteRetorna404() throws Exception {
+        when(habitacionRepository.findById(999)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/empleado/api/habitaciones/999/ocupacion")
+                        .param("anio", "2026").param("mes", "12")
+                        .with(user("lucia").roles("RECEPCION")))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(reservaEstadiaRepository);
     }
 
     @Test

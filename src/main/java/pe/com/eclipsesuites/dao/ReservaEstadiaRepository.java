@@ -91,6 +91,19 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
                                               @Param("inicio") LocalDateTime inicio,
                                               @Param("fin") LocalDateTime fin);
 
+    @Query("""
+            select r from ReservaEstadia r
+            where r.habitacion.id = :habitacionId
+              and r.estadoReserva in :estados
+              and r.fechaInicio < :fin and r.fechaFin > :inicio
+            order by r.fechaInicio asc
+            """)
+    List<ReservaEstadia> buscarOcupacionDeHabitacion(
+            @Param("habitacionId") Integer habitacionId,
+            @Param("estados") Collection<EstadoReserva> estados,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin);
+
     /**
      * Estadías en curso listas para check-out (salidas del panel de
      * recepción), con cliente, tipo y suite ya resueltos.

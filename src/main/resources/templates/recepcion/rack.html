@@ -33,22 +33,6 @@
                     </div>
                     <div class="room-grid" id="rooms" aria-live="polite"><p>Cargando habitaciones...</p></div>
                 </div>
-                <div class="panel">
-                    <div class="panel-head">
-                        <h2>Calendario de ocupación</h2>
-                        <div class="cal-nav">
-                            <button type="button" id="cal-prev" aria-label="Mes anterior">&#8249;</button>
-                            <strong id="cal-label">Cargando...</strong>
-                            <button type="button" id="cal-next" aria-label="Mes siguiente">&#8250;</button>
-                        </div>
-                    </div>
-                    <div class="cal-wrap">
-                        <div class="cal-grid" id="cal-grid" aria-live="polite"><p>Cargando calendario...</p></div>
-                    </div>
-                    <div class="cal-leyenda"><span class="cal-key cal-libre"></span> Libre <span
-                            class="cal-key cal-ocupada"></span> Ocupada <span class="cal-key cal-aviso"></span>
-                        Limpieza o avería (hoy) <span class="cal-key cal-hoy"></span> Día de hoy</div>
-                </div>
             </div>
             <footer>Hotel Eclipse Sta. Clara · Rack conectado a PostgreSQL (consulta)</footer>
         </main>
@@ -59,9 +43,39 @@
                     empleado</span><small>Ahora</small></div>
         </aside>
     </div>
-    <dialog id="demo-dialog">
-        <h2>Detalle de habitación</h2>
-        <p id="demo-message"></p><button id="close-dialog">Cerrar</button>
+    <dialog id="room-detail-dialog" class="eclipse-detail-dialog room-detail-dialog"
+        aria-labelledby="room-detail-title">
+        <div class="room-detail-heading">
+            <h2 id="room-detail-title">Detalle de habitación</h2>
+            <button type="button" id="close-room-dialog" class="detail-close">Cerrar</button>
+        </div>
+        <img id="room-detail-image" class="suite-detail-photo" alt="">
+        <p id="room-detail-summary" class="room-detail-summary"></p>
+        <section class="room-occupancy" aria-labelledby="room-occupancy-title">
+            <div class="room-occupancy-heading">
+                <div>
+                    <h3 id="room-occupancy-title">Ocupación mensual</h3>
+                    <p>Consulta la disponibilidad real por día y hora (24 horas).</p>
+                </div>
+                <div class="cal-nav">
+                    <button type="button" id="room-month-prev" aria-label="Mes anterior">&#8249;</button>
+                    <strong id="room-month-label">Cargando...</strong>
+                    <button type="button" id="room-month-next" aria-label="Mes siguiente">&#8250;</button>
+                </div>
+            </div>
+            <p id="room-occupancy-status" class="room-occupancy-status" role="status" aria-live="polite">
+                Selecciona una habitación para consultar su ocupación.
+            </p>
+            <div class="room-schedule-scroll">
+                <div id="room-occupancy-grid" class="room-schedule"
+                    aria-label="Ocupación de la habitación por día y hora"></div>
+            </div>
+            <div class="room-occupancy-legend">
+                <span><i class="schedule-key schedule-key--free"></i>Disponible</span>
+                <span><i class="schedule-key schedule-key--reserved"></i>Reservada</span>
+                <span><i class="schedule-key schedule-key--occupied"></i>En curso</span>
+            </div>
+        </section>
     </dialog>
     <script th:src="@{/js/rack-empleado-api.js}" defer></script>
     <script th:src="@{/js/rack-calendario.js}" defer></script>
