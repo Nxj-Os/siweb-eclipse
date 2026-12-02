@@ -10,9 +10,12 @@ import pe.com.eclipsesuites.config.SecurityConfig;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @WebMvcTest(AuthPageController.class)
 @Import(SecurityConfig.class)
@@ -30,6 +33,21 @@ class AuthPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Correo electrónico")))
                 .andExpect(content().string(containsString("Crear una cuenta")));
+    }
+
+    @Test
+    void reservaSinSesionRedirigeAlLoginDeCliente() throws Exception {
+        mockMvc.perform(get("/cliente/reservas/nueva").param("tipoId", "3"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", endsWith("/login?tipo=cliente")));
+    }
+
+    @Test
+    void reservaConSesionDeEmpleadoRedirigeAlLoginDeClienteEnLugarDe403() throws Exception {
+        mockMvc.perform(get("/cliente/reservas/nueva").param("tipoId", "3")
+                        .with(user("recepcion").roles("RECEPCION")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", endsWith("/login?tipo=cliente")));
     }
 
     @Test

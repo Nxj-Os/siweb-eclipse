@@ -13,9 +13,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 
@@ -227,6 +229,22 @@ public class SecurityConfig {
                 .permitAll()
             )
 
+            .exceptionHandling(ex -> ex
+                .defaultAuthenticationEntryPointFor(
+                    new LoginUrlAuthenticationEntryPoint("/login?tipo=cliente"),
+                    request -> esRutaCliente(request.getRequestURI(), request.getContextPath())
+                )
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (esRutaCliente(request.getRequestURI(), request.getContextPath())) {
+                        response.sendRedirect(
+                            request.getContextPath() + "/login?tipo=cliente"
+                        );
+                        return;
+                    }
+                    new AccessDeniedHandlerImpl().handle(request, response, exception);
+                })
+            )
+
             .logout(logout -> logout
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/login?logout")
@@ -235,6 +253,11 @@ public class SecurityConfig {
             .userDetailsService(empleadoAuthService);
 
         return http.build();
+    }
+
+    private boolean esRutaCliente(String requestUri, String contextPath) {
+        String ruta = requestUri.substring(contextPath.length());
+        return ruta.equals("/cliente") || ruta.startsWith("/cliente/");
     }
 
     @Bean
