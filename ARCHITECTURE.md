@@ -131,7 +131,8 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/empleado/recepcion`, `/empleado/checkout` | Requieren ADMIN/RECEPCION (el rack también admite LIMPIEZA/ROOMSERVICE); páginas reales de habitaciones y salidas. |
 | `GET` | `/empleado/limpieza`, `/empleado/averias` | Requieren ADMIN/LIMPIEZA; tablero de turnaround y reporte de incidencias. |
 | `GET` | `/empleado/roomservice` | Requiere ADMIN/ROOMSERVICE; comandas y panel de stock. |
-| `GET` | `/empleado/api/habitaciones` y `/calendario` | Estado de rack (con la foto `imagen` de la suite) y calendario mensual para el portal. |
+| `GET` | `/empleado/api/habitaciones` | Estado del rack y foto de cada suite para recepción. |
+| `GET/POST` | `/empleado/api/habitaciones/{id}/ocupacion` y `/{id}/reservas/{reservaId}/check-in` | Ocupación por horas y check-in desde el detalle del rack (ADMIN/RECEPCION). |
 | `GET/POST` | `/empleado/api/checkout` y `/checkout/{id}` | Salidas en curso y check-out manual con orden de limpieza. |
 | `GET/POST` | `/empleado/api/limpieza`, `/limpieza/{id}/iniciar` y `/finalizar` | Órdenes abiertas y transiciones de limpieza. |
 | `GET/POST` | `/empleado/api/averias`, `/{id}/atender` y `/{id}/resolver` | Alta y transiciones de averías, con sincronización del rack. |
@@ -269,7 +270,7 @@ No añadir secretos a archivos versionados. `application.properties` importa el 
 
 ## Módulos activos y pendientes
 
-El portal del empleado ya tiene flujo operativo: rack y calendario, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
+El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
 
 Siguen pendientes o sin uso: `RackController` (reemplazado por `EmpleadoHabitacionesApiController`), `IFacturacionService`/`FacturacionServiceImpl`, `ExtensionTurnoRepository`/`ExtensionRequestDTO`/`ExtensionTurno`, los DTO `RackSuiteResponseDTO` y `LiquidacionResponseDTO`, `CacheConfig`, las utilidades vacías y algunos recursos estáticos/templates marcadores. No anunciar facturación/PDF como terminada sin implementar esos archivos.
 

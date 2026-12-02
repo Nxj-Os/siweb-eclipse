@@ -37,6 +37,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -344,9 +345,8 @@ public class ReservaServiceImpl implements IReservaService {
             throw new IllegalStateException("El QR ya fue usado o la reserva no está confirmada.");
         }
         LocalDateTime ahora = LocalDateTime.now();
-        // Check-in anticipado: basta con que la reserva esté confirmada. Solo
-        // se bloquea cuando la estadía ya terminó, de modo que el huésped puede
-        // solicitar room service en cuanto la reserva queda registrada.
+        // Check-in anticipado: recepción puede registrarlo mientras la estadía
+        // esté vigente, aunque la hora de ingreso aún no haya llegado.
         if (reserva.getFechaFin() != null && !ahora.isBefore(reserva.getFechaFin())) {
             throw new IllegalStateException("La estadía de esta reserva ya terminó; no se puede hacer check-in.");
         }
@@ -358,10 +358,17 @@ public class ReservaServiceImpl implements IReservaService {
 
     @Override
     @Transactional
-    public ReservaEstadia registrarCheckInCliente(Long reservaId, String correoCliente) {
-        ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
+    public ReservaEstadia registrarCheckInRecepcion(Long reservaId, Integer habitacionId) {
+        ReservaEstadia reserva = reservaEstadiaRepository.findById(reservaId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró esa reserva."));
+        if (reserva.getHabitacion() == null
+                || !Objects.equals(reserva.getHabitacion().getId(), habitacionId)) {
+            throw new IllegalArgumentException(
+                    "La reserva no corresponde a la habitación seleccionada.");
+        }
         if (reserva.getEstadoReserva() != EstadoReserva.CONFIRMADA) {
-            throw new IllegalStateException("Esta reserva aún no puede hacer check-in.");
+            throw new IllegalStateException(
+                    "La reserva ya no está pendiente de check-in.");
         }
         return registrarCheckIn(reserva.getTokenQr());
     }

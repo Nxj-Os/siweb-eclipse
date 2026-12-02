@@ -180,6 +180,8 @@ public class SecurityConfig {
                 .hasAnyRole("LIMPIEZA", "ADMIN")
                 .requestMatchers("/empleado/api/roomservice/**")
                 .hasAnyRole("ROOMSERVICE", "ADMIN")
+                .requestMatchers("/empleado/api/habitaciones/**")
+                .hasAnyRole("RECEPCION", "ADMIN")
                 .requestMatchers("/empleado/api/**")
                 .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
 

@@ -93,6 +93,7 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
 
     @Query("""
             select r from ReservaEstadia r
+            join fetch r.cliente c
             where r.habitacion.id = :habitacionId
               and r.estadoReserva in :estados
               and r.fechaInicio < :fin and r.fechaFin > :inicio

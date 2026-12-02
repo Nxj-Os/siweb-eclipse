@@ -16,7 +16,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Catálogo de siete suites y flujo de reserva por habitación física, con disponibilidad por intervalo, duración de 4, 6 o 12 horas y vista previa.
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
 - Reserva confirmada de inmediato mientras no haya pasarela de pago integrada (`app.reserva.pago-directo=true`): sin retención de cinco minutos ni pantalla de cobro. Poniendo `APP_RESERVA_PAGO_DIRECTO=false` vuelve la retención y la validación manual en recepción.
-- Código QR desde el alta de la reserva para el check-in del huésped o de recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
+- Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
 - Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
 - Catálogo de demostración con precios de muestra e inventario aislados en el perfil `demo`.
 - Bloqueo temporal de 3 minutos a partir del quinto fallo para la combinación de IP y usuario/correo.
@@ -144,13 +144,14 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/roomservice/pedidos` | Listado de comandas para el panel del empleado; requiere rol `ROOMSERVICE` o `ADMIN`. |
 | `GET` | `/api/roomservice/pedidos/{codigo}?token=...` | Estado de la comanda del huésped con avance automático; sin token se consulta solo por código. |
 | `PATCH` | `/api/roomservice/pedidos/{codigo}/estado` | Fuerza el estado desde el sistema de empleado (rol ROOMSERVICE o ADMIN); solo permite avances. |
-| `POST` | `/cliente/reservas/{id}/check-in` | Check-in hecho por el huésped desde su cuenta: valida propiedad, deja la reserva en `CHECKED_IN` y marca la suite `OCUPADA` en el rack. Se permite check-in anticipado mientras la estadía no haya terminado. |
-| `GET` | `/empleado/recepcion` | Rack visual con suites, métricas y calendario de ocupación; roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE. |
+| `GET` | `/cliente/reservas/{id}/estado` | Estado actualizado de una reserva propia; permite que la confirmación muestre Room Service cuando recepción registra el check-in. |
+| `GET` | `/empleado/recepcion` | Rack visual con suites, métricas y detalle de ocupación; roles ADMIN y RECEPCION. |
 | `GET` | `/empleado/checkout` | Salidas de recepción (ADMIN/RECEPCION), check-out manual y creación de la orden de limpieza. Acepta `?reserva=` para resaltar una estadía. |
 | `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
 | `GET` | `/empleado/averias` | Reporte de incidencias (ADMIN/LIMPIEZA): crear, atender y resolver averías. Acepta `?inc=` para resaltar una incidencia. |
-| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (placeholder `/img/suite-placeholder.svg` si no hay galería) para las pantallas del empleado. |
-| `GET` | `/empleado/api/habitaciones/calendario?anio=&mes=` | Calendario mensual de ocupación por suite. |
+| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (placeholder `/img/suite-placeholder.svg` si no hay galería) para recepción. |
+| `GET` | `/empleado/api/habitaciones/{id}/ocupacion?anio=&mes=` | Reservas de una habitación con sus horas exactas para el detalle mensual del rack. |
+| `POST` | `/empleado/api/habitaciones/{id}/reservas/{reservaId}/check-in` | Registra el check-in desde el rack; solo ADMIN/RECEPCION y solo para una reserva de esa habitación. |
 | `GET` | `/empleado/api/checkout` | Resumen y lista de estadías en curso listas para salida. |
 | `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, la suite en `LIMPIEZA` y crea la orden. |
 | `GET` | `/empleado/api/limpieza` | Resumen y órdenes de limpieza abiertas. |
@@ -173,7 +174,7 @@ Las rutas API usan sesión HTTP y responden JSON. CSRF también está activo par
 
 La carta de room service no exige sesión ni check-in: el token de check-in (`token_qr_dinamico`) es opcional y, cuando llega en la URL del QR, solo identifica la suite del huésped (un token inválido o expirado se ignora en vez de bloquear). Si el cliente tiene sesión y una reserva `CHECKED_IN`, esa suite se precarga en el selector. Sin token, el huésped elige la suite de entrega en el selector de la carta, que muestra las suites con estado `OCUPADA`; si el pedido no incluye ninguna suite, responde `400`. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos` y avanza estados con el mismo `PATCH`.
 
-La reserva y el room service están unidos: `POST /cliente/reservas/{id}/check-in` (o el check-in de recepción con el QR) deja la suite en `OCUPADA` en el rack y liga `token_qr_dinamico` de la habitación al token de la reserva, por lo que la carta la reconoce y la reserva de esa suite queda bloqueada mientras esté ocupada. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
+La reserva y el room service están unidos: recepción valida el QR desde el rack o `/recepcion/reservas/check-in`; ese check-in deja la suite en `OCUPADA` y liga `token_qr_dinamico` de la habitación al token de la reserva. El detalle de la reserva del huésped consulta el estado y muestra **Pedir room service** tras el check-in; el enlace lleva el token para preseleccionar su suite. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
 
 El portal del empleado comparte el tablero de novedades en todas las pantallas: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla reservas, comandas, check-outs, limpiezas y averías, las ordena por fecha y resume reservas pendientes/confirmadas/en curso, comandas activas, limpiezas activas y averías abiertas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN`, `CHECKOUT`, `COMANDA`, `LIMPIEZA` o `AVERIA`), `titulo`, `detalle`, `estado`, `fecha` y `enlace`; el botón «Ver» usa deep-links `?reserva=`, `?comanda=`, `?orden=` o `?inc=`. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
 
@@ -208,7 +209,7 @@ Los tres modos posibles de `modo`:
 6. Para empleados, abre `/login?tipo=empleado` y usa username y contraseña de desarrollo o las credenciales de la base configurada.
 7. El cliente elige una suite, una habitación libre, la fecha, la hora y una duración de 4, 6 o 12 horas.
 8. Con la configuración actual la reserva queda confirmada al instante (sin retención ni cobro) y el QR aparece en el detalle. Si se activa la retención con `APP_RESERVA_PAGO_DIRECTO=false`, se muestra la pantalla de pago y recepción valida el pago en `/recepcion/reservas`.
-9. El cliente pulsa **Realizar check-in** en `mis-reservas` o en el detalle (también puede hacerlo recepción con el QR). La suite pasa a `OCUPADA`, aparece en el tablero de novedades del empleado y se precarga en el selector de `/menu-suite`; desde ahí puede pedir room service y, en demo, solicitar tiempo extra.
+9. Al llegar, el cliente presenta el QR de la reserva y recepción registra el check-in desde el detalle de la habitación en `/empleado/recepcion` (o desde la bandeja de recepción). La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
 10. La emisión de boletas PDF y el envío por correo quedan fuera de esta demo.
 
 ### Contratos JSON

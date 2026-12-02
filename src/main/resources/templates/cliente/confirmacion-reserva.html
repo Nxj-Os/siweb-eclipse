@@ -17,7 +17,8 @@
         <a class="reserva-header__link" th:href="@{/cliente/reservas}">Mis reservas</a>
     </header>
     <main class="reserva-shell reserva-shell--narrow">
-        <section class="confirmation-card">
+        <section class="confirmation-card" id="reservation-confirmation"
+                 th:attr="data-reserva-id=${reserva.id},data-estado=${reserva.estadoReserva.name()}">
             <span class="confirmation-icon" aria-hidden="true">
                 <i class="bi" th:classappend="${reserva.estadoReserva.name() == 'CHECKED_IN' ? ' bi-check-lg' : ' bi-calendar-check'}"></i>
             </span>
@@ -29,17 +30,21 @@
                 Tu habitación está retenida por cinco minutos. Completa el pago para confirmar la reserva.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CONFIRMADA' and pagoDirecto}">
-                Tu suite quedó reservada al instante. Pulsa <b>Realizar check-in</b> para dejar la
-                habitación lista y ya podrás pedir desde la carta de room service.
+                <span id="reservation-status-copy">
+                Tu suite quedó reservada al instante. Al llegar, presenta este código QR a recepción;
+                el personal registrará tu check-in desde el rack.
+                </span>
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CONFIRMADA' and not pagoDirecto}">
+                <span id="reservation-status-copy">
                 El pago se confirmó. Presenta este código QR al personal al llegar para realizar el check-in.
+                </span>
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and demoMode}">
-                El personal validó tu código. Ya puedes solicitar tiempo extra mientras tu estadía siga activa.
+                Recepción registró tu check-in. Ya puedes pedir room service y solicitar tiempo extra mientras tu estadía siga activa.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and not demoMode}">
-                El personal validó tu código QR y tu check-in quedó registrado.
+                Recepción validó tu código QR. Ya puedes pedir room service.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CANCELADA'}">
                 Esta reserva fue cancelada. Puedes elegir otra suite cuando quieras.
@@ -67,20 +72,18 @@
                 <p>Este QR es personal y solo puede validarse una vez, hasta el final de tu estadía.</p>
             </section>
             <div class="reserva-alert reserva-alert--success"
-                 th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}" role="status">
+                 id="room-service-ready"
+                 th:hidden="${reserva.estadoReserva.name() != 'CHECKED_IN'}" role="status">
                 <i class="bi bi-check-circle" aria-hidden="true"></i> Check-in completado: tu suite ya está lista.
             </div>
             <div class="confirmation-actions">
                 <a class="button button--primary"
                    th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO'}"
                    th:href="@{/cliente/reservas/{id}/pago(id=${reserva.id})}">Completar pago</a>
-                <form th:if="${reserva.estadoReserva.name() == 'CONFIRMADA'}"
-                      th:action="@{/cliente/reservas/{id}/check-in(id=${reserva.id})}" method="post">
-                    <button class="button button--primary" type="submit">Realizar check-in</button>
-                </form>
                 <a class="button button--primary"
-                   th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
-                   th:href="@{/menu-suite}">Pedir room service</a>
+                   id="room-service-action"
+                   th:hidden="${reserva.estadoReserva.name() != 'CHECKED_IN'}"
+                   th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
                 <a class="button button--primary"
                    th:if="${demoMode and reserva.estadoReserva.name() == 'CHECKED_IN'}"
                    th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">Solicitar tiempo extra</a>
@@ -89,5 +92,6 @@
             </div>
         </section>
     </main>
+    <script th:src="@{/js/confirmacion-reserva.js}" defer></script>
 </body>
 </html>

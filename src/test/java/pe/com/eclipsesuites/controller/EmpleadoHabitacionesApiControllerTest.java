@@ -16,6 +16,7 @@ import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
+import pe.com.eclipsesuites.service.IReservaService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,8 +27,10 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,6 +49,9 @@ class EmpleadoHabitacionesApiControllerTest {
 
     @MockitoBean
     private IEmpleadoAuthService empleadoAuthService;
+
+    @MockitoBean
+    private IReservaService reservaService;
 
     private Habitacion habitacion(int id, String numero, String estadoRack) {
         return Habitacion.builder()
@@ -162,7 +168,34 @@ class EmpleadoHabitacionesApiControllerTest {
                 .andExpect(jsonPath("$.reservas[0].id").value(12))
                 .andExpect(jsonPath("$.reservas[0].inicio").value("2026-12-05T10:00"))
                 .andExpect(jsonPath("$.reservas[0].fin").value("2026-12-05T14:00"))
-                .andExpect(jsonPath("$.reservas[0].estado").value("CHECKED_IN"));
+                .andExpect(jsonPath("$.reservas[0].estado").value("CHECKED_IN"))
+                .andExpect(jsonPath("$.reservas[0].huesped").value("Ana Torres"));
+    }
+
+    @Test
+    void checkInDesdeRackSoloEstaDisponibleParaRecepcion() throws Exception {
+        Habitacion suite = habitacion(1, "301", "OCUPADA");
+        ReservaEstadia reserva = reservaOcupada(12L, suite,
+                LocalDateTime.of(2026, 12, 5, 10, 0),
+                LocalDateTime.of(2026, 12, 5, 14, 0));
+        when(reservaService.registrarCheckInRecepcion(12L, 1)).thenReturn(reserva);
+
+        mockMvc.perform(post("/empleado/api/habitaciones/1/reservas/12/check-in")
+                        .with(user("lucia").roles("RECEPCION"))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservaId").value(12))
+                .andExpect(jsonPath("$.estado").value("CHECKED_IN"));
+    }
+
+    @Test
+    void checkInDesdeRackDeniegaRoomService() throws Exception {
+        mockMvc.perform(post("/empleado/api/habitaciones/1/reservas/12/check-in")
+                        .with(user("luis").roles("ROOMSERVICE"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(reservaService);
     }
 
     @Test

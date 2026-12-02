@@ -8,6 +8,7 @@
     const etiquetaMes = document.getElementById('room-month-label');
     const grilla = document.getElementById('room-occupancy-grid');
     const aviso = document.getElementById('room-occupancy-status');
+    const listaReservas = document.getElementById('room-reservations-list');
     const botonAnterior = document.getElementById('room-month-prev');
     const botonSiguiente = document.getElementById('room-month-next');
 
@@ -51,6 +52,7 @@
 
     function renderizar(datos) {
         const reservas = Array.isArray(datos.reservas) ? datos.reservas : [];
+        renderizarReservas(reservas);
         grilla.replaceChildren();
         grilla.style.gridTemplateColumns = 'minmax(78px, 96px) repeat(24, minmax(24px, 1fr))';
         grilla.appendChild(crearCelda('schedule-date schedule-header', 'Día'));
@@ -60,6 +62,76 @@
                 String(hora).padStart(2, '0'));
             encabezado.title = `${String(hora).padStart(2, '0')}:00–${String(hora + 1).padStart(2, '0')}:00`;
             grilla.appendChild(encabezado);
+        }
+
+        function renderizarReservas(reservas) {
+            if (!listaReservas) return;
+            listaReservas.replaceChildren();
+            if (!reservas.length) {
+                listaReservas.textContent = 'No hay reservas para esta habitación durante el mes.';
+                return;
+            }
+
+            for (const reserva of reservas) {
+                const fila = document.createElement('article');
+                fila.className = 'room-reservation'
+                    + (reserva.estado === 'CHECKED_IN' ? ' room-reservation--active' : '');
+                const datos = document.createElement('div');
+                const huesped = document.createElement('strong');
+                huesped.textContent = reserva.huesped || 'Sin huésped';
+                const fechas = document.createElement('p');
+                fechas.textContent = `${fechaLocal(reserva.inicio).toLocaleString('es-PE')} – `
+                    + fechaLocal(reserva.fin).toLocaleString('es-PE');
+                const estado = document.createElement('p');
+                estado.textContent = reserva.estado === 'CHECKED_IN' ? 'Check-in realizado' : 'Confirmada';
+                datos.append(huesped, fechas, estado);
+                fila.appendChild(datos);
+
+                if (reserva.estado === 'CONFIRMADA') {
+                    const boton = document.createElement('button');
+                    boton.type = 'button';
+                    boton.textContent = 'Registrar check-in';
+                    boton.addEventListener('click', () => registrarCheckIn(reserva.id, boton));
+                    fila.appendChild(boton);
+                }
+                listaReservas.appendChild(fila);
+            }
+        }
+
+        async function registrarCheckIn(reservaId, boton) {
+            if (!habitacion || !boton) return;
+            boton.disabled = true;
+            aviso.textContent = 'Registrando el check-in...';
+            try {
+                const cabeceraCsrf = document.querySelector('meta[name="_csrf_header"]')?.content;
+                const tokenCsrf = document.querySelector('meta[name="_csrf"]')?.content;
+                const respuesta = await fetch(
+                    `/empleado/api/habitaciones/${encodeURIComponent(habitacion.id)}/reservas/`
+                    + `${encodeURIComponent(reservaId)}/check-in`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            Accept: 'application/json',
+                            [cabeceraCsrf || 'X-CSRF-TOKEN']: tokenCsrf || ''
+                        }
+                    });
+                const datos = await respuesta.json().catch(() => ({}));
+                if (!respuesta.ok) {
+                    throw new Error(datos.mensaje || 'No se pudo registrar el check-in.');
+                }
+                aviso.textContent = `Check-in registrado para la habitación ${habitacion.numero}.`;
+                document.dispatchEvent(new CustomEvent('habitacion:checkin', {
+                    detail: { id: habitacion.id, reservaId }
+                }));
+                await cargarOcupacion(true);
+                aviso.textContent =
+                    `Check-in registrado para la habitación ${habitacion.numero}.`;
+            } catch (error) {
+                aviso.textContent = error.message || 'No se pudo completar el check-in.';
+                console.error('Check-in desde rack:', error);
+                boton.disabled = false;
+            }
         }
 
         for (let dia = 1; dia <= datos.dias; dia++) {

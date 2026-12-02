@@ -44,6 +44,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ClienteReservaController {
 
+    public record EstadoReservaVista(String estado) {}
+
     private static final List<MetodoPagoReserva> METODOS_PAGO =
             List.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
                     MetodoPagoReserva.PLIN, MetodoPagoReserva.EFECTIVO);
@@ -107,7 +109,7 @@ public class ClienteReservaController {
                     authentication.getName(), request);
             if (pagoDirecto) {
                 // Sin pasarela: la reserva ya nace CONFIRMADA, vamos directo al
-                // detalle para que el huésped pueda hacer check-in y pedir room service.
+                // detalle para presentar el QR en recepción.
                 return "redirect:/cliente/reservas/" + reserva.getId();
             }
             return "redirect:/cliente/reservas/" + reserva.getId() + "/pago";
@@ -180,6 +182,14 @@ public class ClienteReservaController {
         model.addAttribute("demoMode", demoMode);
         model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/confirmacion-reserva";
+    }
+
+    @GetMapping("/{id}/estado")
+    @ResponseBody
+    public EstadoReservaVista estado(@PathVariable Long id, Authentication authentication) {
+        ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new EstadoReservaVista(reserva.getEstadoReserva().name());
     }
 
     @GetMapping("/{id}/extensiones/nueva")
@@ -266,22 +276,6 @@ public class ClienteReservaController {
                 reservaService.listarReservasCliente(authentication.getName()));
         model.addAttribute("demoMode", demoMode);
         return "cliente/mis-reservas";
-    }
-
-    @PostMapping("/{id}/check-in")
-    public String checkIn(@PathVariable Long id, Authentication authentication,
-                          RedirectAttributes redirectAttributes) {
-        try {
-            ReservaEstadia reserva = reservaService.registrarCheckInCliente(
-                    id, authentication.getName());
-            String suite = reserva.getHabitacion() == null ? ""
-                    : reserva.getHabitacion().getNumHabitacion();
-            redirectAttributes.addFlashAttribute("mensaje",
-                    "Check-in realizado. La suite " + suite + " ya está lista.");
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
-        }
-        return "redirect:/cliente/reservas/" + id;
     }
 
     @PostMapping("/{id}/cancelar")

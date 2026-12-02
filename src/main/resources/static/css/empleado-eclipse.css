@@ -709,6 +709,13 @@ dialog h2 {
 .employee-rack .schedule-hour { min-height:24px; border-radius:3px; background:#233025; }
 .employee-rack .schedule-hour--reserved { background:#a28a36; }
 .employee-rack .schedule-hour--occupied { background:#705a9e; }
+.employee-rack .room-reservations-list { display:grid; gap:8px; margin:10px 0; }
+.employee-rack .room-reservation { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px; border:1px solid #8c7d5e; border-radius:9px; background:#1d1c19; }
+.employee-rack .room-reservation p { margin:2px 0; color:#d2c8b1; font-size:11px; }
+.employee-rack .room-reservation strong { color:#fff2ce; font-size:12px; }
+.employee-rack .room-reservation button { flex:none; padding:8px 12px; background:#ffcf36; color:#111; font-size:11px; font-weight:700; }
+.employee-rack .room-reservation button:disabled { opacity:.55; cursor:wait; }
+.employee-rack .room-reservation--active { border-color:#705a9e; }
 .employee-rack .room-occupancy-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; color:#e0e7ee; font-size:11px; }
 .employee-rack .room-occupancy-legend span { display:inline-flex; align-items:center; gap:5px; }
 .employee-rack .schedule-key { width:11px; height:11px; border-radius:3px; background:#233025; }

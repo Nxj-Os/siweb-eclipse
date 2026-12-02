@@ -264,17 +264,45 @@ class ReservaServiceTest {
     }
 
     @Test
-    void checkInDelHuespedSoloAceptaSuReservaConfirmada() {
+    void recepcionSoloPuedeRegistrarCheckInDeLaHabitacionDeLaReserva() {
+        Habitacion habitacion = Habitacion.builder().id(27).build();
         ReservaEstadia pendiente = ReservaEstadia.builder()
                 .id(11L)
-                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .habitacion(habitacion)
                 .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
                 .build();
-        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
-                11L, "ana@example.com")).thenReturn(Optional.of(pendiente));
+        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(pendiente));
 
         assertThrows(IllegalStateException.class,
-                () -> reservaService.registrarCheckInCliente(11L, "ana@example.com"));
+                () -> reservaService.registrarCheckInRecepcion(11L, 27));
+        assertThrows(IllegalArgumentException.class,
+                () -> reservaService.registrarCheckInRecepcion(11L, 28));
+    }
+
+    @Test
+    void recepcionRegistraCheckInYActivaLaSuiteCorrecta() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("401")
+                .estadoRack("LIBRE")
+                .build();
+        ReservaEstadia reserva = ReservaEstadia.builder()
+                .id(11L)
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CONFIRMADA)
+                .tokenQr("qr-11")
+                .fechaFin(LocalDateTime.now().plusHours(3))
+                .build();
+        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
+        when(reservaEstadiaRepository.findByTokenQr("qr-11")).thenReturn(Optional.of(reserva));
+        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
+
+        ReservaEstadia resultado = reservaService.registrarCheckInRecepcion(11L, 27);
+
+        assertSame(reserva, resultado);
+        assertEquals(EstadoReserva.CHECKED_IN, reserva.getEstadoReserva());
+        assertEquals("OCUPADA", habitacion.getEstadoRack());
+        assertEquals("qr-11", habitacion.getTokenQrDinamico());
     }
 
     @Test

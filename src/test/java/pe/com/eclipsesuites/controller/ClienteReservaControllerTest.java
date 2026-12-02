@@ -33,11 +33,14 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -119,6 +122,54 @@ class ClienteReservaControllerTest {
                 .andExpect(view().name("cliente/confirmacion-reserva"))
                 .andExpect(content().string(containsString("Suite Galaxia")))
                 .andExpect(content().string(containsString("S/ 125.00")));
+    }
+
+    @Test
+    void clientePresentaQrYNoPuedeRegistrarSuPropioCheckIn() throws Exception {
+        ReservaEstadia reserva = reservaPendiente();
+        reserva.setEstadoReserva(EstadoReserva.CONFIRMADA);
+        reserva.setTokenQr("qr-reserva-17");
+        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
+                .thenReturn(Optional.of(reserva));
+
+        mockMvc.perform(get("/cliente/reservas/17")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Código QR para check-in")))
+                .andExpect(content().string(not(containsString("Realizar check-in"))));
+
+        mockMvc.perform(post("/cliente/reservas/17/check-in")
+                        .with(user("cliente@example.com").roles("CLIENTE"))
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void estadoDevuelveSoloElEstadoDeLaReservaPropia() throws Exception {
+        ReservaEstadia reserva = reservaPendiente();
+        reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
+        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
+                .thenReturn(Optional.of(reserva));
+
+        mockMvc.perform(get("/cliente/reservas/17/estado")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("CHECKED_IN"));
+    }
+
+    @Test
+    void roomServiceSeOfreceAlClienteTrasElCheckInDeRecepcion() throws Exception {
+        ReservaEstadia reserva = reservaPendiente();
+        reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
+        reserva.setTokenQr("qr-reserva-17");
+        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
+                .thenReturn(Optional.of(reserva));
+
+        mockMvc.perform(get("/cliente/reservas/17")
+                        .with(user("cliente@example.com").roles("CLIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "href=\"/menu-suite?token=qr-reserva-17\">Pedir room service</a>")));
     }
 
     @Test
