@@ -368,12 +368,16 @@ El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON
 
 ### Despliegue en Render
 
-Configura un servicio **Web Service** con Java 21 y estos comandos:
+Se recomienda desplegar como **Web Service** usando el runtime **Docker**. Render detecta el `Dockerfile` de la raíz, construye la imagen y la ejecuta; el contenedor compila con Java 21 y ejecuta la aplicación con una imagen JRE, como usuario no root. `.dockerignore` excluye `.env`, los archivos del IDE y los artefactos locales de Maven. El `Dockerfile` debe permanecer versionado para que Render pueda construirlo.
 
-```text
-Build Command: ./mvnw -DskipTests package
-Start Command: java -jar target/siweb-eclipse-0.0.1-SNAPSHOT.jar
+En Docker local la aplicación escucha en `8080` si no defines `PORT`; en Render usa el `PORT` asignado por la plataforma. Como `.env` no se copia a la imagen, pásalo explícitamente al ejecutar localmente con Neon:
+
+```powershell
+docker build -t siweb-eclipse:local .
+docker run --name siweb-eclipse -p 8080:8080 --env-file .env siweb-eclipse:local
 ```
+
+Para probar con H2 en vez de Neon, reemplaza `--env-file .env` por `-e SPRING_PROFILES_ACTIVE=demo`. Detén el contenedor con `docker stop siweb-eclipse`.
 
 En las variables de entorno del servicio configura:
 
