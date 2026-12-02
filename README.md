@@ -24,7 +24,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Bloqueo temporal de 3 minutos a partir del quinto fallo para la combinación de IP y usuario/correo.
 - Validación de datos, normalización de correos, rechazo de correo/documento duplicados y respuestas JSON de error.
 - Interfaz de autenticación adaptable a móvil, con fondo del hotel, wizard de registro, transiciones y animaciones breves; respeta `prefers-reduced-motion`.
-- Actualización del esquema mediante Hibernate con `spring.jpa.hibernate.ddl-auto=update`.
+- Esquema Neon protegido con `ddl-auto=none`; Hibernate actualiza el esquema solo al activar el perfil local `default`.
 - Pruebas unitarias, MVC y de integración con H2 en memoria para registro, autenticación, validaciones y sesión.
 - Asistente **Eclipse Suites** en `/asistente`: catálogo de suites a la izquierda y chat a la derecha, con tarjetas construidas desde `Habitacion`, `TipoHabitacion` y `TarifaHabitacion`.
 - Widget flotante de chat disponible en la portada y en `/inicio` para cualquier visitante.
@@ -60,7 +60,8 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Spring MVC y Thymeleaf
 - Spring Security
 - Spring Data JPA / Hibernate
-- PostgreSQL para el perfil normal y despliegue
+- Neon PostgreSQL para la ejecución normal; `.env` proporciona la conexión
+- PostgreSQL local al activar explícitamente el perfil `default`
 - H2 en memoria para el perfil `demo` y para pruebas
 - HTML, CSS y JavaScript sin framework para las vistas de autenticación
 - Maven Wrapper
@@ -322,7 +323,7 @@ El formulario requiere la aceptación expresa del tratamiento de datos; el servi
 - JDK 21 o superior.
 - Git.
 
-PostgreSQL y la base `siweb_eclipse` solo son necesarios para el perfil normal. Para probar el login sin PostgreSQL basta con JDK y Maven Wrapper; usa el perfil `demo` descrito abajo.
+Neon es el perfil predeterminado al ejecutar la aplicación sin especificar perfil; requiere las variables de conexión Neon en `.env`. Para probar el login sin PostgreSQL basta con JDK y Maven Wrapper; usa el perfil `demo` descrito abajo.
 
 No hace falta instalar Maven globalmente: el repositorio incluye `mvnw` y `mvnw.cmd`.
 
@@ -354,6 +355,37 @@ SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
 ```
 
 Abre [http://localhost:8080](http://localhost:8080). Puedes crear clientes desde `/registro` y entrar como empleado con una cuenta de desarrollo. La base H2 de demostración vive solo mientras la aplicación está abierta: al detenerla, sus registros se eliminan. No uses este perfil para producción.
+
+### Ejecución con Neon (perfil predeterminado)
+
+Al ejecutar `SiwebEclipseApplication` desde VS Code, la configuración carga `.env` desde la raíz y activa Neon. También puedes iniciar desde PowerShell sin configurar un perfil explícito:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. Para usar otro perfil, actívalo explícitamente, por ejemplo `SPRING_PROFILES_ACTIVE=demo`.
+
+### Despliegue en Render
+
+Configura un servicio **Web Service** con Java 21 y estos comandos:
+
+```text
+Build Command: ./mvnw -DskipTests package
+Start Command: java -jar target/siweb-eclipse-0.0.1-SNAPSHOT.jar
+```
+
+En las variables de entorno del servicio configura:
+
+| Variable | Valor |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `prod,neon` |
+| `NEON_DATASOURCE_URL` | URL JDBC de la base Neon |
+| `NEON_DATASOURCE_USERNAME` | Usuario de Neon |
+| `NEON_DATASOURCE_PASSWORD` | Contraseña de Neon |
+| `GEMINI_API_KEY` | Opcional; clave de Gemini |
+
+Render proporciona `PORT`; Spring Boot lo usa y conserva `8080` como valor local de respaldo. No agregues `PORT` manualmente salvo que Render lo indique. Los perfiles `prod,neon` activan la cookie segura para HTTPS y mantienen `ddl-auto=none`. En esa combinación no se ejecutan `DemoCatalogInitializer`, `DataInitializer`, `RoomServiceDataInitializer` ni `ChatbotDemoDataInitializer`; el esquema y los datos iniciales deben estar preparados previamente en Neon. En particular, configura por un procedimiento seguro los roles y las cuentas reales de empleados: las contraseñas semilla no se cargan en producción.
 
 ### API key de Gemini
 
@@ -396,35 +428,36 @@ Otras variables del asistente, todas opcionales y con valores en `application.pr
 
 Con los perfiles `demo` y `dev`, `ChatbotDemoDataInitializer` crea 3 tipos de suite, 2 modalidades, 6 tarifas y 8 habitaciones (4 disponibles) si las tablas están vacías. Esas suites también son las que alimentan el catálogo del asistente.
 
-### Ejecución con PostgreSQL
+### Ejecución con PostgreSQL local
 
-Usa esta opción si PostgreSQL está iniciado y ya existe la base `siweb_eclipse`. La aplicación se conecta a `localhost:5432` como el usuario `postgres`. No se activa el perfil `demo`.
+Usa esta opción si PostgreSQL está iniciado y ya existe la base `siweb_eclipse`. Activa explícitamente el perfil `default`; si no especificas perfil, la aplicación selecciona Neon. La conexión local usa `localhost:5432` como el usuario `postgres`.
 
 En PowerShell, desde la raíz del proyecto, solicita la contraseña nueva de PostgreSQL de forma oculta y guárdala en la variable de entorno solo para esta ventana:
 
 ```powershell
-Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
+$env:SPRING_PROFILES_ACTIVE = "default"
 $secure = Read-Host "Contraseña de PostgreSQL" -AsSecureString
-$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 .\mvnw.cmd spring-boot:run
 ```
 
 Deja esa ventana abierta mientras uses la aplicación y abre [http://localhost:8080](http://localhost:8080). Para detenerla, presiona `Ctrl+C` en la terminal.
 
-Si ya configuraste `DB_PASSWORD` en esa misma ventana, no necesitas volver a introducirla; ejecuta solamente `.\mvnw.cmd spring-boot:run`. Si habías iniciado la aplicación con el perfil `demo`, detenla y abre una terminal nueva antes de seguir estos pasos.
+Si ya configuraste `SPRING_DATASOURCE_PASSWORD` en esa misma ventana, no necesitas volver a introducirla; conserva `SPRING_PROFILES_ACTIVE=default` y ejecuta `.\mvnw.cmd spring-boot:run`. Si habías iniciado la aplicación con otro perfil, detenla y abre una terminal nueva antes de seguir estos pasos.
 
 En Linux/macOS:
 
 ```bash
-read -s -p "Contraseña de PostgreSQL: " DB_PASSWORD
+read -s -p "Contraseña de PostgreSQL: " SPRING_DATASOURCE_PASSWORD
 echo
-export DB_PASSWORD
+export SPRING_PROFILES_ACTIVE=default
+export SPRING_DATASOURCE_PASSWORD
 ./mvnw spring-boot:run
 ```
 
 Abre [http://localhost:8080](http://localhost:8080). No abras `src/main/resources/static/index.html` directamente como archivo: sus rutas `/login` y `/registro` requieren que Spring Boot esté sirviendo la aplicación.
 
-La configuración normal usa `jdbc:postgresql://localhost:5432/siweb_eclipse` y el usuario `postgres`. La contraseña se lee de `DB_PASSWORD`; no escribas la contraseña real en este README, en el código ni en el chat.
+La configuración local usa `jdbc:postgresql://localhost:5432/siweb_eclipse` y el usuario `postgres`. La contraseña se lee de `SPRING_DATASOURCE_PASSWORD`; no escribas la contraseña real en este README, en el código ni en el chat.
 
 Si la base todavía no existe, créala una vez desde `psql` o pgAdmin:
 
@@ -503,14 +536,14 @@ Los clientes que ya existían antes de añadir contraseña pueden tener `passwor
 | --- | --- | --- |
 | `localhost:8080` rechaza la conexión | Spring Boot no está iniciado o terminó con error. | Mantén abierta la terminal de `spring-boot:run` y revisa el primer error del log. |
 | La página queda en blanco o muestra “Prohibido” al abrir el HTML | Se abrió `index.html` como archivo local. | Usa `http://localhost:8080`; las rutas `/login` y `/registro` necesitan Spring. |
-| `password authentication failed for user postgres` | `DB_PASSWORD` no coincide con la contraseña local de PostgreSQL. | Vuelve a configurar la variable y reinicia Spring. No pongas el secreto en el README ni en el chat. |
+| `password authentication failed for user postgres` | `SPRING_DATASOURCE_PASSWORD` no coincide con la contraseña local de PostgreSQL. | Vuelve a configurar la variable y reinicia Spring. No pongas el secreto en el README ni en el chat. |
 | `database siweb_eclipse does not exist` | Falta crear la base vacía. | Ejecuta `CREATE DATABASE siweb_eclipse;` con un usuario autorizado. |
 | `Port 8080 already in use` | Otro proceso usa el puerto. | En PowerShell: `$env:SERVER_PORT = "8081"`; luego ejecuta Maven y abre `http://localhost:8081`. |
 | Cliente recibe “Credenciales inválidas” | Correo/contraseña incorrectos, cuenta creada solo en otra base o H2 reiniciado. | Usa el mismo perfil/base donde se registró; en demo crea la cuenta de nuevo tras reiniciar. |
 | “Ya existe una cuenta con ese correo/documento” | Email o documento ya registrados. | Usa los datos de la cuenta existente o un email/documento distinto. |
 | Login de empleado no acepta el email | Empleados se autentican con username, no correo. | Usa `admin`, `recepcion1` o `roomservice1` en modo demo. |
 
-Para cambiar de demo a PostgreSQL, detén el proceso demo e inicia la aplicación sin `SPRING_PROFILES_ACTIVE=demo`, con `DB_PASSWORD` configurada. Los datos de H2 no se transfieren a PostgreSQL automáticamente.
+Para cambiar de demo a Neon, detén el proceso demo e inicia la aplicación sin un perfil explícito; asegúrate de tener las variables Neon en `.env`. Para cambiar de demo a PostgreSQL local, activa `SPRING_PROFILES_ACTIVE=default` y configura `SPRING_DATASOURCE_PASSWORD`. Los datos de H2 no se transfieren a las bases PostgreSQL automáticamente.
 
 ## Pruebas
 
@@ -526,7 +559,7 @@ En Linux/macOS:
 ./mvnw test
 ```
 
-Las pruebas de contexto e integración configuran H2 en memoria. No requieren `DB_PASSWORD` ni escriben en PostgreSQL (`DemoCatalogInitializerTest` y `ChatbotApiIntegrationTest` declaran su propio H2 en línea). La última ejecución completa corre 259 pruebas, 0 fallos y 0 errores.
+Las pruebas de contexto e integración configuran H2 en memoria. No requieren credenciales de Neon ni PostgreSQL y no deben escribir en esas bases (`SiwebEclipseApplicationTests`, `DemoCatalogInitializerTest` y `ChatbotApiIntegrationTest` declaran su propio H2 en línea).
 
 Las pruebas del perfil cubren el controlador (`ClientePerfilControllerTest`, 12 casos: página, API, CSRF, validación, boleta y borrado), el servicio (`ClientePerfilServiceImplTest`, 6 casos: reserva activa, IGV y boleta) y la cuenta (`ClienteAuthServiceImplTest`, 11 casos: registro reactivo, edición, baja y disponibilidad).
 

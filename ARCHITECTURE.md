@@ -202,7 +202,7 @@ Las consultas de disponibilidad usan GET, con el valor en la URL. El limitador e
 
 ## Persistencia y modelo de datos
 
-La configuración normal usa PostgreSQL (`siweb_eclipse`) y `spring.jpa.hibernate.ddl-auto=update`. El perfil `demo` usa H2 en memoria y `create-drop`; las pruebas también usan H2 y no necesitan acceso a la base PostgreSQL del desarrollador.
+El perfil predeterminado es `neon`: usa las variables de conexión del `.env` y `spring.jpa.hibernate.ddl-auto=none` para no alterar el esquema remoto. El perfil explícito `default` usa el PostgreSQL local (`siweb_eclipse`) y `ddl-auto=update`. El perfil `demo` usa H2 en memoria y `create-drop`; las pruebas también usan H2 y no necesitan acceso a Neon ni a la base PostgreSQL local.
 
 Clases JPA con `@Entity` y sus tablas actuales:
 
@@ -261,13 +261,15 @@ En la carpeta `entity` ya están implementadas las entidades de reservas, limpie
 
 | Archivo/variable | Función |
 | --- | --- |
-| `application.properties` | PostgreSQL, Hibernate, sesión y listas permitidas/desechables de dominios. |
+| `application.properties` | Perfil Neon predeterminado, PostgreSQL local al activar `default`, Hibernate, sesión y listas permitidas/desechables de dominios. |
+| `application-neon.properties` | Variables `NEON_DATASOURCE_*`; desactiva cambios automáticos del esquema. |
 | `application-demo.properties` | H2 en memoria. |
 | `application-prod.properties` | Activa `Secure` para la cookie de sesión. |
-| `DB_PASSWORD` | Contraseña de PostgreSQL; no hay fallback de contraseña en el repositorio. |
+| `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME`, `NEON_DATASOURCE_PASSWORD` | Conexión del perfil Neon, definidas en `.env` o como variables de entorno. |
+| `SPRING_DATASOURCE_PASSWORD` | Contraseña de PostgreSQL local al activar `SPRING_PROFILES_ACTIVE=default`. |
 | `APP_AUTH_EMAIL_DOMINIOS_PERMITIDOS` | Dominios separados por coma; predeterminados: Gmail, Hotmail, Outlook y Yahoo. |
 | `APP_AUTH_EMAIL_DOMINIOS_DESECHABLES` | Dominios desechables conocidos, separados por coma. |
-| `APP_SEED_ADMIN_PASSWORD`, `APP_SEED_RECEPCION_PASSWORD`, `APP_SEED_ROOMSERVICE_PASSWORD` | Contraseñas semilla; el inicializador solo actúa con perfiles `demo`/`dev`/por defecto y solo crea cuentas si las tres variables están presentes. |
+| `APP_SEED_ADMIN_PASSWORD`, `APP_SEED_RECEPCION_PASSWORD`, `APP_SEED_ROOMSERVICE_PASSWORD` | Contraseñas semilla; el inicializador solo actúa con perfiles `demo`/`dev`/`default` y solo crea cuentas si las tres variables están presentes. |
 | `GEMINI_API_KEY` | Clave de la API de Gemini. Vive en `.env` (raíz, ignorado por git) o en una variable de entorno; sin ella el asistente responde con respuestas predefinidas. |
 | `app.chat.*` en `application.properties` | `base-url`, `api-key`, `modelo`, `timeout-ms`, `max-historial`, `max-entrada`, `limite-publico-min`, `limite-cliente-min`, `max-mensajes-anonimos`. |
 
