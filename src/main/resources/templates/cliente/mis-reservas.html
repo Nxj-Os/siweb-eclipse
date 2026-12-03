@@ -40,7 +40,10 @@
                 </div>
                 <dl class="reservation-summary">
                     <div><dt>Fecha</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy')}">01/01/2026</dd></div>
-                    <div><dt>Turno</dt><dd th:text="${reserva.modalidadTurno.nombreTurno}">Turno</dd></div>
+                    <div><dt>Duración</dt><dd
+                        th:text="${reserva.duracionHoras != null
+                            ? #numbers.formatDecimal(reserva.duracionHoras, 1, 0) + ' horas'
+                            : reserva.modalidadTurno.nombreTurno}">4 horas</dd></div>
                     <div><dt>Personas</dt><dd th:text="${reserva.cantidadPersonas}">2</dd></div>
                     <div><dt>Pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Metodo</dd></div>
                 </dl>

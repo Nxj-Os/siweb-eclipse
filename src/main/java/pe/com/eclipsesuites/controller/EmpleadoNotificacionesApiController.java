@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.RestController;
 import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
+import pe.com.eclipsesuites.dao.AgendaNotificacionRepository;
 import pe.com.eclipsesuites.dto.response.NotificacionEmpleadoDTO;
 import pe.com.eclipsesuites.dto.response.PedidoItemResponseDTO;
 import pe.com.eclipsesuites.dto.response.PedidoResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.EstadoReserva;
+import pe.com.eclipsesuites.entity.AgendaNotificacion;
 import pe.com.eclipsesuites.entity.OrdenLimpieza;
 import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
@@ -44,6 +46,7 @@ public class EmpleadoNotificacionesApiController {
     private static final int LIMITE_AVISOS = 18;
 
     private final ReservaEstadiaRepository reservaEstadiaRepository;
+    private final AgendaNotificacionRepository agendaNotificacionRepository;
     private final OrdenLimpiezaRepository ordenLimpiezaRepository;
     private final ReporteAveriaRepository reporteAveriaRepository;
     private final IRoomServiceService roomServiceService;
@@ -73,6 +76,8 @@ public class EmpleadoNotificacionesApiController {
         pedidos.forEach(pedido -> avisos.add(avisoDeComanda(pedido)));
         limpiezas.forEach(orden -> avisos.add(avisoDeLimpieza(orden)));
         averias.forEach(averia -> avisos.add(avisoDeAveria(averia)));
+        agendaNotificacionRepository.findTop20ByDestinatarioOrderByFechaDesc("RECEPCION")
+                .forEach(aviso -> avisos.add(avisoDePago(aviso)));
 
         List<NotificacionEmpleadoDTO> ordenados = avisos.stream()
                 .sorted(Comparator.comparing(NotificacionEmpleadoDTO::getFecha,
@@ -178,6 +183,19 @@ public class EmpleadoNotificacionesApiController {
                 .fecha(pedido.getFHPedido() == null ? null
                         : pedido.getFHPedido().toLocalDateTime())
                 .enlace("/empleado/roomservice?comanda=" + pedido.getCodigo())
+                .build();
+    }
+
+    private NotificacionEmpleadoDTO avisoDePago(AgendaNotificacion aviso) {
+        return NotificacionEmpleadoDTO.builder()
+                .id("pago-" + aviso.id)
+                .tipo("PAGO")
+                .titulo(aviso.titulo)
+                .detalle(aviso.detalle)
+                .estado("PENDIENTE_VALIDACION")
+                .fecha(aviso.fecha)
+                .enlace(aviso.eventoId == null ? "/recepcion/reservas"
+                        : "/recepcion/reservas#reserva-" + aviso.eventoId)
                 .build();
     }
 

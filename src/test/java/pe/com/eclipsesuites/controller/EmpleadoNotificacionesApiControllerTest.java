@@ -12,9 +12,11 @@ import pe.com.eclipsesuites.config.SecurityConfig;
 import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
+import pe.com.eclipsesuites.dao.AgendaNotificacionRepository;
 import pe.com.eclipsesuites.dto.response.PedidoItemResponseDTO;
 import pe.com.eclipsesuites.dto.response.PedidoResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
+import pe.com.eclipsesuites.entity.AgendaNotificacion;
 import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.EstadoReserva;
@@ -49,6 +51,9 @@ class EmpleadoNotificacionesApiControllerTest {
 
     @MockitoBean
     private ReservaEstadiaRepository reservaEstadiaRepository;
+
+    @MockitoBean
+    private AgendaNotificacionRepository agendaNotificacionRepository;
 
     @MockitoBean
     private OrdenLimpiezaRepository ordenLimpiezaRepository;
@@ -137,7 +142,7 @@ class EmpleadoNotificacionesApiControllerTest {
         mockMvc.perform(get("/api/empleado/novedades"))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(reservaEstadiaRepository, roomServiceService);
+        verifyNoInteractions(reservaEstadiaRepository, agendaNotificacionRepository, roomServiceService);
     }
 
     @Test
@@ -146,7 +151,7 @@ class EmpleadoNotificacionesApiControllerTest {
                         .with(user("ana@example.com").roles("CLIENTE")))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(reservaEstadiaRepository, roomServiceService);
+        verifyNoInteractions(reservaEstadiaRepository, agendaNotificacionRepository, roomServiceService);
     }
 
     @Test
@@ -209,5 +214,30 @@ class EmpleadoNotificacionesApiControllerTest {
                         .with(user("miguel").roles("ROOMSERVICE")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notificaciones[0].tipo").value("COMANDA"));
+    }
+
+    @Test
+    void notificacionesIncluyenPagoReportadoYEnlazanLaReservaDeRecepcion() throws Exception {
+        stubsBase();
+        AgendaNotificacion pago = new AgendaNotificacion();
+        pago.id = 31L;
+        pago.titulo = "Pago por validar · Reserva #12";
+        pago.detalle = "Ana Torres · reporta un pago por Yape · habitación 101 · S/ 80.00";
+        pago.eventoId = 12L;
+        pago.destinatario = "RECEPCION";
+        pago.fecha = LocalDateTime.now();
+        when(agendaNotificacionRepository.findTop20ByDestinatarioOrderByFechaDesc("RECEPCION"))
+                .thenReturn(List.of(pago));
+
+        mockMvc.perform(get("/api/empleado/novedades")
+                        .with(user("lucia").roles("RECEPCION"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificaciones[0].tipo").value("PAGO"))
+                .andExpect(jsonPath("$.notificaciones[0].titulo")
+                        .value("Pago por validar · Reserva #12"))
+                .andExpect(jsonPath("$.notificaciones[0].estado").value("PENDIENTE_VALIDACION"))
+                .andExpect(jsonPath("$.notificaciones[0].enlace")
+                        .value("/recepcion/reservas#reserva-12"));
     }
 }

@@ -12,7 +12,7 @@
             "cwd": "${workspaceFolder}",
             "envFile": "${workspaceFolder}/.env",
             "env": {
-                "SPRING_PROFILES_ACTIVE": "neon"
+                "SPRING_PROFILES_ACTIVE": "neon,pagos-simulacion"
             }
         },
         {
@@ -24,14 +24,14 @@
         },
         {
             "type": "java",
-            "name": "SiwebEclipseApplication (Neon)",
+            "name": "SiwebEclipseApplication (Neon + pagos simulados)",
             "request": "launch",
             "mainClass": "pe.com.eclipsesuites.SiwebEclipseApplication",
             "projectName": "siweb-eclipse",
             "cwd": "${workspaceFolder}",
             "envFile": "${workspaceFolder}/.env",
             "env": {
-                "SPRING_PROFILES_ACTIVE": "neon"
+                "SPRING_PROFILES_ACTIVE": "neon,pagos-simulacion"
             }
         }
     ]
