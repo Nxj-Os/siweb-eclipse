@@ -222,10 +222,13 @@
         <!-- Exportación a Excel -->
         <aside class="notifications dash-export">
             <h2>Exportar</h2>
-            <p>Descargas en Excel (.xlsx)</p>
-            <div class="notice">
-                <b>📄 Cierre de caja</b>
-                <span>Pagos de reservas recibidos ese día, por método</span>
+            <p class="dash-export__subtitle">Descargas en Excel (.xlsx)</p>
+            <div class="notice dash-export-card">
+                <div class="notice__heading">
+                    <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg></span>
+                    <b>Cierre de caja</b>
+                </div>
+                <p class="notice__detail">Pagos de reservas recibidos ese día, por método</p>
                 <form th:action="@{/reportes/cierre-caja}" method="get">
                     <label for="fecha">Fecha del cierre
                         <input type="date" id="fecha" name="fecha" th:value="${dash.hasta()}" th:max="${hoy}" required>
@@ -233,9 +236,12 @@
                     <button type="submit">Descargar</button>
                 </form>
             </div>
-            <div class="notice">
-                <b>🏨 Ocupación de suites</b>
-                <span>Estado actual del rack, por tipo y por habitación</span>
+            <div class="notice dash-export-card">
+                <div class="notice__heading">
+                    <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6.5l8-3 8 3V20M2.5 20h19M8 9h.01M12 9h.01M16 9h.01M8 12.5h.01M12 12.5h.01M16 12.5h.01M10 20v-4h4v4"/></svg></span>
+                    <b>Ocupación de suites</b>
+                </div>
+                <p class="notice__detail">Estado actual del rack, por tipo y por habitación</p>
                 <a class="dash-boton" th:href="@{/reportes/ocupacion}">Descargar</a>
             </div>
         </aside>
