@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,69 +16,77 @@
                 <div>
                     <p class="eyebrow">HOTEL ECLIPSE · OPERACIONES</p>
                     <h1>Check-out</h1>
-                    <p class="subtitle">Gestión interna · Vista de demostración</p>
+                    <p class="subtitle">Gestión interna · Estadías en curso y salidas</p>
                 </div>
-                
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
+                <div class="metrics">
+                    <article><small>Salidas pendientes</small><strong id="metric-salidas">—</strong><span>Estadías en curso</span></article>
+                    <article><small>Vencidas</small><strong id="metric-vencidas">—</strong><span>Deben retirarse</span></article>
+                    <article><small>En estadía</small><strong id="metric-en-estadia">—</strong><span>Su salida aún no vence</span></article>
+                </div>
                 <div class="panel">
                     <div class="panel-head">
-                        <h2>Salidas pendientes</h2><input class="search" placeholder="Buscar habitación"
+                        <h2>Salidas de huéspedes</h2><input class="search" placeholder="Buscar huésped o suite"
                             data-filter="checkouts">
                     </div>
                     <div class="table-wrap">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Habitación</th>
-                                    <th>Cliente</th>
+                                    <th>Suite</th>
+                                    <th>Huésped</th>
+                                    <th>Tipo</th>
+                                    <th>Entrada</th>
                                     <th>Salida</th>
                                     <th>Estado</th>
                                     <th>Acción</th>
                                 </tr>
                             </thead>
-                            <tbody id="checkouts">
-                                <tr data-search="503 carlos ramirez">
-                                    <td>503</td>
-                                    <td>Carlos Ramírez</td>
-                                    <td>Hoy, 12:00</td>
-                                    <td><span class="status warn">Pendiente</span></td>
-                                    <td><button data-action="Confirmar check-out 503">Procesar</button></td>
-                                </tr>
-                                <tr data-search="205 ana lopez">
-                                    <td>205</td>
-                                    <td>Ana López</td>
-                                    <td>Hoy, 13:00</td>
-                                    <td><span class="status warn">Pendiente</span></td>
-                                    <td><button data-action="Confirmar check-out 205">Procesar</button></td>
+                            <tbody id="checkouts-tbody">
+                                <tr>
+                                    <td colspan="7">Cargando salidas...</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
-            <footer>Hotel Eclipse Sta. Clara · Interfaz demostrativa, sin operaciones reales</footer>
+            <footer>Hotel Eclipse Sta. Clara · Panel de recepción conectado al backend</footer>
         </main>
         <aside class="notifications"><div class="notification-feed">
             <h2>Notificaciones</h2>
-            <p>Actividad reciente del hotel</p>
-            <div class="notice"><b>🔔 Nueva reserva web</b><span>Habitación 401 · Reserva recibida</span><small>Hace un
-                    instante</small></div>
-            <div class="notice"><b>🍔 Nueva comanda</b><span>Habitación 301 · Pedido de Room Service</span><small>Hace
-                    30 minutos</small></div>
-            <div class="notice"><b>🧹 Check-out realizado</b><span>Habitación 503 · Pendiente de
-                    limpieza</span><small>Hace 2 horas</small></div>
-            <div class="notice"><b>⚠️ Avería técnica</b><span>Habitación 302 · Revisión
-                    pendiente</span><small>Hoy</small></div>
-        </div><div class="notification-footer"><a class="notification-more" th:href="@{/empleado/agenda#notificaciones}">Ver más notificaciones</a><div class="eclipse-wordmark"><span aria-hidden="true">☾</span><div>ECLIPSE<small>SUITES HOTEL</small></div></div><small>Hotel Eclipse Sta. Clara,<br>derechos reservados.</small></div></aside>
+            <p>Reservas y room service en vivo</p>
+            <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
+        </div></aside>
     </div>
-    <dialog id="demo-dialog">
-        <h2>Vista de demostración</h2>
-        <p id="demo-message"></p>
-        <p>Esta acción se conectará al backend en la siguiente etapa. No se han guardado cambios.</p><button
-            id="close-dialog">Entendido</button>
+    <dialog id="checkout-quick-view" class="eclipse-detail-dialog checkout-quick-view"
+        aria-labelledby="checkout-quick-title">
+        <div class="checkout-quick-view__header">
+            <h2 id="checkout-quick-title">Detalle de estadía</h2>
+            <button type="button" id="checkout-quick-close" class="detail-close">Cerrar</button>
+        </div>
+        <dl>
+            <dt>Huésped</dt><dd id="checkout-quick-guest">—</dd>
+            <dt>Suite</dt><dd id="checkout-quick-suite">—</dd>
+            <dt>Tipo</dt><dd id="checkout-quick-type">—</dd>
+            <dt>Entrada</dt><dd id="checkout-quick-start">—</dd>
+            <dt>Salida programada</dt><dd id="checkout-quick-end">—</dd>
+            <dt>Estado</dt><dd id="checkout-quick-status">—</dd>
+            <dt>Check-out realizado</dt><dd id="checkout-quick-checkout">—</dd>
+        </dl>
+        <div class="checkout-quick-view__actions">
+            <button type="button" id="checkout-quick-process">Procesar check-out</button>
+        </div>
     </dialog>
-    <script th:src="@{/js/empleado-portal-demo.js}" defer></script>
+    <dialog id="demo-dialog">
+        <h2 id="demo-title">Check-out</h2>
+        <p id="demo-message"></p>
+        <button id="close-dialog">Cerrar</button>
+    </dialog>
+    <script th:src="@{/js/checkout.js}" defer></script>
+<script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

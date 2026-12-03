@@ -2,15 +2,9 @@ package pe.com.eclipsesuites.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.ui.Model;
-import lombok.RequiredArgsConstructor;
-import pe.com.eclipsesuites.service.IReservaService;
 
 @Controller
-@RequiredArgsConstructor
 public class EmpleadoFrontendController {
-    private final IReservaService reservaService;
-
     @GetMapping("/empleado/recepcion")
     public String rack() { return "recepcion/rack"; }
 
@@ -24,7 +18,11 @@ public class EmpleadoFrontendController {
     public String averias() { return "operaciones/reporte-averias"; }
 
     @GetMapping("/empleado/reportes")
-    public String reportes() { return "reportes/panel-reportes"; }
+    public String reportes() {
+        // El panel real de reportes vive en /reportes (ReportePanelController);
+        // esta ruta queda como alias para no romper enlaces antiguos.
+        return "redirect:/reportes";
+    }
     @GetMapping("/empleado/roomservice")
     public String roomservice() {
         // Panel del empleado con las comandas reales; la carta del huésped
@@ -32,9 +30,6 @@ public class EmpleadoFrontendController {
         return "roomservice/comandas";
     }
     @GetMapping("/empleado/extension")
-    public String extension(Model model) {
-        model.addAttribute("reservasEnCurso", reservaService.listarReservasEnCurso());
-        return "roomservice/extension-tiempo";
-    }
+    public String extension() { return "roomservice/extension-tiempo"; }
 
 }

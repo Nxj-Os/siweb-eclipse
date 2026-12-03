@@ -6,16 +6,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
+import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
-import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
+import pe.com.eclipsesuites.dao.AgendaNotificacionRepository;
 import pe.com.eclipsesuites.dto.response.NotificacionEmpleadoDTO;
 import pe.com.eclipsesuites.dto.response.PedidoItemResponseDTO;
 import pe.com.eclipsesuites.dto.response.PedidoResponseDTO;
+import pe.com.eclipsesuites.entity.EstadoAveria;
+import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
 import pe.com.eclipsesuites.entity.EstadoReserva;
-import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
-import pe.com.eclipsesuites.entity.EstadoPagoReserva;
-import pe.com.eclipsesuites.entity.ExtensionEstadia;
+import pe.com.eclipsesuites.entity.AgendaNotificacion;
+import pe.com.eclipsesuites.entity.OrdenLimpieza;
+import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
+import pe.com.eclipsesuites.entity.TipoAveria;
 import pe.com.eclipsesuites.service.IRoomServiceService;
 
 import java.time.LocalDateTime;
@@ -37,10 +42,13 @@ import java.util.Locale;
 public class EmpleadoNotificacionesApiController {
 
     private static final int LIMITE_RESERVAS = 10;
-    private static final int LIMITE_AVISOS = 12;
+    private static final int LIMITE_AVERIAS = 10;
+    private static final int LIMITE_AVISOS = 18;
 
     private final ReservaEstadiaRepository reservaEstadiaRepository;
-    private final ExtensionEstadiaRepository extensionEstadiaRepository;
+    private final AgendaNotificacionRepository agendaNotificacionRepository;
+    private final OrdenLimpiezaRepository ordenLimpiezaRepository;
+    private final ReporteAveriaRepository reporteAveriaRepository;
     private final IRoomServiceService roomServiceService;
 
     public record NotificacionesResponseDTO(ResumenNotificacionesDTO resumen,
@@ -50,20 +58,26 @@ public class EmpleadoNotificacionesApiController {
                                            long pendientesCheckIn,
                                            long reservasEnCurso,
                                            long comandasActivas,
-                                           long extensionesPendientes) {}
+                                           long limpiezasActivas,
+                                           long averiasAbiertas) {}
 
     @GetMapping
     public ResponseEntity<NotificacionesResponseDTO> notificaciones() {
         List<ReservaEstadia> reservas =
                 reservaEstadiaRepository.buscarRecientesConCliente(PageRequest.of(0, LIMITE_RESERVAS));
         List<PedidoResponseDTO> pedidos = roomServiceService.listarPedidos();
-        List<ExtensionEstadia> extensiones = extensionEstadiaRepository.listarPendientesDeValidacion(
-                EstadoExtensionReserva.PENDIENTE_PAGO, EstadoPagoReserva.EN_PROCESO);
+        List<OrdenLimpieza> limpiezas = ordenLimpiezaRepository.buscarPorEstadosConHabitacion(
+                List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
+        List<ReporteAveria> averias =
+                reporteAveriaRepository.buscarRecientes(PageRequest.of(0, LIMITE_AVERIAS));
 
         List<NotificacionEmpleadoDTO> avisos = new ArrayList<>();
         reservas.forEach(reserva -> avisos.add(avisoDeReserva(reserva)));
         pedidos.forEach(pedido -> avisos.add(avisoDeComanda(pedido)));
-        extensiones.forEach(extension -> avisos.add(avisoDeExtension(extension)));
+        limpiezas.forEach(orden -> avisos.add(avisoDeLimpieza(orden)));
+        averias.forEach(averia -> avisos.add(avisoDeAveria(averia)));
+        agendaNotificacionRepository.findTop20ByDestinatarioOrderByFechaDesc("RECEPCION")
+                .forEach(aviso -> avisos.add(avisoDePago(aviso)));
 
         List<NotificacionEmpleadoDTO> ordenados = avisos.stream()
                 .sorted(Comparator.comparing(NotificacionEmpleadoDTO::getFecha,
@@ -76,28 +90,20 @@ public class EmpleadoNotificacionesApiController {
                 .filter(estado -> "RECIBIDO".equals(estado) || "EN_PREPARACION".equals(estado))
                 .count();
 
+        long limpiezasActivas = ordenLimpiezaRepository.countByEstadoIn(
+                List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
+        long averiasAbiertas = reporteAveriaRepository.countByEstadoIn(
+                List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO));
+
         ResumenNotificacionesDTO resumen = new ResumenNotificacionesDTO(
                 reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.PENDIENTE_PAGO),
                 reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CONFIRMADA),
                 reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CHECKED_IN),
                 comandasActivas,
-                extensiones.size());
+                limpiezasActivas,
+                averiasAbiertas);
 
         return ResponseEntity.ok(new NotificacionesResponseDTO(resumen, ordenados));
-    }
-
-    private NotificacionEmpleadoDTO avisoDeExtension(ExtensionEstadia extension) {
-        String habitacion = extension.getReserva().getHabitacion().getNumHabitacion();
-        return NotificacionEmpleadoDTO.builder()
-                .id("extension-" + extension.getId())
-                .tipo("EXTENSION")
-                .titulo("Extensión por validar · suite " + habitacion)
-                .detalle(extension.getReserva().getCliente().getNombre() + " · "
-                        + extension.getMetodoPago().getEtiqueta() + " · S/ "
-                        + String.format(Locale.ROOT, "%.2f", extension.getMontoTotal()))
-                .estado(extension.getEstado().name())
-                .fecha(extension.getFechaCreacion())
-                .build();
     }
 
     private NotificacionEmpleadoDTO avisoDeReserva(ReservaEstadia reserva) {
@@ -109,10 +115,24 @@ public class EmpleadoNotificacionesApiController {
             case PENDIENTE_PAGO -> "Nueva reserva #" + reserva.getId();
             case CONFIRMADA -> "Reserva confirmada #" + reserva.getId();
             case CHECKED_IN -> "Check-in en suite " + (numSuite == null ? "—" : numSuite);
+            case CHECKED_OUT -> "Check-out en suite " + (numSuite == null ? "—" : numSuite);
             case CANCELADA -> "Reserva cancelada #" + reserva.getId();
             case EXPIRADA -> "Reserva expirada #" + reserva.getId();
         };
-        String tipo = estado == EstadoReserva.CHECKED_IN ? "CHECK_IN" : "RESERVA";
+        String tipo = switch (estado) {
+            case CHECKED_IN -> "CHECK_IN";
+            case CHECKED_OUT -> "CHECKOUT";
+            default -> "RESERVA";
+        };
+        String enlace;
+        if (estado == EstadoReserva.CHECKED_OUT) {
+            enlace = "/empleado/checkout?reserva=" + reserva.getId();
+        } else {
+            enlace = "/empleado/recepcion?reserva=" + reserva.getId();
+            if (numSuite != null) {
+                enlace += "&suite=" + numSuite;
+            }
+        }
         String suite = numSuite == null ? "sin suite" : "suite " + numSuite;
         String detalle = String.format(Locale.ROOT, "%s · %s · %d personas · S/ %s",
                 reserva.getTipoHabitacion() == null ? "Suite" : reserva.getTipoHabitacion().getNombreTematico(),
@@ -120,9 +140,11 @@ public class EmpleadoNotificacionesApiController {
                 reserva.getCantidadPersonas() == null ? 0 : reserva.getCantidadPersonas(),
                 reserva.getMontoTotal() == null ? "0.00"
                         : String.format(Locale.ROOT, "%.2f", reserva.getMontoTotal()));
-        LocalDateTime fecha = reserva.getFechaCheckIn() != null ? reserva.getFechaCheckIn()
-                : (reserva.getFechaCreacion() != null ? reserva.getFechaCreacion()
-                : reserva.getFechaInicio());
+        LocalDateTime fecha = estado == EstadoReserva.CHECKED_OUT
+                && reserva.getFechaCheckOut() != null ? reserva.getFechaCheckOut()
+                : reserva.getFechaCheckIn() != null ? reserva.getFechaCheckIn()
+                : reserva.getFechaCreacion() != null ? reserva.getFechaCreacion()
+                : reserva.getFechaInicio();
 
         return NotificacionEmpleadoDTO.builder()
                 .id("reserva-" + reserva.getId())
@@ -131,6 +153,7 @@ public class EmpleadoNotificacionesApiController {
                 .detalle(detalle)
                 .estado(estado == null ? null : estado.name())
                 .fecha(fecha)
+                .enlace(enlace)
                 .build();
     }
 
@@ -159,6 +182,70 @@ public class EmpleadoNotificacionesApiController {
                 .estado(pedido.getEstado())
                 .fecha(pedido.getFHPedido() == null ? null
                         : pedido.getFHPedido().toLocalDateTime())
+                .enlace("/empleado/roomservice?comanda=" + pedido.getCodigo())
                 .build();
+    }
+
+    private NotificacionEmpleadoDTO avisoDePago(AgendaNotificacion aviso) {
+        return NotificacionEmpleadoDTO.builder()
+                .id("pago-" + aviso.id)
+                .tipo("PAGO")
+                .titulo(aviso.titulo)
+                .detalle(aviso.detalle)
+                .estado("PENDIENTE_VALIDACION")
+                .fecha(aviso.fecha)
+                .enlace(aviso.eventoId == null ? "/recepcion/reservas"
+                        : "/recepcion/reservas#reserva-" + aviso.eventoId)
+                .build();
+    }
+
+    private NotificacionEmpleadoDTO avisoDeLimpieza(OrdenLimpieza orden) {
+        String suite = orden.getHabitacion() == null ? "—"
+                : orden.getHabitacion().getNumHabitacion();
+        boolean enCurso = orden.getEstado() == EstadoOrdenLimpieza.EN_CURSO;
+        String titulo = (enCurso ? "Limpieza en curso en suite " : "Limpieza pendiente en suite ")
+                + suite;
+        String detalle = String.format(Locale.ROOT, "Orden #%d · %s",
+                orden.getId(),
+                orden.getCreadoPor() == null ? "sin responsable" : "por " + orden.getCreadoPor());
+
+        return NotificacionEmpleadoDTO.builder()
+                .id("limpieza-" + orden.getId())
+                .tipo("LIMPIEZA")
+                .titulo(titulo)
+                .detalle(detalle)
+                .estado(orden.getEstado() == null ? null : orden.getEstado().name())
+                .fecha(enCurso && orden.getFechaInicio() != null
+                        ? orden.getFechaInicio() : orden.getFechaCreacion())
+                .enlace("/empleado/limpieza?orden=" + orden.getId())
+                .build();
+    }
+
+    private NotificacionEmpleadoDTO avisoDeAveria(ReporteAveria averia) {
+        String suite = averia.getHabitacion() == null ? "—"
+                : averia.getHabitacion().getNumHabitacion();
+        String detalle = String.format(Locale.ROOT, "%s · %s", averia.getDescripcion(),
+                averia.getReportadoPor() == null ? "reportada por empleado"
+                        : "por " + averia.getReportadoPor());
+
+        return NotificacionEmpleadoDTO.builder()
+                .id("averia-" + averia.getId())
+                .tipo("AVERIA")
+                .titulo("Avería de " + etiquetaTipo(averia.getTipo()) + " en suite " + suite)
+                .detalle(detalle)
+                .estado(averia.getEstado() == null ? null : averia.getEstado().name())
+                .fecha(averia.getFechaCreacion())
+                .enlace("/empleado/averias?inc=" + averia.getId())
+                .build();
+    }
+
+    private String etiquetaTipo(TipoAveria tipo) {
+        if (tipo == null) return "incidencia";
+        return switch (tipo) {
+            case ELECTRICIDAD -> "electricidad";
+            case AGUA -> "agua";
+            case MOBILIARIO -> "mobiliario";
+            case OTRO -> "otra índole";
+        };
     }
 }

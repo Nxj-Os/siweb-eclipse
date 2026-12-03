@@ -8,9 +8,9 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * Carta de room service disponible para la suite: categorías,
- * productos con precio/stock, el número de suite del huésped (cuando
- * llega en el token) y las suites ocupadas para el selector de entrega.
+ * Carta de room service habilitada para una suite con check-in vigente:
+ * categorías, productos con precio/stock y la única suite de entrega
+ * autorizada para el huésped.
  */
 @Data
 @NoArgsConstructor

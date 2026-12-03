@@ -427,6 +427,26 @@ td {
     color: #b77f07
 }
 
+.notice-link {
+    justify-self: start;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #ffe555;
+    color: #001c32;
+    font-size: 10px;
+    font-weight: 700;
+    text-decoration: none
+}
+
+.notice-link:hover {
+    background: #fff2ce
+}
+
+.is-focus {
+    outline: 2px solid #ffe555;
+    outline-offset: 2px
+}
+
 footer {
     text-align: center;
     font-size: 11px;
@@ -553,7 +573,8 @@ dialog h2 {
 .employee-portal .sidebar-bottom form { margin:0; }
 .employee-portal .logout { width:auto; font-size:12px; font-weight:500; padding:8px 13px; background:#d76c70; color:#fffef0; }
 .employee-portal .main { min-height:100vh; }
-.employee-portal .top { justify-content:center; text-align:center; padding:20px 20px 6px; }
+.employee-portal .top { position:relative; justify-content:center; text-align:center; padding:20px 20px 6px; }
+.employee-portal .top>.user { position:absolute; top:20px; right:20px; }
 .employee-portal .top h1 { font-size:clamp(23px,2.35vw,34px); color:#111; line-height:1.15; }
 .employee-portal .top .eyebrow { display:none; }
 .employee-portal .subtitle { margin:5px 0 0; font-size:12px; color:#444; }
@@ -608,6 +629,10 @@ dialog h2 {
 .employee-portal .cleaning-body p { margin:0; font-size:13px; }
 .employee-portal .eclipse-detail-dialog { background:#25231e; color:#fff2ce; border:1px solid #b5a57e; border-radius:20px; max-width:620px; width:min(620px,94vw); }
 .employee-portal .eclipse-detail-dialog dt { color:#d2c8b1; font-weight:600; }
+.employee-portal .checkout-quick-view { max-height:90vh; overflow:auto; }
+.employee-portal .checkout-quick-view__header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.employee-portal .checkout-quick-view__header h2 { margin:0 0 12px; color:#ffcf36; }
+.employee-portal .checkout-quick-view__actions { display:flex; justify-content:flex-end; margin-top:16px; }
 .employee-portal .suite-detail-photo { display:block; width:100%; height:clamp(130px,24vh,220px); object-fit:cover; border-radius:12px; margin:0 0 16px; }
 .employee-portal .eclipse-detail-dialog h3 { color:#fc0; font-size:16px; }
 .employee-portal .eclipse-detail-dialog .detail-close { background:#66615a; color:#fff; margin:5px; }
@@ -616,7 +641,7 @@ dialog h2 {
 .employee-portal .cleaning-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; margin-top:14px; }
 .employee-portal :focus-visible { outline:2px solid #c69200; outline-offset:2px; }
 @media(max-width:1000px) and (min-width:761px) { .employee-portal .layout { grid-template-columns:172px minmax(0,1fr) 185px; } .employee-portal .sidebar {padding:20px 9px;} .employee-portal .notifications {padding:16px 9px;} .employee-portal .rack-caption { flex-wrap:wrap; } }
-@media(max-width:760px) { .employee-portal .layout {display:block;} .employee-portal .sidebar,.employee-portal .notifications { position:static; height:auto; overflow:visible; } .employee-portal .sidebar {padding:14px; gap:10px;} .employee-portal .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; } .employee-portal .sidebar nav a {white-space:normal;} .employee-portal .sidebar-bottom { display:flex; align-items:flex-start; justify-content:space-between; } .employee-portal .sidebar-account {width:auto; flex:1;} .employee-portal .main {min-height:0;} .employee-portal .metrics {grid-template-columns:repeat(3,minmax(0,1fr));} .employee-portal .notification-footer {margin-top:0;} .employee-portal .notifications {padding:18px;} .employee-portal .rack-caption {flex-wrap:wrap;} }
+@media(max-width:760px) { .employee-portal .layout {display:block;} .employee-portal .sidebar,.employee-portal .notifications { position:static; height:auto; overflow:visible; } .employee-portal .sidebar {padding:14px; gap:10px;} .employee-portal .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; } .employee-portal .sidebar nav a {white-space:normal;} .employee-portal .sidebar-bottom { display:flex; align-items:flex-start; justify-content:space-between; } .employee-portal .sidebar-account {width:auto; flex:1;} .employee-portal .main {min-height:0;} .employee-portal .metrics {grid-template-columns:repeat(3,minmax(0,1fr));} .employee-portal .notification-footer {margin-top:0;} .employee-portal .notifications {padding:18px;} .employee-portal .rack-caption {flex-wrap:wrap;} .employee-portal .top>.user {display:flex; position:static; justify-content:center;} }
 @media(max-width:360px) { .employee-portal .rack-grid {grid-template-columns:1fr;} }
 .employee-portal .rack-card { height:clamp(105px,16vh,180px); aspect-ratio:auto; }
 .employee-portal .incident-list { display:grid; gap:12px; }
@@ -639,3 +664,66 @@ dialog h2 {
 .employee-account-page .account-main .primary { background:#ffcf36; color:#111; border-color:#d8ac19; }
 .employee-account-page .account-main .bar button { color:#171717; }
 @media(max-width:760px) { .employee-portal .rack-card {height:auto;aspect-ratio:2/1;} .employee-account-page .account-main>main {margin:10px auto;} }
+.employee-portal .cal-nav { display:flex; align-items:center; gap:8px; }
+.employee-portal .cal-nav button { background:#3b382f; color:#fff2ce; border:1px solid #8c7d5e; border-radius:8px; width:30px; height:30px; font-size:16px; line-height:1; cursor:pointer; }
+.employee-portal .cal-nav button:hover { background:#4d4940; }
+.employee-portal .cal-nav strong { font-size:13px; color:#fff2ce; min-width:132px; text-align:center; }
+.employee-portal .cal-wrap { overflow-x:auto; padding-bottom:4px; }
+.employee-portal .cal-grid { display:grid; gap:3px; min-width:680px; }
+.employee-portal .cal-celda { background:#1d1c19; border-radius:5px; font-size:11px; color:#d5d0c4; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:30px; padding:2px; text-align:center; }
+.employee-portal .cal-dia { background:#2c2a25; font-weight:600; gap:1px; min-height:34px; }
+.employee-portal .cal-dia small { font-size:8px; color:#a89f88; text-transform:uppercase; }
+.employee-portal .cal-esquina { background:transparent; align-items:flex-start; justify-content:flex-start; font-weight:600; color:#a89f88; }
+.employee-portal .cal-suite { align-items:flex-start; justify-content:center; text-align:left; background:#25231e; }
+.employee-portal .cal-suite strong { color:#fc0; font-size:12px; }
+.employee-portal .cal-suite small { font-size:9px; color:#a89f88; }
+.employee-portal .cal-c.ocupada { background:#705a9e; color:#fff; }
+.employee-portal .cal-c.libre { background:#233025; color:#91e5ac; }
+.employee-portal .cal-c.aviso { background:#5a4d23; color:#fff1cc; }
+.employee-portal .cal-c.averia { background:#5a2f2f; color:#ffb1b1; }
+.employee-portal .cal-dia.is-hoy,.employee-portal .cal-c.is-hoy { box-shadow:inset 0 0 0 2px #fc0; }
+.employee-portal .cal-leyenda { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:10px; font-size:11px; color:#d2c8b1; }
+.employee-portal .cal-key { width:12px; height:12px; border-radius:3px; display:inline-block; margin-left:10px; }
+.employee-portal .cal-key.cal-libre { background:#233025; border:1px solid #91e5ac; }
+.employee-portal .cal-key.cal-ocupada { background:#705a9e; }
+.employee-portal .cal-key.cal-aviso { background:#5a4d23; }
+.employee-portal .cal-key.cal-hoy { background:transparent; border:2px solid #fc0; }
+.employee-portal .cal-vacio { grid-column:1/-1; color:#d2c8b1; font-size:13px; padding:14px; text-align:center; }
+@media(max-width:760px) { .employee-portal .cal-nav strong { min-width:110px; } .employee-portal .cal-grid { min-width:640px; } }
+.employee-rack .room-detail-dialog { max-width:980px; width:min(980px,96vw); max-height:92vh; overflow:auto; padding:20px; }
+.employee-rack .room-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.employee-rack .room-detail-heading h2 { margin:0 0 12px; color:#ffcf36; }
+.employee-rack .room-detail-heading .detail-close { flex:none; margin:0 0 12px; }
+.employee-rack .room-detail-dialog .suite-detail-photo { height:clamp(120px,20vh,190px); margin-bottom:10px; }
+.employee-rack .room-detail-summary { margin:0 0 14px; color:#e0e7ee; font-size:13px; }
+.employee-rack .room-occupancy { border-top:1px solid #8c7d5e; padding-top:12px; }
+.employee-rack .room-occupancy-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.employee-rack .room-occupancy-heading h3 { margin:0; }
+.employee-rack .room-occupancy-heading p { margin:4px 0 0; color:#d2c8b1; font-size:12px; }
+.employee-rack .room-occupancy-heading .cal-nav { flex:none; }
+.employee-rack .room-occupancy-status { min-height:18px; margin:10px 0; color:#d2c8b1; font-size:11px; }
+.employee-rack .room-schedule-scroll { max-height:min(50vh,520px); overflow:auto; border:1px solid #8c7d5e; border-radius:8px; }
+.employee-rack .room-schedule { display:grid; gap:2px; min-width:760px; padding:4px; background:#181915; }
+.employee-rack .schedule-date,.employee-rack .schedule-hour-label { display:flex; align-items:center; justify-content:center; min-height:24px; font-size:10px; }
+.employee-rack .schedule-date { position:sticky; left:0; z-index:1; justify-content:flex-start; padding-left:5px; background:#25231e; color:#fff2ce; }
+.employee-rack .schedule-date--today { color:#ffcf36; font-weight:700; }
+.employee-rack .schedule-hour-label { color:#d2c8b1; }
+.employee-rack .schedule-header { position:sticky; top:0; z-index:2; background:#3b382f; color:#fff2ce; font-weight:700; }
+.employee-rack .schedule-header.schedule-date { z-index:3; }
+.employee-rack .schedule-hour { min-height:24px; border-radius:3px; background:#233025; }
+.employee-rack .schedule-hour--reserved { background:#a28a36; }
+.employee-rack .schedule-hour--occupied { background:#705a9e; }
+.employee-rack .room-reservations-list { display:grid; gap:8px; margin:10px 0; }
+.employee-rack .room-reservation { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px; border:1px solid #8c7d5e; border-radius:9px; background:#1d1c19; }
+.employee-rack .room-reservation p { margin:2px 0; color:#d2c8b1; font-size:11px; }
+.employee-rack .room-reservation strong { color:#fff2ce; font-size:12px; }
+.employee-rack .room-reservation button { flex:none; padding:8px 12px; background:#ffcf36; color:#111; font-size:11px; font-weight:700; }
+.employee-rack .room-reservation button:disabled { opacity:.55; cursor:wait; }
+.employee-rack .room-reservation--active { border-color:#705a9e; }
+.employee-rack .room-reservation--focus { outline:2px solid #ffcf36; outline-offset:2px; }
+.employee-rack .room-occupancy-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; color:#e0e7ee; font-size:11px; }
+.employee-rack .room-occupancy-legend span { display:inline-flex; align-items:center; gap:5px; }
+.employee-rack .schedule-key { width:11px; height:11px; border-radius:3px; background:#233025; }
+.employee-rack .schedule-key--reserved { background:#a28a36; }
+.employee-rack .schedule-key--occupied { background:#705a9e; }
+@media(max-width:760px) { .employee-rack .room-detail-dialog { padding:14px; } .employee-rack .room-occupancy-heading { align-items:flex-start; } .employee-rack .room-schedule-scroll { max-height:55vh; } }

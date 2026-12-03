@@ -2,16 +2,15 @@ package pe.com.eclipsesuites.dao;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
-import jakarta.persistence.LockModeType;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,10 +23,6 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
             Long id, String correoElectronico);
 
     Optional<ReservaEstadia> findByTokenQr(String tokenQr);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select r from ReservaEstadia r where r.id = :reservaId")
-    Optional<ReservaEstadia> findByIdForUpdate(@Param("reservaId") Long reservaId);
 
     List<ReservaEstadia> findByEstadoReservaOrderByFechaCreacionAsc(EstadoReserva estadoReserva);
 
@@ -65,21 +60,6 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
                               @Param("estadoPendiente") EstadoReserva estadoPendiente,
                               @Param("ahora") OffsetDateTime ahora);
 
-    @Query("""
-            select count(r) > 0 from ReservaEstadia r
-            where r.habitacion.id = :habitacionId
-              and (r.estadoReserva in :estadosActivos
-                   or (r.estadoReserva = :estadoPendiente
-                       and r.reservaTemporalHasta > :ahora))
-              and r.fechaFin > :ahoraLocal
-            """)
-    boolean existeReservaActivaPorHabitacion(
-            @Param("habitacionId") Integer habitacionId,
-            @Param("estadosActivos") List<EstadoReserva> estadosActivos,
-            @Param("estadoPendiente") EstadoReserva estadoPendiente,
-            @Param("ahora") OffsetDateTime ahora,
-            @Param("ahoraLocal") LocalDateTime ahoraLocal);
-
     @Modifying
     @Query("""
             update ReservaEstadia r
@@ -91,13 +71,84 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
                                   @Param("estadoExpirado") EstadoReserva estadoExpirado,
                                   @Param("ahora") OffsetDateTime ahora);
 
+    /**
+     * Reservas con suite asignada que se solapan con el rango [inicio, fin),
+     * con cliente y suite ya resueltos. Alimenta el calendario de ocupación
+     * del rack del empleado.
+     */
     @Query("""
             select r from ReservaEstadia r
-            join fetch r.habitacion
-            where r.estadoReserva = :estadoPendiente
-              and r.reservaTemporalHasta <= :ahora
+            join fetch r.habitacion h
+            join fetch r.cliente c
+            where r.estadoReserva in :estados
+              and r.habitacion is not null
+              and r.fechaInicio is not null
+              and r.fechaFin is not null
+              and r.fechaInicio < :fin and r.fechaFin > :inicio
+            order by h.numHabitacion asc, r.fechaInicio asc
             """)
-    List<ReservaEstadia> buscarReservasPendientesVencidas(
+    List<ReservaEstadia> buscarSolapadasEntre(@Param("estados") Collection<EstadoReserva> estados,
+                                              @Param("inicio") LocalDateTime inicio,
+                                              @Param("fin") LocalDateTime fin);
+
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.cliente c
+            where r.habitacion.id = :habitacionId
+              and r.estadoReserva in :estados
+              and r.fechaInicio < :fin and r.fechaFin > :inicio
+            order by r.fechaInicio asc
+            """)
+    List<ReservaEstadia> buscarOcupacionDeHabitacion(
+            @Param("habitacionId") Integer habitacionId,
+            @Param("estados") Collection<EstadoReserva> estados,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin);
+
+    @Query("""
+            select r from ReservaEstadia r
+            where r.habitacion.id = :habitacionId
+              and r.fechaInicio < :fin and r.fechaFin > :inicio
+              and (r.estadoReserva in :estadosActivos
+                   or (r.estadoReserva = :estadoPendiente
+                       and r.reservaTemporalHasta > :ahora))
+            order by r.fechaInicio asc
+            """)
+    List<ReservaEstadia> buscarOcupacionClientePorHabitacion(
+            @Param("habitacionId") Integer habitacionId,
+            @Param("estadosActivos") Collection<EstadoReserva> estadosActivos,
             @Param("estadoPendiente") EstadoReserva estadoPendiente,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin,
             @Param("ahora") OffsetDateTime ahora);
+
+    /**
+     * Estadías en curso listas para check-out (salidas del panel de
+     * recepción), con cliente, tipo y suite ya resueltos.
+     */
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.cliente c
+            join fetch r.tipoHabitacion t
+            left join fetch r.habitacion h
+            where r.estadoReserva = :estado
+            order by r.fechaFin asc, r.id asc
+            """)
+    List<ReservaEstadia> buscarPorEstadoConDetalle(@Param("estado") EstadoReserva estado);
+
+    /**
+     * Estadías en curso cuya fecha fin ya pasó: es la cola del check-out
+     * automático. Se trae la suite resuelta porque el alta de la orden de
+     * limpieza la necesita dentro de la misma transacción.
+     */
+    @Query("""
+            select r from ReservaEstadia r
+            join fetch r.habitacion h
+            join fetch r.cliente c
+            where r.estadoReserva = :estado
+              and r.fechaFin <= :ahora
+            order by r.fechaFin asc, r.id asc
+            """)
+    List<ReservaEstadia> buscarEnCursoVencidas(@Param("estado") EstadoReserva estado,
+                                               @Param("ahora") LocalDateTime ahora);
 }

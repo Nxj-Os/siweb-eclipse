@@ -14,17 +14,23 @@
 <body>
 
 <div id="aviso-global" class="aviso-global" role="alert" hidden></div>
+<section id="acceso-roomservice" class="roomservice-acceso" role="status" hidden>
+    <h1>Room service no disponible</h1>
+    <p>Solo puedes consultar la carta durante una estadía con check-in vigente.
+        Presenta tu QR a recepción para habilitar el servicio.</p>
+    <a class="btn btn--crema" th:href="@{/cliente/reservas}">Ver mis reservas</a>
+</section>
 
 <!-- Carta del huésped -->
-<main id="vista-carta" class="carta">
+<main id="vista-carta" class="carta" hidden>
     <header class="carta__cabecera">
         <div class="carta__titulos">
             <p class="carta__marca">Eclipse Suites</p>
             <h1 class="carta__titulo">Room service</h1>
-            <p class="carta__subtitulo">Elige tu suite y disfruta de la carta</p>
+            <p class="carta__subtitulo">Pide desde tu habitación</p>
         </div>
         <nav class="carta__nav" aria-label="Navegación principal">
-            <a th:href="@{/}">Inicio</a>
+            <a th:href="${logueado} ? @{/inicio} : @{/}">Inicio</a>
             <a th:href="@{/catalogo}">Reserva</a>
             <a class="activa" th:href="@{/menu-suite}" aria-current="page">Servicio</a>
             <a th:href="@{/asistente}">Ayuda</a>
@@ -65,13 +71,13 @@
 
         <!-- Columna derecha: carrito o estado del pedido -->
         <aside class="panel" aria-label="Tu pedido">
-            <!-- Selector de suite de entrega (visible sin check-in) -->
+            <!-- La suite se limita a la estadía activa del huésped. -->
             <div class="selector-suite">
                 <label class="selector-suite__etiqueta" for="suite-entrega">
-                    <i class="bi bi-door-open" aria-hidden="true"></i> Suite de entrega
+                    <i class="bi bi-door-open" aria-hidden="true"></i> Tu habitación
                 </label>
                 <select class="selector-suite__input" id="suite-entrega"
-                        aria-label="Elige la suite a la que entregaremos tu pedido">
+                        aria-label="Habitación de entrega autorizada">
                     <option value="" selected>Cargando suites…</option>
                 </select>
             </div>

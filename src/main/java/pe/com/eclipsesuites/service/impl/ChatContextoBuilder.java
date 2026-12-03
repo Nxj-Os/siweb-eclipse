@@ -29,6 +29,8 @@ import java.util.Map;
 @Service
 public class ChatContextoBuilder {
 
+    private static final String CODIGO_SUITE_TECNICA = "SUITE-DEMO";
+
     private static final Map<String, String> BADGES = Map.of(
             "disponible", "Disponible",
             "ocupada", "Sin plazas",
@@ -63,8 +65,7 @@ public class ChatContextoBuilder {
 
     @Transactional(readOnly = true)
     public CatalogoChatbotResponseDTO catalogo() {
-        List<HabitacionCardDTO> tarjetas = habitacionRepository.findAll().stream()
-                .sorted(Comparator.comparing(Habitacion::getNumHabitacion))
+        List<HabitacionCardDTO> tarjetas = habitacionesPublicas().stream()
                 .map(this::aTarjeta)
                 .toList();
         int disponibles = (int) tarjetas.stream().filter(HabitacionCardDTO::disponible).count();
@@ -96,9 +97,7 @@ public class ChatContextoBuilder {
     @Transactional(readOnly = true)
     public String resumenCatalogo() {
         StringBuilder texto = new StringBuilder("SUITES Y DISPONIBILIDAD (estado actual):\n");
-        List<Habitacion> habitaciones = habitacionRepository.findAll().stream()
-                .sorted(Comparator.comparing(Habitacion::getNumHabitacion))
-                .toList();
+        List<Habitacion> habitaciones = habitacionesPublicas();
         if (habitaciones.isEmpty()) {
             texto.append("- Sin habitaciones registradas.\n");
         }
@@ -136,6 +135,15 @@ public class ChatContextoBuilder {
             texto.append(String.join(", ", lineas)).append('\n');
         }
         return texto.toString();
+    }
+
+    private List<Habitacion> habitacionesPublicas() {
+        return habitacionRepository.findAll().stream()
+                .filter(habitacion -> habitacion.getTipoHabitacion() == null
+                        || !CODIGO_SUITE_TECNICA.equalsIgnoreCase(
+                        habitacion.getTipoHabitacion().getCodTipo()))
+                .sorted(Comparator.comparing(Habitacion::getNumHabitacion))
+                .toList();
     }
 
     @Transactional(readOnly = true)

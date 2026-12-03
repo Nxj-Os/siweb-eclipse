@@ -18,9 +18,10 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
-import pe.com.eclipsesuites.dao.TransaccionPagoRepository;
+import pe.com.eclipsesuites.dao.ReservaReporteRepository;
 import pe.com.eclipsesuites.entity.Habitacion;
-import pe.com.eclipsesuites.entity.TransaccionPago;
+import pe.com.eclipsesuites.entity.EstadoReserva;
+import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.service.IReporteExcelService;
 
 import java.io.ByteArrayOutputStream;
@@ -32,7 +33,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -43,13 +43,11 @@ import java.util.stream.Collectors;
 public class ReporteExcelServiceImpl implements IReporteExcelService {
 
     /**
-     * Estados de transacción que NO suman al cierre de caja. Se muestran en el detalle,
-     * marcados como "No", pero no entran en los totales. Ajustar si el equipo define
-     * otros valores para el campo {@code transaccion_pago.estado}.
+     * Estados de reserva que cuentan como dinero cobrado: pagada (confirmada) o ya con
+     * check-in. Las pendientes de pago, canceladas y expiradas no suman.
      */
-    static final Set<String> ESTADOS_NO_COBRADOS = Set.of(
-            "ANULADO", "ANULADA", "RECHAZADO", "RECHAZADA",
-            "FALLIDO", "FALLIDA", "PENDIENTE", "EXTORNADO", "EXTORNADA");
+    static final List<EstadoReserva> ESTADOS_PAGADOS =
+            List.of(EstadoReserva.CONFIRMADA, EstadoReserva.CHECKED_IN);
 
     /** Estado del rack que cuenta como habitación ocupada (ver diagrama S4 del documento). */
     static final String ESTADO_OCUPADA = "OCUPADA";
@@ -60,7 +58,7 @@ public class ReporteExcelServiceImpl implements IReporteExcelService {
     private static final DateTimeFormatter FORMATO_FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private final TransaccionPagoRepository transaccionPagoRepository;
+    private final ReservaReporteRepository reservaReporteRepository;
     private final HabitacionRepository habitacionRepository;
 
     // ------------------------------------------------------------------ Cierre de caja
@@ -70,8 +68,8 @@ public class ReporteExcelServiceImpl implements IReporteExcelService {
     public byte[] generarCierreCajaDiario(LocalDate fecha) {
         Preconditions.checkArgument(fecha != null, "La fecha del cierre es obligatoria");
 
-        List<TransaccionPago> transacciones = transaccionPagoRepository.findByFechaTransaccionEntre(
-                fecha.atStartOfDay(), fecha.plusDays(1).atStartOfDay());
+        List<ReservaEstadia> pagos = reservaReporteRepository.findPorFechaPagoEntre(
+                ESTADOS_PAGADOS, fecha.atStartOfDay(), fecha.plusDays(1).atStartOfDay());
 
         try (XSSFWorkbook libro = new XSSFWorkbook()) {
             Estilos estilos = new Estilos(libro);
@@ -86,23 +84,19 @@ public class ReporteExcelServiceImpl implements IReporteExcelService {
                     LocalDateTime.now(ZONA_HOTEL).format(FORMATO_FECHA_HORA), estilos.texto);
             fila++;
 
-            // Resumen por método de pago (solo transacciones cobradas)
+            // Resumen por método de pago (reservas pagadas ese día)
             texto(hoja.createRow(fila++), 0, "Resumen por método de pago", estilos.subtitulo);
-            encabezado(hoja.createRow(fila++), estilos, "Método de pago", "Transacciones cobradas", "Monto cobrado");
+            encabezado(hoja.createRow(fila++), estilos, "Método de pago", "Reservas cobradas", "Monto cobrado");
 
             TreeMap<String, long[]> cantidadPorMetodo = new TreeMap<>();
             TreeMap<String, BigDecimal> montoPorMetodo = new TreeMap<>();
             BigDecimal totalCobrado = BigDecimal.ZERO;
-            long totalCobradas = 0;
-            for (TransaccionPago t : transacciones) {
-                if (!esCobrada(t)) {
-                    continue;
-                }
-                String metodo = normalizar(t.getComprobantePago().getMetodoPago());
+            for (ReservaEstadia r : pagos) {
+                String metodo = nombreMetodo(r);
+                BigDecimal monto = montoDe(r);
                 cantidadPorMetodo.computeIfAbsent(metodo, k -> new long[1])[0]++;
-                montoPorMetodo.merge(metodo, montoDe(t), BigDecimal::add);
-                totalCobrado = totalCobrado.add(montoDe(t));
-                totalCobradas++;
+                montoPorMetodo.merge(metodo, monto, BigDecimal::add);
+                totalCobrado = totalCobrado.add(monto);
             }
             for (var entrada : montoPorMetodo.entrySet()) {
                 Row r = hoja.createRow(fila++);
@@ -112,31 +106,34 @@ public class ReporteExcelServiceImpl implements IReporteExcelService {
             }
             Row total = hoja.createRow(fila++);
             texto(total, 0, "TOTAL COBRADO", estilos.etiquetaTotal);
-            entero(total, 1, totalCobradas, estilos.enteroTotal);
+            entero(total, 1, pagos.size(), estilos.enteroTotal);
             monto(total, 2, totalCobrado, estilos.monedaTotal);
             fila++;
 
-            // Detalle de todas las transacciones del día
-            texto(hoja.createRow(fila++), 0, "Detalle de transacciones", estilos.subtitulo);
-            encabezado(hoja.createRow(fila++), estilos, "Hora", "N° comprobante", "Método de pago",
-                    "Tipo de transacción", "Referencia", "Estado", "Monto", "¿Suma al cierre?");
-            if (transacciones.isEmpty()) {
-                texto(hoja.createRow(fila++), 0, "Sin transacciones en la fecha indicada", estilos.texto);
+            // Detalle de los pagos del día
+            texto(hoja.createRow(fila++), 0, "Detalle de pagos", estilos.subtitulo);
+            encabezado(hoja.createRow(fila++), estilos, "Hora de pago", "N° reserva", "Habitación",
+                    "Suite", "Método de pago", "Estado", "Ingreso", "Monto");
+            if (pagos.isEmpty()) {
+                texto(hoja.createRow(fila++), 0, "Sin pagos en la fecha indicada", estilos.texto);
             }
-            for (TransaccionPago t : transacciones) {
+            for (ReservaEstadia p : pagos) {
                 Row r = hoja.createRow(fila++);
-                texto(r, 0, t.getFechaTransaccion().format(FORMATO_HORA), estilos.texto);
-                texto(r, 1, t.getComprobantePago().getNumeroComprobante(), estilos.texto);
-                texto(r, 2, normalizar(t.getComprobantePago().getMetodoPago()), estilos.texto);
-                texto(r, 3, StringUtils.defaultString(t.getTipoTransaccion()), estilos.texto);
-                texto(r, 4, StringUtils.defaultString(t.getReferencia()), estilos.texto);
-                texto(r, 5, normalizar(t.getEstado()), estilos.texto);
-                monto(r, 6, montoDe(t), estilos.moneda);
-                texto(r, 7, esCobrada(t) ? "Sí" : "No", estilos.centrado);
+                texto(r, 0, p.getFechaPago().format(FORMATO_HORA), estilos.texto);
+                texto(r, 1, String.valueOf(p.getId()), estilos.texto);
+                texto(r, 2, p.getHabitacion() == null ? "Sin asignar" : p.getHabitacion().getNumHabitacion(),
+                        estilos.texto);
+                texto(r, 3, StringUtils.defaultIfBlank(p.getTipoHabitacion().getNombreTematico(), SIN_DATO),
+                        estilos.texto);
+                texto(r, 4, nombreMetodo(p), estilos.texto);
+                texto(r, 5, p.getEstadoReserva() == null ? SIN_DATO : p.getEstadoReserva().name(),
+                        estilos.texto);
+                texto(r, 6, p.getFechaInicio().format(FORMATO_FECHA_HORA), estilos.texto);
+                monto(r, 7, montoDe(p), estilos.moneda);
             }
 
             ajustarColumnas(hoja, 8);
-            log.info("Cierre de caja generado para {}: {} transacciones", fecha, transacciones.size());
+            log.info("Cierre de caja generado para {}: {} pagos", fecha, pagos.size());
             return aBytes(libro);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo generar el cierre de caja", e);
@@ -238,12 +235,12 @@ public class ReporteExcelServiceImpl implements IReporteExcelService {
 
     // ------------------------------------------------------------------ Utilidades
 
-    private static boolean esCobrada(TransaccionPago t) {
-        return !ESTADOS_NO_COBRADOS.contains(normalizar(t.getEstado()));
+    private static BigDecimal montoDe(ReservaEstadia r) {
+        return r.getMontoTotal() == null ? BigDecimal.ZERO : r.getMontoTotal();
     }
 
-    private static BigDecimal montoDe(TransaccionPago t) {
-        return t.getMonto() == null ? BigDecimal.ZERO : t.getMonto();
+    private static String nombreMetodo(ReservaEstadia r) {
+        return r.getMetodoPago() == null ? SIN_DATO : r.getMetodoPago().name();
     }
 
     private static String normalizar(String valor) {

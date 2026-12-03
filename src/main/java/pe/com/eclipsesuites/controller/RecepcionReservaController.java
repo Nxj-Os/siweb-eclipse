@@ -23,8 +23,6 @@ public class RecepcionReservaController {
     public String pendientes(Model model) {
         model.addAttribute("reservas", reservaService.listarReservasPendientes());
         model.addAttribute("reservasCheckIn", reservaService.listarReservasPendientesCheckIn());
-        model.addAttribute("extensionesPendientes",
-                reservaService.listarExtensionesPendientesValidacion());
         return "recepcion/reservas-pendientes";
     }
 
@@ -60,38 +58,6 @@ public class RecepcionReservaController {
             redirectAttributes.addFlashAttribute("mensaje", "Solicitud de reserva cancelada.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirectAttributes.addFlashAttribute("errorReserva", ex.getMessage());
-        }
-        return "redirect:/recepcion/reservas";
-    }
-
-    @PostMapping("/{id}/extensiones")
-    public String extenderEstadia(@PathVariable Long id,
-                                  @RequestParam Integer horas,
-                                  RedirectAttributes redirectAttributes) {
-        try {
-            var extension = reservaService.extenderReservaRecepcion(id, horas);
-            redirectAttributes.addFlashAttribute("mensaje",
-                    "Extensión registrada: nueva salida "
-                            + extension.getFechaFin().format(
-                            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-                            + " · S/ " + extension.getMontoTotal() + ".");
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
-        }
-        return "redirect:/empleado/extension";
-    }
-
-    @PostMapping("/extensiones/{extensionId}/validar")
-    public String validarExtension(@PathVariable Long extensionId,
-                                   @RequestParam boolean aprobar,
-                                   RedirectAttributes redirectAttributes) {
-        try {
-            var extension = reservaService.validarExtensionRecepcion(extensionId, aprobar);
-            redirectAttributes.addFlashAttribute("mensaje", aprobar
-                    ? "Extensión aprobada; nueva salida " + extension.getFechaFin() + "."
-                    : "Extensión rechazada y retención liberada.");
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
         }
         return "redirect:/recepcion/reservas";
     }

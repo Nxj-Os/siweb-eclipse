@@ -15,6 +15,7 @@ import pe.com.eclipsesuites.dto.response.PedidoResponseDTO;
 import pe.com.eclipsesuites.dto.response.ProductoCartaDTO;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 import pe.com.eclipsesuites.service.IRoomServiceService;
+import pe.com.eclipsesuites.service.impl.AccesoRoomServiceNoPermitidoException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,6 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -78,12 +81,15 @@ class RoomServiceControllerTest {
     }
 
     @Test
-    void menu_sinTokenRetornaLaCarta() throws Exception {
-        when(roomServiceService.obtenerCarta(null, null, null, null)).thenReturn(carta());
+    void menu_sinSesionNiTokenDeniegaLaCarta() throws Exception {
+        when(roomServiceService.obtenerCarta(null, null, null, null))
+                .thenThrow(new AccesoRoomServiceNoPermitidoException(
+                        "El room service solo está disponible durante un check-in vigente."));
 
         mockMvc.perform(get("/api/roomservice/menu"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.categorias[0].nombre").value("Platos fuertes"));
+                .andExpect(status().isForbidden());
+
+        verify(roomServiceService).obtenerCarta(null, null, null, null);
     }
 
     @Test
@@ -100,8 +106,20 @@ class RoomServiceControllerTest {
     }
 
     @Test
+    void acceso_sinEstadiaVigenteDeniegaElAcceso() throws Exception {
+        org.mockito.Mockito.doThrow(new AccesoRoomServiceNoPermitidoException(
+                "El check-in ya no está vigente."))
+                .when(roomServiceService).validarAcceso(null, null);
+
+        mockMvc.perform(get("/api/roomservice/acceso"))
+                .andExpect(status().isForbidden());
+
+        verify(roomServiceService).validarAcceso(null, null);
+    }
+
+    @Test
     void crearPedido_conCsrfRetorna201() throws Exception {
-        when(roomServiceService.crearPedido(any())).thenReturn(pedido());
+        when(roomServiceService.crearPedido(any(), isNull())).thenReturn(pedido());
 
         mockMvc.perform(post("/api/roomservice/pedidos").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -151,8 +169,10 @@ class RoomServiceControllerTest {
     }
 
     @Test
-    void crearPedido_sinTokenYConSuiteDeEntregaRetorna201() throws Exception {
-        when(roomServiceService.crearPedido(any())).thenReturn(pedido());
+    void crearPedido_sinCheckInYConSuiteDeEntregaRetorna403() throws Exception {
+        org.mockito.Mockito.doThrow(new AccesoRoomServiceNoPermitidoException(
+                "Necesitas un check-in vigente."))
+                .when(roomServiceService).crearPedido(any(), isNull());
 
         mockMvc.perform(post("/api/roomservice/pedidos").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -160,8 +180,25 @@ class RoomServiceControllerTest {
                                 {"numHabitacion":"101",
                                  "items":[{"idProducto":10,"cantidad":1}]}
                                 """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void crearPedido_clienteAutenticadoSeEnviaConSuIdentidad() throws Exception {
+        when(roomServiceService.crearPedido(any(), eq("ana@example.com"))).thenReturn(pedido());
+
+        mockMvc.perform(post("/api/roomservice/pedidos")
+                        .with(user("ana@example.com").roles("CLIENTE"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"numHabitacion":"101",
+                                 "items":[{"idProducto":10,"cantidad":1}]}
+                                """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigo").value("A1488"));
+
+        verify(roomServiceService).crearPedido(any(), eq("ana@example.com"));
     }
 
     @Test

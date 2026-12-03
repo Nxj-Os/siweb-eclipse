@@ -20,6 +20,8 @@
 
     let pedidos = [];
     let filtro = '';
+    const comandaFoco = new URLSearchParams(window.location.search).get('comanda');
+    let focoAplicado = false;
 
     function tokenCsrf() {
         const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
@@ -73,7 +75,8 @@
                 ? '<button type="button" data-codigo="' + esc(p.codigo) + '" data-estado="' + esc(sig) + '">'
                 + esc(ETIQUETA[sig]) + '</button>'
                 : '<span class="rs-contenido">Cerrada</span>';
-            return '<tr>'
+            const esFoco = comandaFoco && String(p.codigo).toLowerCase() === comandaFoco.toLowerCase();
+            return '<tr' + (esFoco ? ' class="is-focus"' : '') + '>'
                 + '<td><b>' + esc(p.codigo) + '</b></td>'
                 + '<td>' + esc(p.numHabitacion || '—') + '</td>'
                 + '<td class="rs-contenido">' + esc(contenido(p)) + '</td>'
@@ -83,6 +86,13 @@
                 + '<td><div class="rs-acciones">' + accion + '</div></td>'
                 + '</tr>';
         }).join('');
+        if (!focoAplicado && comandaFoco) {
+            const fila = tbody.querySelector('tr.is-focus');
+            if (fila) {
+                fila.scrollIntoView({ block: 'center' });
+                focoAplicado = true;
+            }
+        }
     }
 
     async function cargar() {

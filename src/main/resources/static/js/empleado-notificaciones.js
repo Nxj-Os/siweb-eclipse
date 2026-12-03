@@ -9,17 +9,26 @@
     // Le avisa al demo del rack que este bloque ya no es contenido de prueba.
     aside.dataset.realtime = '1';
 
-    const ICONO = { RESERVA: '🆕', CHECK_IN: '🔑', COMANDA: '🍔' };
+    const ICONO = {
+        RESERVA: '🆕', CHECK_IN: '🔑', CHECKOUT: '🧾',
+        COMANDA: '🍔', LIMPIEZA: '🧹', AVERIA: '🛠️', PAGO: '💳'
+    };
     const ETIQUETA_RESUMEN = {
         reservasNuevas: 'reserva(s) pendiente(s)',
         pendientesCheckIn: 'confirmada(s) por check-in',
         reservasEnCurso: 'estadía(s) en curso',
         comandasActivas: 'comanda(s) activa(s)',
-        extensionesPendientes: 'extensión(es) por validar'
+        limpiezasActivas: 'limpieza(s) activa(s)',
+        averiasAbiertas: 'avería(s) abierta(s)'
     };
 
     const esc = (v) => String(v == null ? '' : v)
         .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function enlaceSeguro(valor) {
+        return typeof valor === 'string' && valor.startsWith('/') && !valor.startsWith('//')
+            ? valor : null;
+    }
 
     function parseFecha(valor) {
         if (!valor) return null;
@@ -55,14 +64,16 @@
         const cuerpo = avisos.length
             ? avisos.map((aviso) => {
                 const icono = ICONO[aviso.tipo] || '🔔';
+                const enlace = enlaceSeguro(aviso.enlace);
                 return '<div class="notice">'
                     + '<b>' + icono + ' ' + esc(aviso.titulo) + '</b>'
                     + '<span>' + esc(aviso.detalle) + '</span>'
                     + '<small>' + esc(relativa(aviso.fecha)) + '</small>'
+                    + (enlace ? '<a class="notice-link" href="' + esc(enlace) + '">Ver</a>' : '')
                     + '</div>';
             }).join('')
             : '<div class="notice"><b>📭 Sin novedades</b>'
-                + '<span>Todavía no hay reservas ni comandas registradas</span>'
+                + '<span>Todavía no hay reservas, comandas, limpiezas ni averías</span>'
                 + '<small>Ahora</small></div>';
 
         aside.innerHTML = '<h2>Notificaciones</h2><p>' + esc(resumenTexto(datos.resumen))
@@ -94,5 +105,5 @@
     }
 
     cargar();
-    setInterval(cargar, 5000);
+    setInterval(cargar, 20000);
 })();

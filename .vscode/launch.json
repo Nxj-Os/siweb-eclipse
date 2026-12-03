@@ -1,0 +1,38 @@
+{
+    // Use IntelliSense para saber los atributos posibles.
+    // Mantenga el puntero para ver las descripciones de los existentes atributos.
+    // Para más información, visite: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Current File",
+            "request": "launch",
+            "mainClass": "${file}",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "neon,pagos-simulacion"
+            }
+        },
+        {
+            "type": "java",
+            "name": "GenerarPassword",
+            "request": "launch",
+            "mainClass": "GenerarPassword",
+            "projectName": "siweb-eclipse"
+        },
+        {
+            "type": "java",
+            "name": "SiwebEclipseApplication (Neon + pagos simulados)",
+            "request": "launch",
+            "mainClass": "pe.com.eclipsesuites.SiwebEclipseApplication",
+            "projectName": "siweb-eclipse",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "neon,pagos-simulacion"
+            }
+        }
+    ]
+}

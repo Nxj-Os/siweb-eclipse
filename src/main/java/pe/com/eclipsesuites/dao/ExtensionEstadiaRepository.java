@@ -1,7 +1,6 @@
 package pe.com.eclipsesuites.dao;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,9 +9,8 @@ import pe.com.eclipsesuites.entity.ExtensionEstadia;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.util.Optional;
 import java.util.List;
-import jakarta.persistence.LockModeType;
+import java.util.Optional;
 
 public interface ExtensionEstadiaRepository extends JpaRepository<ExtensionEstadia, Long> {
 
@@ -44,25 +42,23 @@ public interface ExtensionEstadiaRepository extends JpaRepository<ExtensionEstad
                                      @Param("estadoPendiente") EstadoExtensionReserva estadoPendiente,
                                      @Param("ahora") OffsetDateTime ahora);
 
-    Optional<ExtensionEstadia> findByIdAndReservaClienteCorreoElectronicoIgnoreCase(
-            Long id, String correoElectronico);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select e from ExtensionEstadia e where e.id = :id")
-    Optional<ExtensionEstadia> findByIdForUpdate(@Param("id") Long id);
-
     @Query("""
             select e from ExtensionEstadia e
-            join fetch e.reserva r
-            join fetch r.cliente
-            join fetch r.habitacion
-            join fetch r.tipoHabitacion
-            where e.estado = :estado and e.estadoPago = :estadoPago
-            order by e.fechaCreacion asc
+            where e.reserva.habitacion.id = :habitacionId
+              and e.fechaInicio < :fin and e.fechaFin > :inicio
+              and e.estado = :estadoPendiente
+              and e.reservaTemporalHasta > :ahora
+            order by e.fechaInicio asc
             """)
-    List<ExtensionEstadia> listarPendientesDeValidacion(
-            @Param("estado") EstadoExtensionReserva estado,
-            @Param("estadoPago") pe.com.eclipsesuites.entity.EstadoPagoReserva estadoPago);
+    List<ExtensionEstadia> buscarExtensionesPendientesDeHabitacion(
+            @Param("habitacionId") Integer habitacionId,
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin,
+            @Param("estadoPendiente") EstadoExtensionReserva estadoPendiente,
+            @Param("ahora") OffsetDateTime ahora);
+
+    Optional<ExtensionEstadia> findByIdAndReservaClienteCorreoElectronicoIgnoreCase(
+            Long id, String correoElectronico);
 
     @Modifying
     @Query("""

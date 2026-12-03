@@ -4,6 +4,7 @@ public enum EstadoReserva {
     PENDIENTE_PAGO("Pago pendiente"),
     CONFIRMADA("Confirmada"),
     CHECKED_IN("Check-in realizado"),
+    CHECKED_OUT("Check-out realizado"),
     CANCELADA("Cancelada"),
     EXPIRADA("Tiempo de pago vencido");
 

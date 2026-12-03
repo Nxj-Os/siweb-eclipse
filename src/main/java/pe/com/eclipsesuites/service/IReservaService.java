@@ -1,6 +1,11 @@
 package pe.com.eclipsesuites.service;
 
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
+import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.Habitacion;
@@ -14,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 public interface IReservaService {
 
@@ -29,19 +35,17 @@ public interface IReservaService {
                                                LocalDateTime inicio,
                                                LocalDateTime fin);
 
+    HorarioHabitacionResponseDTO consultarHorarioHabitacion(
+            Integer tipoHabitacionId, Integer habitacionId, LocalDate fecha);
+
     ReservaEstadia crearReserva(String correoCliente, ReservaRequestDTO request);
 
     ReservaEstadia simularPagoReserva(String correoCliente, Long reservaId,
                                       MetodoPagoReserva metodoPago);
 
-    ReservaEstadia simularPagoReserva(String correoCliente, Long reservaId,
-                                      MetodoPagoReserva metodoPago, String referenciaPago);
-
     ReservaEstadia registrarMetodoPagoReserva(String correoCliente, Long reservaId,
-                                              MetodoPagoReserva metodoPago);
-
-    ReservaEstadia registrarMetodoPagoReserva(String correoCliente, Long reservaId,
-                                              MetodoPagoReserva metodoPago, String referenciaPago);
+                                              MetodoPagoReserva metodoPago,
+                                              String referenciaOperacion);
 
     List<ReservaEstadia> listarReservasCliente(String correoCliente);
 
@@ -55,41 +59,42 @@ public interface IReservaService {
 
     ReservaEstadia registrarCheckIn(String tokenQr);
 
-    /**
-     * Check-in hecho por el huésped desde su cuenta: valida propiedad y
-     * vigencia y deja la suite {@code OCUPADA} en el rack.
-     */
-    ReservaEstadia registrarCheckInCliente(Long reservaId, String correoCliente);
+    ReservaEstadia registrarCheckInRecepcion(Long reservaId, Integer habitacionId);
 
     List<ReservaEstadia> listarReservasPendientesCheckIn();
 
     List<ReservaEstadia> listarReservasEnCurso();
 
-    Habitacion bloquearHabitacion(Integer habitacionId, String motivo);
+    /**
+     * Estadías en curso listas para salir, con la suite y el huésped ya
+     * resueltos para el panel de check-out de recepción.
+     */
+    List<CheckoutPendienteResponseDTO> listarCheckOutPendientes();
 
-    Habitacion liberarHabitacion(Integer habitacionId);
+    CheckoutDetalleResponseDTO obtenerDetalleCheckOut(Long reservaId);
 
-    ExtensionEstadia extenderReservaRecepcion(Long reservaId, Integer horas);
+    /**
+     * Check-out manual desde recepción: cierra la estadía, deja la suite en
+     * {@code LIMPIEZA} y genera la orden de limpieza.
+     */
+    CheckoutResultadoResponseDTO registrarCheckOut(Long reservaId, String usuario);
+
+    /**
+     * Check-out de las estadías cuya fecha fin ya venció (job automático).
+     * Devuelve la cantidad de check-outs procesados.
+     */
+    int procesarCheckOutsAutomaticos();
 
     ExtensionEstadia crearExtension(String correoCliente, Long reservaId, Integer modalidadId);
+
+    ExtensionEstadia crearExtensionPersonalizada(String correoCliente, Long reservaId,
+                                                  Integer horasPersonalizadas);
+
+    ExtensionDisponibilidadResponseDTO consultarDisponibilidadExtension(
+            String correoCliente, Long reservaId, Integer modalidadId, Integer horasPersonalizadas);
 
     Optional<ExtensionEstadia> buscarExtensionCliente(Long extensionId, String correoCliente);
 
     ExtensionEstadia simularPagoExtension(String correoCliente, Long extensionId,
                                           MetodoPagoReserva metodoPago);
-
-    ExtensionEstadia simularPagoExtension(String correoCliente, Long extensionId,
-                                          MetodoPagoReserva metodoPago, String referenciaPago);
-
-    ExtensionEstadia registrarMetodoPagoExtension(String correoCliente, Long extensionId,
-                                                  MetodoPagoReserva metodoPago);
-
-    ExtensionEstadia registrarMetodoPagoExtension(String correoCliente, Long extensionId,
-                                                  MetodoPagoReserva metodoPago, String referenciaPago);
-
-    ExtensionEstadia cancelarExtensionCliente(String correoCliente, Long extensionId);
-
-    List<ExtensionEstadia> listarExtensionesPendientesValidacion();
-
-    ExtensionEstadia validarExtensionRecepcion(Long extensionId, boolean aprobar);
 }

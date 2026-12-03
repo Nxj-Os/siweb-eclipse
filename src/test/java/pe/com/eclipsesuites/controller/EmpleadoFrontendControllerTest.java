@@ -8,9 +8,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.com.eclipsesuites.config.SecurityConfig;
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
-import pe.com.eclipsesuites.service.IReservaService;
-
-import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -30,9 +27,6 @@ class EmpleadoFrontendControllerTest {
     @MockitoBean
     private IEmpleadoAuthService empleadoAuthService;
 
-    @MockitoBean
-    private IReservaService reservaService;
-
     @Test
     void roomserviceUsaElPanelDeComandasDelEmpleado() throws Exception {
         mockMvc.perform(get("/empleado/roomservice")
@@ -40,7 +34,20 @@ class EmpleadoFrontendControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("roomservice/comandas"))
                 .andExpect(content().string(containsString("comandas-tbody")))
+                .andExpect(content().string(containsString("class=\"employee-portal\"")))
+                .andExpect(content().string(containsString("Room Service")))
                 .andExpect(content().string(not(containsString("bottom-nav"))));
+    }
+
+    @Test
+    void roomserviceMuestraElRolAutenticadoEnLaCabecera() throws Exception {
+        mockMvc.perform(get("/empleado/roomservice")
+                        .with(user("ana").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "class=\"user-icon\" aria-hidden=\"true\"><span>A</span>")))
+                .andExpect(content().string(containsString("Admin</span>")))
+                .andExpect(content().string(not(containsString("<b>Empleado</b>"))));
     }
 
     @Test
@@ -50,21 +57,20 @@ class EmpleadoFrontendControllerTest {
     }
 
     @Test
+    void rackMuestraOcupacionDentroDelDetalleDeHabitacion() throws Exception {
+        mockMvc.perform(get("/empleado/recepcion")
+                        .with(user("lucia").roles("RECEPCION")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("room-detail-dialog")))
+                .andExpect(content().string(containsString("room-occupancy-grid")))
+                .andExpect(content().string(not(containsString("Calendario de ocupación"))));
+    }
+
+    @Test
     void cartaDelHuespedNoSeSirveDesdeElDashboardDelEmpleado() throws Exception {
         mockMvc.perform(get("/empleado/roomservice")
                         .with(user("luis").roles("ROOMSERVICE")))
                 .andExpect(content().string(not(containsString("mode-carrito"))))
                 .andExpect(content().string(not(containsString("btn-solicitar"))));
-    }
-
-    @Test
-    void extensionMuestraEstadiasConCheckInVigente() throws Exception {
-        org.mockito.Mockito.when(reservaService.listarReservasEnCurso()).thenReturn(List.of());
-
-        mockMvc.perform(get("/empleado/extension")
-                        .with(user("lucia").roles("RECEPCION")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("tarifa adicional vigente")))
-                .andExpect(content().string(containsString("No hay estadías con check-in vigente")));
     }
 }

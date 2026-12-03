@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,65 +16,63 @@
                 <div>
                     <p class="eyebrow">HOTEL ECLIPSE · OPERACIONES</p>
                     <h1>Reportar averías</h1>
-                    <p class="subtitle">Gestión interna · Vista de demostración</p>
+                    <p class="subtitle">Gestión interna · Incidencias de suites</p>
                 </div>
-                
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
                 <div class="panel">
                     <div class="panel-head">
-                        <h2>Nuevo reporte de avería</h2><span class="muted">Datos de demostración</span>
+                        <h2>Nuevo reporte de avería</h2><span class="muted">Queda registrado en el tablero</span>
                     </div>
-                    <form class="demo-form" data-demo-form="Reporte de avería"><label>Habitación<select required>
-                                <option value="">Selecciona habitación</option>
-                                <option>302</option>
-                                <option>401</option>
-                                <option>503</option>
-                            </select></label><label>Tipo de incidencia<select required>
-                                <option value="">Selecciona tipo</option>
-                                <option>Electricidad</option>
-                                <option>Agua</option>
-                                <option>Mobiliario</option>
-                                <option>Otro</option>
-                            </select></label><label class="full">Descripción<textarea required
-                                placeholder="Describe la incidencia"></textarea></label><button type="submit">Crear
-                            reporte</button></form>
+                    <form class="demo-form" id="averia-form">
+                        <label>Habitación
+                            <select id="averia-habitacion" required>
+                                <option value="">Cargando habitaciones...</option>
+                            </select>
+                        </label>
+                        <label>Tipo de incidencia
+                            <select id="averia-tipo" required>
+                                <option value="ELECTRICIDAD">Electricidad</option>
+                                <option value="AGUA">Agua</option>
+                                <option value="MOBILIARIO">Mobiliario</option>
+                                <option value="OTRO">Otro</option>
+                            </select>
+                        </label>
+                        <label class="full">Descripción
+                            <textarea id="averia-descripcion" required maxlength="500"
+                                placeholder="Describe la incidencia"></textarea>
+                        </label>
+                        <button type="submit">Crear reporte</button>
+                    </form>
+                </div>
+                <div class="metrics">
+                    <article><small>Abiertas</small><strong id="metric-abiertas">—</strong><span>Sin atender</span></article>
+                    <article><small>En proceso</small><strong id="metric-en-proceso">—</strong><span>Mantenimiento avisado</span></article>
+                    <article><small>Resueltas hoy</small><strong id="metric-resueltas">—</strong><span>Incidencias cerradas</span></article>
                 </div>
                 <div class="panel">
                     <h2>Incidencias recientes</h2>
-                    <div class="task-list">
-                        <article>
-                            <div>
-                                <h3>Hab. 302 · Aire acondicionado</h3>
-                                <p>Asignado a mantenimiento</p>
-                            </div><span class="status warn">Pendiente</span><button
-                                data-action="Ver incidencia 302">Ver</button>
-                        </article>
+                    <div class="task-list" id="averias-lista">
+                        <p>Cargando incidencias...</p>
                     </div>
                 </div>
             </div>
-            <footer>Hotel Eclipse Sta. Clara · Interfaz demostrativa, sin operaciones reales</footer>
+            <footer>Hotel Eclipse Sta. Clara · Operaciones conectadas al backend</footer>
         </main>
         <aside class="notifications"><div class="notification-feed">
             <h2>Notificaciones</h2>
-            <p>Actividad reciente del hotel</p>
-            <div class="notice"><b>🔔 Nueva reserva web</b><span>Habitación 401 · Reserva recibida</span><small>Hace un
-                    instante</small></div>
-            <div class="notice"><b>🍔 Nueva comanda</b><span>Habitación 301 · Pedido de Room Service</span><small>Hace
-                    30 minutos</small></div>
-            <div class="notice"><b>🧹 Check-out realizado</b><span>Habitación 503 · Pendiente de
-                    limpieza</span><small>Hace 2 horas</small></div>
-            <div class="notice"><b>⚠️ Avería técnica</b><span>Habitación 302 · Revisión
-                    pendiente</span><small>Hoy</small></div>
-        </div><div class="notification-footer"><a class="notification-more" th:href="@{/empleado/agenda#notificaciones}">Ver más notificaciones</a><div class="eclipse-wordmark"><span aria-hidden="true">☾</span><div>ECLIPSE<small>SUITES HOTEL</small></div></div><small>Hotel Eclipse Sta. Clara,<br>derechos reservados.</small></div></aside>
+            <p>Reservas y room service en vivo</p>
+            <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
+        </div></aside>
     </div>
     <dialog id="demo-dialog">
-        <h2>Vista de demostración</h2>
+        <h2 id="demo-title">Averías</h2>
         <p id="demo-message"></p>
-        <p>Esta acción se conectará al backend en la siguiente etapa. No se han guardado cambios.</p><button
-            id="close-dialog">Entendido</button>
+        <button id="close-dialog">Cerrar</button>
     </dialog>
-    <script th:src="@{/js/empleado-portal-demo.js}" defer></script>
+    <script th:src="@{/js/averias.js}" defer></script>
+<script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

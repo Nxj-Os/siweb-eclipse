@@ -1,14 +1,12 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Extensión de tiempo | Hotel Eclipse</title>
     <link rel="stylesheet" href="/css/empleado-eclipse.css">
     <link rel="stylesheet" th:href="@{/css/empleado-portal-demo.css}">
-    <link rel="stylesheet" href="/css/cuenta-eclipse.css">
-</head>
+<link rel="stylesheet" href="/css/cuenta-eclipse.css"></head>
 
 <body class="employee-portal">
     <div class="layout">
@@ -18,66 +16,46 @@
                 <div>
                     <p class="eyebrow">HOTEL ECLIPSE · OPERACIONES</p>
                     <h1>Extensión de tiempo</h1>
-                    <p class="subtitle">Recepción · Extiende estadías con check-in vigente</p>
+                    <p class="subtitle">Gestión interna · Vista de demostración</p>
                 </div>
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
                 <div class="panel">
                     <div class="panel-head">
-                        <h2>Habitaciones ocupadas</h2>
-                        <span class="muted">El importe se calcula con la tarifa adicional vigente</span>
+                        <h2>Solicitud de tiempo adicional</h2><span class="muted">Validación visual</span>
                     </div>
-                    <div th:if="${mensaje}" class="notice" role="status" th:text="${mensaje}"></div>
-                    <div th:if="${errorReserva}" class="notice" role="alert" th:text="${errorReserva}"></div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead>
-                            <tr>
-                                <th>Habitación</th>
-                                <th>Reserva</th>
-                                <th>Salida actual</th>
-                                <th>Horas adicionales</th>
-                                <th>Acción</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr th:each="reserva : ${reservasEnCurso}">
-                                <td th:text="${reserva.habitacion.numHabitacion}">101</td>
-                                <td th:text="${'#' + reserva.id}">#1</td>
-                                <td th:text="${#temporals.format(reserva.fechaFin, 'dd/MM/yyyy HH:mm')}">
-                                    27/11/2026 18:00
-                                </td>
-                                <td>
-                                    <form th:action="@{/recepcion/reservas/{id}/extensiones(id=${reserva.id})}"
-                                          method="post" class="portal-form">
-                                        <input type="number" name="horas" min="1" max="24" step="1"
-                                               value="1" aria-label="Horas adicionales" required>
-                                        <button type="submit">Registrar extensión</button>
-                                    </form>
-                                </td>
-                                <td>1–24 h · tarifa adicional por hora</td>
-                            </tr>
-                            <tr th:if="${#lists.isEmpty(reservasEnCurso)}">
-                                <td colspan="5">No hay estadías con check-in vigente para ampliar.</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <form class="demo-form" data-demo-form="Extensión de tiempo"><label>Habitación<select required>
+                                <option value="">Selecciona habitación</option>
+                                <option>301</option>
+                                <option>502</option>
+                                <option>503</option>
+                            </select></label><label>Horas adicionales<select required>
+                                <option value="">Selecciona duración</option>
+                                <option>1 hora</option>
+                                <option>2 horas</option>
+                                <option>3 horas</option>
+                            </select></label><label class="full">Observación<textarea
+                                placeholder="Notas para recepción"></textarea></label><button type="submit">Registrar
+                            solicitud</button></form>
                 </div>
             </div>
-            <footer>Hotel Eclipse Sta. Clara · Las ampliaciones actualizan la salida y disponibilidad.</footer>
+            <footer>Hotel Eclipse Sta. Clara · Interfaz demostrativa, sin operaciones reales</footer>
         </main>
-        <aside class="notifications">
-            <div class="notification-feed">
-                <h2>Notificaciones</h2>
-                <p>Actividad reciente del hotel</p>
-                <div class="notice"><b>🔔 Cargando novedades</b><span>Consultando el tablero del empleado</span>
-                    <small>Ahora</small></div>
-            </div>
-        </aside>
+        <aside class="notifications"><div class="notification-feed">
+            <h2>Notificaciones</h2>
+            <p>Reservas y room service en vivo</p>
+            <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
+        </div></aside>
     </div>
-    <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
-    <script src="/js/cuenta-eclipse.js" defer></script>
-</body>
+    <dialog id="demo-dialog">
+        <h2>Vista de demostración</h2>
+        <p id="demo-message"></p>
+        <p>Esta acción se conectará al backend en la siguiente etapa. No se han guardado cambios.</p><button
+            id="close-dialog">Entendido</button>
+    </dialog>
+    <script th:src="@{/js/empleado-portal-demo.js}" defer></script>
+<script th:src="@{/js/empleado-notificaciones.js}" defer></script>
+<script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

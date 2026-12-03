@@ -40,7 +40,10 @@
                 </div>
                 <dl class="reservation-summary">
                     <div><dt>Fecha</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy')}">01/01/2026</dd></div>
-                    <div><dt>Turno</dt><dd th:text="${reserva.modalidadTurno.nombreTurno}">Turno</dd></div>
+                    <div><dt>Duración</dt><dd
+                        th:text="${reserva.duracionHoras != null
+                            ? #numbers.formatDecimal(reserva.duracionHoras, 1, 0) + ' horas'
+                            : reserva.modalidadTurno.nombreTurno}">4 horas</dd></div>
                     <div><dt>Personas</dt><dd th:text="${reserva.cantidadPersonas}">2</dd></div>
                     <div><dt>Pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Metodo</dd></div>
                 </dl>
@@ -50,12 +53,15 @@
                           th:action="@{/cliente/reservas/{id}/cancelar(id=${reserva.id})}" method="post">
                         <button class="text-link text-link--danger" type="submit">Cancelar solicitud</button>
                     </form>
-                    <form th:if="${reserva.estadoReserva.name() == 'CONFIRMADA'}"
-                          th:action="@{/cliente/reservas/{id}/check-in(id=${reserva.id})}" method="post">
-                        <button class="text-link" type="submit">Realizar check-in</button>
-                    </form>
+                    <a class="text-link" th:if="${reserva.estadoReserva.name() == 'CONFIRMADA'}"
+                       th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">Ver QR para recepción</a>
                     <a class="text-link" th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
-                       th:href="@{/menu-suite}">Pedir room service</a>
+                       th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
+                    <a class="text-link"
+                       th:if="${(demoMode or pagoDirecto) and reserva.estadoReserva.name() == 'CHECKED_IN'}"
+                       th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">
+                        Solicitar tiempo extra
+                    </a>
                 </div>
             </article>
         </section>

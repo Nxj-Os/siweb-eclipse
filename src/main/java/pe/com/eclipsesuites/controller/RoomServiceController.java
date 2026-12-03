@@ -22,9 +22,8 @@ import pe.com.eclipsesuites.service.IRoomServiceService;
 import java.util.List;
 
 /**
- * API de la carta de room service para el huésped. Carta, creación y
- * consulta funcionan sin sesión (el token de check-in es opcional hasta
- * que se integre el QR) y quedan habilitados en SecurityConfig; el PATCH
+ * API de la carta de room service. Los clientes requieren una estadía
+ * con check-in vigente; el acceso por QR se limita a ese token. El PATCH
  * de estado exige empleado autenticado (ROOMSERVICE o ADMIN).
  */
 @RestController
@@ -40,14 +39,32 @@ public class RoomServiceController {
                                          @RequestParam(required = false) Integer idCategoria,
                                          Authentication authentication) {
         return roomServiceService.obtenerCarta(token, q, idCategoria,
-                authentication == null ? null : authentication.getName());
+                correoCliente(authentication));
+    }
+
+    @GetMapping("/acceso")
+    public ResponseEntity<Void> validarAcceso(
+            @RequestParam(required = false) String token, Authentication authentication) {
+        roomServiceService.validarAcceso(token, correoCliente(authentication));
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/pedidos")
     public ResponseEntity<PedidoResponseDTO> crearPedido(
-            @Valid @RequestBody CrearPedidoRequestDTO request) {
-        PedidoResponseDTO pedido = roomServiceService.crearPedido(request);
+            @Valid @RequestBody CrearPedidoRequestDTO request,
+            Authentication authentication) {
+        PedidoResponseDTO pedido = roomServiceService.crearPedido(request,
+                correoCliente(authentication));
         return ResponseEntity.status(HttpStatus.CREATED).body(pedido);
+    }
+
+    private String correoCliente(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return null;
+        }
+        boolean esCliente = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CLIENTE".equals(authority.getAuthority()));
+        return esCliente ? authentication.getName() : null;
     }
 
     @GetMapping("/pedidos")

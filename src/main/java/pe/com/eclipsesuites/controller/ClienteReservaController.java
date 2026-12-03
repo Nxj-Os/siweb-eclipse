@@ -24,7 +24,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.com.eclipsesuites.dto.request.ExtensionReservaRequestDTO;
 import pe.com.eclipsesuites.dto.request.PagoReservaRequestDTO;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
+import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.ModalidadTurno;
@@ -44,8 +47,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ClienteReservaController {
 
+    public record EstadoReservaVista(String estado, boolean qrDisponible) {}
+    private record ExtensionSeleccion(Integer modalidadId, Integer horasPersonalizadas) {}
+
     private static final List<MetodoPagoReserva> METODOS_PAGO =
-            List.of(MetodoPagoReserva.EFECTIVO, MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE);
+            List.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
+                    MetodoPagoReserva.EFECTIVO);
 
     private final IReservaService reservaService;
     private final QrCodeService qrCodeService;
@@ -53,12 +60,9 @@ public class ClienteReservaController {
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
 
-    /** Ver {@code ReservaServiceImpl#pagoDirecto}: sin pasarela de pago. */
+    /** true omite el checkout y confirma la reserva al crearla. */
     @Value("${app.reserva.pago-directo:false}")
     private boolean pagoDirecto;
-
-    @Value("${app.pagos.yape-destino:}")
-    private String yapeDestino;
 
     @GetMapping("/nueva")
     public String nueva(@RequestParam(required = false) Integer tipoId, Model model) {
@@ -78,17 +82,27 @@ public class ClienteReservaController {
             @RequestParam Integer tipoHabitacionId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaReserva,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime horaInicio,
-            @RequestParam Integer modalidadId) {
-        ModalidadTurno modalidad = reservaService.listarModalidades().stream()
-                .filter(item -> item.getId().equals(modalidadId))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
-        int minutos = modalidad.getDuracionHoras().multiply(java.math.BigDecimal.valueOf(60))
-                .intValueExact();
+            @RequestParam(required = false) Integer modalidadId,
+            @RequestParam(required = false) Integer horasPersonalizadas) {
+        int minutos = calcularMinutosReserva(modalidadId, horasPersonalizadas);
         LocalDateTime inicio = fechaReserva.atTime(horaInicio);
         try {
             return reservaService.listarHabitacionesDisponibles(
                     tipoHabitacionId, inicio, inicio.plusMinutes(minutos));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
+    @GetMapping("/ocupacion-horaria")
+    @ResponseBody
+    public HorarioHabitacionResponseDTO ocupacionHoraria(
+            @RequestParam Integer tipoHabitacionId,
+            @RequestParam Integer habitacionId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaReserva) {
+        try {
+            return reservaService.consultarHorarioHabitacion(
+                    tipoHabitacionId, habitacionId, fechaReserva);
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
         }
@@ -109,7 +123,7 @@ public class ClienteReservaController {
                     authentication.getName(), request);
             if (pagoDirecto) {
                 // Sin pasarela: la reserva ya nace CONFIRMADA, vamos directo al
-                // detalle para que el huésped pueda hacer check-in y pedir room service.
+                // detalle para presentar el QR en recepción.
                 return "redirect:/cliente/reservas/" + reserva.getId();
             }
             return "redirect:/cliente/reservas/" + reserva.getId() + "/pago";
@@ -132,7 +146,6 @@ public class ClienteReservaController {
         model.addAttribute("metodosPago", METODOS_PAGO);
         model.addAttribute("pago", new PagoReservaRequestDTO());
         model.addAttribute("demoMode", demoMode);
-        model.addAttribute("yapeDestino", yapeDestino);
         return "cliente/reserva-pago";
     }
 
@@ -144,29 +157,13 @@ public class ClienteReservaController {
                         RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
-                    "Selecciona un método de pago.");
-            return "redirect:/cliente/reservas/" + id + "/pago";
-        }
-        if (!metodoPagoDisponible(pago.getMetodoPago())
-                || (!demoMode && pago.getMetodoPago() == MetodoPagoReserva.TARJETA)) {
-            redirectAttributes.addFlashAttribute("errorReserva",
-                    "El pago con tarjeta estará disponible cuando se configure la pasarela segura del establecimiento. Por ahora puedes pagar con Yape.");
-            return "redirect:/cliente/reservas/" + id + "/pago";
-        }
-        if (!demoMode && requiereReferencia(pago.getMetodoPago())
-                && !datosYapeValidos(pago)) {
-            redirectAttributes.addFlashAttribute("errorReserva",
-                    "Ingresa el celular usado en Yape y el código de aprobación.");
+                    bindingResult.getAllErrors().get(0).getDefaultMessage());
             return "redirect:/cliente/reservas/" + id + "/pago";
         }
         try {
-            if (demoMode && pago.getMetodoPago() != MetodoPagoReserva.EFECTIVO) {
-                reservaService.simularPagoReserva(
-                        authentication.getName(), id, pago.getMetodoPago(), pago.referenciaYapeFormateada());
-            } else {
-                reservaService.registrarMetodoPagoReserva(
-                        authentication.getName(), id, pago.getMetodoPago(), pago.referenciaYapeFormateada());
-            }
+            reservaService.registrarMetodoPagoReserva(
+                    authentication.getName(), id, pago.getMetodoPago(),
+                    pago.getReferenciaOperacion());
             return "redirect:/cliente/reservas/" + id;
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
@@ -197,15 +194,54 @@ public class ClienteReservaController {
         return "cliente/confirmacion-reserva";
     }
 
-    @GetMapping("/{id}/extensiones/nueva")
-    public String nuevaExtension(@PathVariable Long id, Authentication authentication, Model model) {
+    @GetMapping("/{id}/estado")
+    @ResponseBody
+    public EstadoReservaVista estado(@PathVariable Long id, Authentication authentication) {
         ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new EstadoReservaVista(
+                reserva.getEstadoReserva().name(), reserva.getTokenQr() != null);
+    }
+
+    @GetMapping("/{id}/extensiones/nueva")
+    public String nuevaExtension(@PathVariable Long id, Authentication authentication, Model model) {
+        if (!demoMode && !pagoDirecto) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
+        }
+        ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (reserva.getEstadoReserva()
+                != EstadoReserva.CHECKED_IN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "La ampliación está disponible después del check-in de recepción.");
+        }
         model.addAttribute("reserva", reserva);
         model.addAttribute("modalidades", reservaService.listarModalidades());
         model.addAttribute("extensionRequest", new ExtensionReservaRequestDTO());
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/extension-reserva";
+    }
+
+    @GetMapping("/{id}/extensiones/disponibilidad")
+    @ResponseBody
+    public ExtensionDisponibilidadResponseDTO disponibilidadExtension(
+            @PathVariable Long id,
+            @RequestParam String modalidadId,
+            @RequestParam(required = false) Integer horasPersonalizadas,
+            Authentication authentication) {
+        String correoCliente = authentication.getName();
+        if (reservaService.buscarReservaCliente(id, correoCliente).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        try {
+            ExtensionSeleccion seleccion = seleccionarExtension(modalidadId, horasPersonalizadas);
+            return reservaService.consultarDisponibilidadExtension(correoCliente, id,
+                    seleccion.modalidadId(), seleccion.horasPersonalizadas());
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
     }
 
     @PostMapping("/{id}/extensiones")
@@ -215,14 +251,26 @@ public class ClienteReservaController {
                                  BindingResult bindingResult,
                                  Authentication authentication,
                                  RedirectAttributes redirectAttributes) {
+        if (!demoMode && !pagoDirecto) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
+        }
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
                     "Selecciona la duración adicional.");
             return "redirect:/cliente/reservas/" + id + "/extensiones/nueva";
         }
         try {
-            ExtensionEstadia extension = reservaService.crearExtension(
-                    authentication.getName(), id, request.getModalidadId());
+            ExtensionSeleccion seleccion = seleccionarExtension(
+                    request.getModalidadId(), request.getHorasPersonalizadas());
+            ExtensionEstadia extension = seleccion.horasPersonalizadas() == null
+                    ? reservaService.crearExtension(authentication.getName(), id,
+                    seleccion.modalidadId())
+                    : reservaService.crearExtensionPersonalizada(authentication.getName(), id,
+                    seleccion.horasPersonalizadas());
+            if (!demoMode && pagoDirecto) {
+                return "redirect:/cliente/reservas/" + id;
+            }
             return "redirect:/cliente/reservas/extensiones/" + extension.getId() + "/pago";
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
@@ -230,10 +278,31 @@ public class ClienteReservaController {
         }
     }
 
+    private ExtensionSeleccion seleccionarExtension(String modalidadId,
+                                                      Integer horasPersonalizadas) {
+        if ("personalizada".equals(modalidadId)) {
+            if (horasPersonalizadas == null || horasPersonalizadas < 1
+                    || horasPersonalizadas > 72) {
+                throw new IllegalArgumentException(
+                        "Elige una duración personalizada entre 1 y 72 horas.");
+            }
+            return new ExtensionSeleccion(null, horasPersonalizadas);
+        }
+        try {
+            return new ExtensionSeleccion(Integer.valueOf(modalidadId), null);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("La duración seleccionada no es válida.");
+        }
+    }
+
     @GetMapping("/extensiones/{extensionId}/pago")
     public String pagoExtension(@PathVariable Long extensionId,
                                 Authentication authentication,
                                 Model model) {
+        if (!demoMode) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Las ampliaciones están habilitadas únicamente en modo demo.");
+        }
         ExtensionEstadia extension = reservaService
                 .buscarExtensionCliente(extensionId, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -241,7 +310,7 @@ public class ClienteReservaController {
         model.addAttribute("metodosPago", METODOS_PAGO);
         model.addAttribute("pago", new PagoReservaRequestDTO());
         model.addAttribute("demoMode", demoMode);
-        model.addAttribute("yapeDestino", yapeDestino);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         model.addAttribute("extensionExpirada",
                 extension.getEstado() == EstadoExtensionReserva.EXPIRADA);
         return "cliente/extension-pago";
@@ -258,42 +327,9 @@ public class ClienteReservaController {
                     "Selecciona un método de pago.");
             return "redirect:/cliente/reservas/extensiones/" + extensionId + "/pago";
         }
-        if (!metodoPagoDisponible(pago.getMetodoPago())
-                || (!demoMode && pago.getMetodoPago() == MetodoPagoReserva.TARJETA)) {
-            redirectAttributes.addFlashAttribute("errorReserva",
-                    "El pago con tarjeta estará disponible cuando se configure la pasarela segura del establecimiento. Por ahora puedes pagar con Yape.");
-            return "redirect:/cliente/reservas/extensiones/" + extensionId + "/pago";
-        }
-        if (!demoMode && requiereReferencia(pago.getMetodoPago())
-                && !datosYapeValidos(pago)) {
-            redirectAttributes.addFlashAttribute("errorReserva",
-                    "Ingresa el celular usado en Yape y el código de aprobación.");
-            return "redirect:/cliente/reservas/extensiones/" + extensionId + "/pago";
-        }
         try {
-            ExtensionEstadia extension = demoMode && pago.getMetodoPago() != MetodoPagoReserva.EFECTIVO
-                    ? reservaService.simularPagoExtension(
-                            authentication.getName(), extensionId, pago.getMetodoPago(),
-                            pago.referenciaYapeFormateada())
-                    : reservaService.registrarMetodoPagoExtension(
-                            authentication.getName(), extensionId, pago.getMetodoPago(),
-                            pago.referenciaYapeFormateada());
-            return "redirect:/cliente/reservas/" + extension.getReserva().getId();
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
-            return "redirect:/cliente/reservas/extensiones/" + extensionId + "/pago";
-        }
-    }
-
-    @PostMapping("/extensiones/{extensionId}/cancelar")
-    public String cancelarExtension(@PathVariable Long extensionId,
-                                    Authentication authentication,
-                                    RedirectAttributes redirectAttributes) {
-        try {
-            ExtensionEstadia extension = reservaService.cancelarExtensionCliente(
-                    authentication.getName(), extensionId);
-            redirectAttributes.addFlashAttribute("mensajeReserva",
-                    "La solicitud de extensión fue cancelada.");
+            ExtensionEstadia extension = reservaService.simularPagoExtension(
+                    authentication.getName(), extensionId, pago.getMetodoPago());
             return "redirect:/cliente/reservas/" + extension.getReserva().getId();
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
@@ -306,23 +342,8 @@ public class ClienteReservaController {
         model.addAttribute("reservas",
                 reservaService.listarReservasCliente(authentication.getName()));
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/mis-reservas";
-    }
-
-    @PostMapping("/{id}/check-in")
-    public String checkIn(@PathVariable Long id, Authentication authentication,
-                          RedirectAttributes redirectAttributes) {
-        try {
-            ReservaEstadia reserva = reservaService.registrarCheckInCliente(
-                    id, authentication.getName());
-            String suite = reserva.getHabitacion() == null ? ""
-                    : reserva.getHabitacion().getNumHabitacion();
-            redirectAttributes.addFlashAttribute("mensaje",
-                    "Check-in realizado. La suite " + suite + " ya está lista.");
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
-        }
-        return "redirect:/cliente/reservas/" + id;
     }
 
     @PostMapping("/{id}/cancelar")
@@ -349,23 +370,6 @@ public class ClienteReservaController {
         return request;
     }
 
-    private boolean requiereReferencia(MetodoPagoReserva metodoPago) {
-        return metodoPago == MetodoPagoReserva.YAPE;
-    }
-
-    private boolean datosYapeValidos(PagoReservaRequestDTO pago) {
-        return pago.getNumeroYape() != null
-                && pago.getNumeroYape().replaceAll("\\D", "").matches("9\\d{8}")
-                && pago.getCodigoAprobacion() != null
-                && pago.getCodigoAprobacion().replaceAll("\\D", "").matches("\\d{6}");
-    }
-
-    private boolean metodoPagoDisponible(MetodoPagoReserva metodoPago) {
-        return metodoPago == MetodoPagoReserva.EFECTIVO
-                || metodoPago == MetodoPagoReserva.TARJETA
-                || metodoPago == MetodoPagoReserva.YAPE;
-    }
-
     private void cargarOpcionesFormulario(Model model, ReservaRequestDTO request) {
         TipoHabitacion tipo = reservaService.listarTiposHabitacion().stream()
                 .filter(item -> item.getId().equals(request.getTipoHabitacionId()))
@@ -381,17 +385,28 @@ public class ClienteReservaController {
         if (request.getHoraInicio() == null) {
             request.setHoraInicio(LocalTime.of(18, 0));
         }
-        if (request.getModalidadId() == null && !modalidades.isEmpty()) {
+        if (!request.isDuracionPersonalizada()
+                && request.getModalidadId() == null && !modalidades.isEmpty()) {
             request.setModalidadId(modalidades.get(0).getId());
         }
         Set<Integer> disponibles = Set.of();
-        ModalidadTurno modalidad = modalidades.stream()
-                .filter(item -> item.getId().equals(request.getModalidadId()))
-                .findFirst().orElse(null);
-        if (modalidad != null) {
+        int minutos = 0;
+        if (request.isDuracionPersonalizada()
+                && request.getHorasPersonalizadas() != null
+                && request.getHorasPersonalizadas() >= 1
+                && request.getHorasPersonalizadas() <= 72) {
+            minutos = request.getHorasPersonalizadas() * 60;
+        } else if (!request.isDuracionPersonalizada()) {
+            ModalidadTurno modalidad = modalidades.stream()
+                    .filter(item -> item.getId().equals(request.getModalidadId()))
+                    .findFirst().orElse(null);
+            if (modalidad != null) {
+                minutos = modalidad.getDuracionHoras()
+                        .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
+            }
+        }
+        if (minutos > 0) {
             LocalDateTime inicio = request.getFechaReserva().atTime(request.getHoraInicio());
-            int minutos = modalidad.getDuracionHoras()
-                    .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
             disponibles = reservaService.listarHabitacionesDisponibles(
                     tipo.getId(), inicio, inicio.plusMinutes(minutos));
         }
@@ -404,6 +419,27 @@ public class ClienteReservaController {
         model.addAttribute("tarifas", reservaService.listarTarifas());
         model.addAttribute("fechaMinima", LocalDate.now());
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("pagoDirecto", pagoDirecto);
+    }
+
+    private int calcularMinutosReserva(Integer modalidadId, Integer horasPersonalizadas) {
+        if ((modalidadId == null) == (horasPersonalizadas == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Selecciona una duración válida.");
+        }
+        if (horasPersonalizadas != null) {
+            if (horasPersonalizadas < 1 || horasPersonalizadas > 72) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "La duración personalizada debe ser de 1 a 72 horas.");
+            }
+            return horasPersonalizadas * 60;
+        }
+        ModalidadTurno modalidad = reservaService.listarModalidades().stream()
+                .filter(item -> item.getId().equals(modalidadId))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        return modalidad.getDuracionHoras()
+                .multiply(java.math.BigDecimal.valueOf(60)).intValueExact();
     }
 
 }

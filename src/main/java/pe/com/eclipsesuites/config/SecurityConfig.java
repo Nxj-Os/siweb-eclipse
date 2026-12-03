@@ -13,9 +13,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 
 import pe.com.eclipsesuites.service.IEmpleadoAuthService;
 
@@ -66,10 +68,11 @@ public class SecurityConfig {
                     "/api/auth/client/reservas/**",
                     "/api/auth/client/cuenta"
                 ).hasRole("CLIENTE")
-                // Carta de room service: el huésped entra sin sesión y el
-                // token de check-in de la URL es opcional.
+                // La página y la API son públicas; la carta y los pedidos
+                // se autorizan por estadía activa o por QR vigente.
                 .requestMatchers(HttpMethod.GET,
                         "/api/roomservice/menu",
+                        "/api/roomservice/acceso",
                         "/api/roomservice/pedidos/*").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/roomservice/pedidos").permitAll()
@@ -158,9 +161,6 @@ public class SecurityConfig {
                     "/empleado/checkout"
                 ).hasAnyRole("RECEPCION", "ADMIN")
 
-                .requestMatchers("/empleado/api/habitaciones/**")
-                .hasAnyRole("RECEPCION", "ADMIN")
-
                 .requestMatchers(
                     "/empleado/limpieza",
                     "/empleado/averias"
@@ -169,9 +169,23 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/empleado/roomservice",
                     "/empleado/extension"
-                ).hasAnyRole("RECEPCION", "ROOMSERVICE", "ADMIN")
+                ).hasAnyRole("ROOMSERVICE", "ADMIN")
 
                 .requestMatchers("/empleado/agenda", "/empleado/perfil")
+                .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
+
+                // APIs JSON del portal del empleado (rack, calendario):
+                // mismos roles que /api/empleado/**, pero resueltas en la
+                // cadena web porque su ruta no empieza con /api/.
+                .requestMatchers("/empleado/api/checkout/**")
+                .hasAnyRole("RECEPCION", "ADMIN")
+                .requestMatchers("/empleado/api/limpieza/**")
+                .hasAnyRole("LIMPIEZA", "ADMIN")
+                .requestMatchers("/empleado/api/roomservice/**")
+                .hasAnyRole("ROOMSERVICE", "ADMIN")
+                .requestMatchers("/empleado/api/habitaciones/**")
+                .hasAnyRole("RECEPCION", "ADMIN")
+                .requestMatchers("/empleado/api/**")
                 .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
 
                 .requestMatchers("/empleado")
@@ -215,6 +229,22 @@ public class SecurityConfig {
                 .permitAll()
             )
 
+            .exceptionHandling(ex -> ex
+                .defaultAuthenticationEntryPointFor(
+                    new LoginUrlAuthenticationEntryPoint("/login?tipo=cliente"),
+                    request -> esRutaCliente(request.getRequestURI(), request.getContextPath())
+                )
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (esRutaCliente(request.getRequestURI(), request.getContextPath())) {
+                        response.sendRedirect(
+                            request.getContextPath() + "/login?tipo=cliente"
+                        );
+                        return;
+                    }
+                    new AccessDeniedHandlerImpl().handle(request, response, exception);
+                })
+            )
+
             .logout(logout -> logout
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/login?logout")
@@ -223,6 +253,11 @@ public class SecurityConfig {
             .userDetailsService(empleadoAuthService);
 
         return http.build();
+    }
+
+    private boolean esRutaCliente(String requestUri, String contextPath) {
+        String ruta = requestUri.substring(contextPath.length());
+        return ruta.equals("/cliente") || ruta.startsWith("/cliente/");
     }
 
     @Bean

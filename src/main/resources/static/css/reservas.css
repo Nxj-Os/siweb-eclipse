@@ -199,6 +199,7 @@ body.reserva-page {
 }
 
 .reservation-preview__image {
+    position: relative;
     height: 170px;
     margin-bottom: 1rem;
     overflow: hidden;
@@ -211,6 +212,80 @@ body.reserva-page {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.room-gallery__button {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    transform: translateY(-50%);
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 50%;
+    background: rgb(7 21 20 / 78%);
+    color: var(--reserva-text);
+    cursor: pointer;
+    font-size: 1.65rem;
+    line-height: 1;
+}
+
+.room-gallery__button:hover {
+    background: var(--reserva-aqua);
+    color: #071514;
+}
+
+.room-gallery__button:focus-visible,
+.room-gallery__dot:focus-visible {
+    outline: 2px solid var(--reserva-aqua);
+    outline-offset: 3px;
+}
+
+.room-gallery__button--previous {
+    left: 0.65rem;
+}
+
+.room-gallery__button--next {
+    right: 0.65rem;
+}
+
+.room-gallery__counter {
+    position: absolute;
+    right: 0.65rem;
+    bottom: 0.65rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    background: rgb(7 21 20 / 78%);
+    color: var(--reserva-text);
+    font-size: 0.72rem;
+}
+
+.room-gallery__dots {
+    display: flex;
+    justify-content: center;
+    gap: 0.45rem;
+    margin: -0.5rem 0 1rem;
+}
+
+.room-gallery__dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    padding: 0;
+    border: 1px solid var(--reserva-aqua);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+
+.room-gallery__dot.is-active {
+    background: var(--reserva-aqua);
+}
+
+.room-gallery__button[hidden],
+.room-gallery__counter[hidden],
+.room-gallery__dots[hidden] {
+    display: none;
 }
 
 .reservation-preview h2 {
@@ -576,6 +651,125 @@ body.reserva-page {
     color: #ffb7af;
 }
 
+.room-day-calendar {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border: 1px solid var(--reserva-border);
+    border-radius: 12px;
+    background: rgb(7 21 20 / 30%);
+}
+
+.room-day-calendar__heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.room-day-calendar__heading h3 {
+    margin: 0;
+    color: var(--reserva-text);
+    font-size: 1rem;
+}
+
+.room-day-calendar__heading p {
+    margin: 0.3rem 0 0;
+    color: var(--reserva-muted);
+    font-size: 0.82rem;
+}
+
+.room-day-calendar__heading .reserva-field {
+    width: min(100%, 220px);
+}
+
+.hourly-calendar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.hourly-calendar__slot {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.45rem 0.25rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 8px;
+    text-align: center;
+}
+
+.hourly-calendar__slot span {
+    color: var(--reserva-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.hourly-calendar__slot strong {
+    overflow: hidden;
+    color: var(--reserva-muted);
+    font-size: 0.65rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hourly-calendar__slot--disponible {
+    border-color: rgb(154 217 215 / 35%);
+    background: rgb(154 217 215 / 7%);
+}
+
+.hourly-calendar__slot--disponible strong {
+    color: var(--reserva-aqua);
+}
+
+.hourly-calendar__slot--ocupada,
+.hourly-calendar__slot--no_disponible {
+    border-color: rgb(255 170 160 / 35%);
+    background: rgb(255 170 160 / 7%);
+}
+
+.hourly-calendar__slot--ocupada strong,
+.hourly-calendar__slot--no_disponible strong {
+    color: #ffb7af;
+}
+
+.hourly-calendar__slot--pasada {
+    opacity: 0.55;
+}
+
+.hourly-calendar__legend {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    color: var(--reserva-muted);
+    font-size: 0.75rem;
+}
+
+.hourly-calendar__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.hourly-calendar__key {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 3px;
+}
+
+.hourly-calendar__key--free {
+    background: var(--reserva-aqua);
+}
+
+.hourly-calendar__key--busy {
+    background: #ffb7af;
+}
+
+.custom-duration-field {
+    max-width: 260px;
+    margin-top: 1rem;
+}
+
 .reserva-fields--schedule {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -805,6 +999,20 @@ body.reserva-page {
     font-size: 0.82rem;
 }
 
+.field-error.field-success {
+    color: #64d49a;
+}
+
+.payment-detail-panel .reserva-field input[aria-invalid="true"] {
+    border-color: #ff746b;
+    box-shadow: 0 0 0 2px rgb(255 116 107 / 18%);
+}
+
+.payment-detail-panel .reserva-field input[aria-invalid="false"] {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
 .reserva-price {
     margin: 1rem 0 0;
     color: var(--reserva-gold);
@@ -827,103 +1035,6 @@ body.reserva-page {
     font-size: 0.94rem;
 }
 
-.payment-option:has(input:focus-visible) {
-    outline: 2px solid var(--reserva-aqua);
-    outline-offset: 3px;
-}
-
-.duration-selection.is-invalid .payment-option {
-    border-color: rgb(225 91 91 / 70%);
-}
-
-.reserva-field.is-invalid input {
-    border-color: #e15b5b;
-    outline: 2px solid rgb(225 91 91 / 22%);
-}
-
-.payment-method-help {
-    margin-top: 0.9rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid rgb(154 217 215 / 22%);
-    border-radius: 12px;
-    background: linear-gradient(115deg, rgb(154 217 215 / 8%), rgb(7 21 20 / 35%));
-    color: var(--reserva-text);
-    font-size: 0.9rem;
-    line-height: 1.55;
-}
-
-.payment-method-help[data-kind="card"] {
-    border-color: rgb(229 207 131 / 40%);
-    background: rgb(229 207 131 / 6%);
-}
-
-.payment-method-help[data-kind="error"] {
-    border-color: rgb(225 91 91 / 65%);
-    background: rgb(225 91 91 / 8%);
-    color: #ffaaaa;
-}
-
-.payment-instruction--cash {
-    margin: 1.2rem auto;
-    max-width: 27rem;
-    color: #76d565;
-    font-size: 0.98rem;
-    line-height: 1.4;
-    text-align: center;
-}
-
-.payment-invoice-note {
-    margin: 1.25rem 0 0;
-    color: var(--reserva-gold);
-    font-size: 0.78rem;
-    text-align: center;
-}
-
-.card-fields:not([hidden]) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem 1rem;
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid var(--reserva-border);
-    border-radius: 14px;
-    background: rgb(7 21 20 / 35%);
-}
-
-.card-field--wide,
-.card-security-note {
-    grid-column: 1 / -1;
-}
-
-.card-field input {
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.035em;
-}
-
-.card-field .field-error {
-    margin-top: -0.1rem;
-    color: #ffaaa0;
-    font-size: 0.78rem;
-    font-weight: 500;
-}
-
-.card-security-note {
-    margin: 0;
-    color: var(--reserva-muted);
-    font-size: 0.78rem;
-    line-height: 1.45;
-}
-
-.reservation-card__cancel-form {
-    margin-top: 0.8rem;
-}
-
-.hold-payment-form button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-    transform: none;
-}
-
 .payment-disclaimer {
     margin: 1rem 0 0;
     padding: 0.8rem 1rem;
@@ -931,6 +1042,295 @@ body.reserva-page {
     background: rgb(154 217 215 / 5%);
     color: var(--reserva-muted);
     font-size: 0.85rem;
+}
+
+.payment-shell {
+    max-width: 760px;
+}
+
+.payment-simulation-notice {
+    border-color: rgb(255 170 160 / 45%);
+    background: rgb(255 170 160 / 8%);
+    color: #ffd1ca;
+}
+
+.payment-method-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
+}
+
+.payment-method-grid .payment-option {
+    min-height: 6rem;
+    padding: 0.9rem 0.75rem;
+}
+
+.payment-method-icon {
+    display: inline-grid;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--reserva-border);
+    border-radius: 0.75rem;
+    background: rgb(229 207 131 / 8%);
+    color: var(--reserva-gold);
+    font-size: 0.73rem;
+    font-weight: 700;
+}
+
+.payment-method-grid .payment-option > span:last-child {
+    min-width: 0;
+    padding-right: 1rem;
+}
+
+.payment-method-grid .payment-option small {
+    display: block;
+    line-height: 1.35;
+}
+
+.payment-summary__total {
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--reserva-border);
+}
+
+.payment-summary__total dd {
+    color: var(--reserva-gold);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.payment-detail-panel {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    margin: 1.25rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--reserva-border);
+    border-radius: 14px;
+    background: rgb(7 21 20 / 42%);
+}
+
+.payment-detail-panel legend {
+    padding: 0 0.4rem;
+    color: var(--reserva-gold);
+    font-weight: 600;
+}
+
+.payment-detail-panel code {
+    padding: 0.12rem 0.35rem;
+    border: 1px solid var(--reserva-border);
+    border-radius: 0.35rem;
+    color: var(--reserva-aqua);
+    white-space: nowrap;
+}
+
+.payment-detail-panel .field-hint {
+    margin: 0;
+    line-height: 1.55;
+}
+
+.payment-detail-panel .reserva-field input {
+    min-width: 0;
+}
+
+.cvv-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cvv-control input {
+    flex: 1;
+}
+
+.cvv-toggle {
+    min-height: 2.7rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.cvv-toggle:hover,
+.cvv-toggle:focus-visible {
+    border-color: var(--reserva-gold);
+}
+
+.saved-cards-area,
+.card-entry-fields {
+    display: grid;
+    gap: 0.8rem;
+}
+
+.saved-cards-area[hidden],
+.card-entry-fields[hidden] {
+    display: none;
+}
+
+.saved-cards-list {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.saved-card-history-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+}
+
+.saved-card-option {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: var(--reserva-bg);
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.saved-card-delete {
+    min-height: 2.9rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.saved-card-delete:hover,
+.saved-card-delete:focus-visible {
+    border-color: #ff746b;
+}
+
+.saved-card-option[aria-pressed="true"] {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
+.remember-card-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    color: var(--reserva-text);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.remember-card-option input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--reserva-gold);
+}
+
+.remember-card-option input[aria-invalid="true"] {
+    outline: 2px solid #ff746b;
+    outline-offset: 2px;
+}
+
+.payment-fields-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.payment-brand {
+    min-height: 1.2rem;
+    color: var(--reserva-aqua);
+    font-size: 0.8rem;
+}
+
+.phone-input {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: var(--reserva-bg);
+    color: var(--reserva-muted);
+}
+
+.phone-input.is-invalid {
+    border-color: #ff746b;
+    box-shadow: 0 0 0 2px rgb(255 116 107 / 18%);
+}
+
+.phone-input.is-valid {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
+.phone-input input {
+    min-height: 2.8rem !important;
+    padding-left: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.phone-input input:focus-visible {
+    outline: 0;
+}
+
+.cash-instructions {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding-left: 1.4rem;
+    color: var(--reserva-muted);
+}
+
+.cash-instructions li::marker {
+    color: var(--reserva-gold);
+    font-weight: 700;
+}
+
+.cash-confirmation {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    color: var(--reserva-text);
+    font-size: 0.9rem;
+}
+
+.cash-confirmation input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0.2rem 0 0;
+    accent-color: var(--reserva-gold);
+}
+
+.cash-confirmation.is-invalid {
+    color: #ffaaa0;
+}
+
+.cash-confirmation.is-valid {
+    color: #64d49a;
+}
+
+.cash-confirmation input[aria-invalid="true"] {
+    outline: 2px solid #ff746b;
+    outline-offset: 2px;
+}
+
+.payment-form-error {
+    margin: 0.8rem 0 0;
+    color: #ffb7af;
+    font-size: 0.88rem;
+}
+
+.payment-detail-panel .field-error:not([hidden]) {
+    display: block;
 }
 
 .reserva-actions,
@@ -1167,6 +1567,32 @@ body.reserva-page {
 }
 
 @media (max-width: 680px) {
+    .payment-method-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-method-grid .payment-option {
+        min-height: 4.5rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .payment-fields-row {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-shell .reservation-card__actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .payment-shell .reservation-card__actions .button {
+        width: 100%;
+    }
+
+    .payment-detail-panel {
+        padding: 0.85rem;
+    }
+
     .reserva-layout {
         grid-template-columns: 1fr;
     }
@@ -1183,13 +1609,17 @@ body.reserva-page {
         grid-template-columns: 1fr;
     }
 
-    .card-fields:not([hidden]) {
-        grid-template-columns: 1fr;
+    .room-day-calendar__heading {
+        align-items: stretch;
+        flex-direction: column;
     }
 
-    .card-field--wide,
-    .card-security-note {
-        grid-column: auto;
+    .room-day-calendar__heading .reserva-field {
+        width: 100%;
+    }
+
+    .hourly-calendar {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
     .reserva-steps__item {

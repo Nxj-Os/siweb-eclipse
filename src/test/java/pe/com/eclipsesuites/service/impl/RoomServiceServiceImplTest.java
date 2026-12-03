@@ -19,18 +19,21 @@ import pe.com.eclipsesuites.dto.response.PedidoResponseDTO;
 import pe.com.eclipsesuites.entity.CategoriaProducto;
 import pe.com.eclipsesuites.entity.DetallePedidoRS;
 import pe.com.eclipsesuites.entity.EstadoPedido;
+import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.PedidoRoomService;
 import pe.com.eclipsesuites.entity.Producto;
+import pe.com.eclipsesuites.entity.Cliente;
+import pe.com.eclipsesuites.entity.ReservaEstadia;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,6 +86,18 @@ class RoomServiceServiceImplTest {
                 .build();
     }
 
+    private ReservaEstadia reservaVigente(Habitacion habitacion) {
+        return ReservaEstadia.builder()
+                .id(17L)
+                .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
+                .habitacion(habitacion)
+                .estadoReserva(EstadoReserva.CHECKED_IN)
+                .fechaCheckIn(LocalDateTime.now().minusHours(1))
+                .fechaFin(LocalDateTime.now().plusHours(1))
+                .tokenQr(TOKEN)
+                .build();
+    }
+
     private CategoriaProducto categoria(Integer id, String nombre) {
         return CategoriaProducto.builder().id(id).nombreCategoria(nombre).build();
     }
@@ -101,38 +116,60 @@ class RoomServiceServiceImplTest {
     // ---------------------------------------------------------- carta
 
     @Test
-    void obtenerCarta_sinTokenNoBloqueaYListaSuitesOcupadas() {
-        when(categoriaProductoRepository.findAllByOrderByNombreCategoria())
-                .thenReturn(List.of());
-        when(productoRepository.findAllConCategoria()).thenReturn(List.of());
-        when(habitacionRepository.findByEstadoRack("OCUPADA"))
-                .thenReturn(List.of(habitacionVigente()));
-
-        CartaResponseDTO carta = servicio.obtenerCarta(null, null, null);
-
-        assertNull(carta.getNumHabitacion());
-        assertEquals(List.of("101"), carta.getSuitesDisponibles());
-        assertNotNull(carta.getCategorias());
-        assertNotNull(carta.getProductos());
+    void obtenerCarta_sinSesionNiQrDeniegaElAcceso() {
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
+                () -> servicio.obtenerCarta(null, null, null));
     }
 
     @Test
-    void obtenerCarta_tokenExpiradoSeIgnoraYNoBloquea() {
+    void obtenerCarta_tokenExpiradoDeniegaElAcceso() {
         Habitacion habitacion = habitacionVigente();
         habitacion.setFechaExpiracionToken(OffsetDateTime.now().minusMinutes(1));
         when(habitacionRepository.findByTokenQrDinamico(TOKEN))
                 .thenReturn(Optional.of(habitacion));
+
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
+                () -> servicio.obtenerCarta("  " + TOKEN + " ", null, null));
+    }
+
+    @Test
+    void obtenerCarta_clienteSoloVeSuEstadiaConCheckInVigente() {
+        Habitacion propia = habitacionVigente();
+        when(reservaEstadiaRepository.findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(
+                "ana@example.com")).thenReturn(List.of(reservaVigente(propia)));
         when(categoriaProductoRepository.findAllByOrderByNombreCategoria())
                 .thenReturn(List.of());
         when(productoRepository.findAllConCategoria()).thenReturn(List.of());
-        when(habitacionRepository.findByEstadoRack("OCUPADA"))
-                .thenReturn(List.of(habitacion));
 
-        CartaResponseDTO carta = servicio.obtenerCarta("  " + TOKEN + " ", null, null);
+        CartaResponseDTO carta = servicio.obtenerCarta(null, null, null, "ana@example.com");
 
-        // El token expirado no identifica suite, pero la carta se sirve.
-        assertNull(carta.getNumHabitacion());
+        assertEquals("101", carta.getNumHabitacion());
         assertEquals(List.of("101"), carta.getSuitesDisponibles());
+    }
+
+    @Test
+    void obtenerCarta_clienteSinCheckInActivoNoPuedeVerCarta() {
+        Habitacion habitacion = habitacionVigente();
+        ReservaEstadia vencida = reservaVigente(habitacion);
+        vencida.setFechaFin(LocalDateTime.now().minusMinutes(1));
+        when(reservaEstadiaRepository.findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(
+                "ana@example.com")).thenReturn(List.of(vencida));
+
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
+                () -> servicio.obtenerCarta(TOKEN, null, null, "ana@example.com"));
+    }
+
+    @Test
+    void obtenerCarta_clienteConCheckOutRegistradoNoPuedeVerCarta() {
+        Habitacion habitacion = habitacionVigente();
+        ReservaEstadia salidaRegistrada = reservaVigente(habitacion);
+        salidaRegistrada.setEstadoReserva(EstadoReserva.CHECKED_OUT);
+        salidaRegistrada.setFechaCheckOut(LocalDateTime.now());
+        when(reservaEstadiaRepository.findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(
+                "ana@example.com")).thenReturn(List.of(salidaRegistrada));
+
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
+                () -> servicio.obtenerCarta(TOKEN, null, null, "ana@example.com"));
     }
 
     @Test
@@ -141,8 +178,6 @@ class RoomServiceServiceImplTest {
         CategoriaProducto bebidas = categoria(2, "Bebidas");
         when(habitacionRepository.findByTokenQrDinamico(TOKEN))
                 .thenReturn(Optional.of(habitacionVigente()));
-        when(habitacionRepository.findByEstadoRack("OCUPADA"))
-                .thenReturn(List.of(habitacionVigente()));
         when(categoriaProductoRepository.findAllByOrderByNombreCategoria())
                 .thenReturn(List.of(bebidas, platos));
         when(productoRepository.findAllConCategoria())
@@ -166,8 +201,6 @@ class RoomServiceServiceImplTest {
         CategoriaProducto bebidas = categoria(2, "Bebidas");
         when(habitacionRepository.findByTokenQrDinamico(TOKEN))
                 .thenReturn(Optional.of(habitacionVigente()));
-        when(habitacionRepository.findByEstadoRack("OCUPADA"))
-                .thenReturn(List.of(habitacionVigente()));
         when(categoriaProductoRepository.findAllByOrderByNombreCategoria())
                 .thenReturn(List.of(bebidas, platos));
         when(productoRepository.findAllConCategoria())
@@ -230,16 +263,12 @@ class RoomServiceServiceImplTest {
     }
 
     @Test
-    void crearPedido_sinTokenUsaLaSuiteDelSelector() {
+    void crearPedido_clienteUsaSoloSuHabitacionConCheckInVigente() {
         CategoriaProducto platos = categoria(1, "Platos fuertes");
         Producto hamburguesa = producto(10, platos, "Hamburguesa clásica", "15.00", 25);
-        Habitacion suite202 = Habitacion.builder()
-                .id(2)
-                .numHabitacion("202")
-                .estadoRack("OCUPADA")
-                .build();
-        when(habitacionRepository.findByNumHabitacion("202"))
-                .thenReturn(Optional.of(suite202));
+        Habitacion propia = habitacionVigente();
+        when(reservaEstadiaRepository.findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(
+                "ana@example.com")).thenReturn(List.of(reservaVigente(propia)));
         when(pedidoRoomServiceRepository.existsByCodigoPedido(any())).thenReturn(false);
         when(pedidoRoomServiceRepository.save(any(PedidoRoomService.class)))
                 .thenAnswer(invocation -> {
@@ -252,21 +281,34 @@ class RoomServiceServiceImplTest {
         when(productoRepository.descontarStock(10, 1)).thenReturn(1);
 
         PedidoResponseDTO respuesta = servicio.crearPedido(CrearPedidoRequestDTO.builder()
-                .numHabitacion("202")
+                .numHabitacion("101")
                 .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
-                .build());
+                .build(), "ana@example.com");
 
-        assertEquals("202", respuesta.getNumHabitacion());
+        assertEquals("101", respuesta.getNumHabitacion());
         assertEquals(new BigDecimal("15.00"), respuesta.getMontoTotal());
         verify(productoRepository).descontarStock(10, 1);
     }
 
     @Test
-    void crearPedido_sinTokenNiSuitesOcupadasRechazaLaSolicitud() {
-        when(habitacionRepository.findByEstadoRack("OCUPADA")).thenReturn(List.of());
+    void crearPedido_clienteNoPuedeElegirOtraHabitacion() {
+        Habitacion propia = habitacionVigente();
+        when(reservaEstadiaRepository.findByClienteCorreoElectronicoIgnoreCaseOrderByFechaCreacionDesc(
+                "ana@example.com")).thenReturn(List.of(reservaVigente(propia)));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
+                        .numHabitacion("202")
+                        .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
+                        .build(), "ana@example.com"));
+        verify(pedidoRoomServiceRepository, never()).save(any());
+    }
+
+    @Test
+    void crearPedido_sinCheckInNoAceptaLaSuiteIndeterminada() {
+        assertThrows(AccesoRoomServiceNoPermitidoException.class,
+                () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
+                        .numHabitacion("101")
                         .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
                         .build()));
         verify(pedidoRoomServiceRepository, never()).save(any());

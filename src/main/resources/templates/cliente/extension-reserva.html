@@ -19,13 +19,13 @@
         <section class="reserva-intro">
             <p class="reserva-eyebrow">Reserva <span th:text="${'#' + reserva.id}">#1</span></p>
             <h1>¿Quieres más tiempo?</h1>
-            <p>La ampliación está sujeta a disponibilidad de la misma habitación.</p>
+            <p>Elige una duración y revisa en vivo si la misma habitación sigue libre para ese horario.</p>
         </section>
         <p class="reserva-demo-notice" th:if="${demoMode}" role="status">
-            Modo demo: el pago se simulará y se actualizará la hora de salida.
+            Modo demo: se simulará el pago y se actualizará la hora de salida de tu reserva.
         </p>
-        <p class="payment-disclaimer" th:unless="${demoMode}" role="status">
-            La extensión queda retenida cinco minutos. Recepción validará el método de pago antes de actualizar tu salida.
+        <p class="reserva-demo-notice" th:if="${not demoMode and pagoDirecto}" role="status">
+            No hay cobro en línea integrado. Al confirmar, el aumento se aplicará y su monto se sumará al total de la reserva.
         </p>
         <div class="reserva-alert reserva-alert--error" role="alert"
              th:if="${errorReserva}" th:text="${errorReserva}"></div>
@@ -35,10 +35,12 @@
                 <div><dt>Habitación</dt><dd th:text="${reserva.habitacion.numHabitacion}">509</dd></div>
                 <div><dt>Salida actual</dt><dd th:text="${#temporals.format(reserva.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
             </dl>
-            <form th:action="@{/cliente/reservas/{id}/extensiones(id=${reserva.id})}"
+            <form id="extension-form"
+                  th:action="@{/cliente/reservas/{id}/extensiones(id=${reserva.id})}"
+                  th:attr="data-disponibilidad-url=@{/cliente/reservas/{id}/extensiones/disponibilidad(id=${reserva.id})}"
                   th:object="${extensionRequest}" method="post">
                 <fieldset class="duration-selection">
-                    <legend>Elige cuánto tiempo adicional necesitas</legend>
+                    <legend>¿Cuánto tiempo adicional necesitas?</legend>
                     <div class="duration-options">
                         <label class="duration-option" th:each="modalidad : ${modalidades}">
                             <input type="radio" th:field="*{modalidadId}"
@@ -48,15 +50,34 @@
                             <span class="duration-option__name"
                                   th:text="${modalidad.nombreTurno}">4 horas</span>
                         </label>
+                        <label class="duration-option">
+                            <input type="radio" th:field="*{modalidadId}"
+                                   value="personalizada" required>
+                            <span class="duration-option__hours">A tu medida</span>
+                            <span class="duration-option__name">Escoge las horas</span>
+                        </label>
                     </div>
                 </fieldset>
+                <label class="reserva-field" id="custom-hours-field" hidden>
+                    <span>Horas adicionales (1 a 72)</span>
+                    <input type="number" th:field="*{horasPersonalizadas}"
+                           min="1" max="72" step="1" inputmode="numeric" disabled>
+                </label>
+                <div class="reserva-alert reserva-alert--info" id="extension-availability"
+                     role="status" aria-live="polite">
+                    Selecciona una duración para consultar el horario y el precio.
+                </div>
                 <div class="reservation-card__actions">
                     <a class="button button--secondary"
                        th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">Volver</a>
-                    <button class="button button--primary" type="submit">Revisar disponibilidad y pagar</button>
+                    <button class="button button--primary" type="submit"
+                            th:text="${not demoMode and pagoDirecto ? 'Confirmar aumento de horas' : 'Continuar y pagar'}">
+                        Continuar y pagar
+                    </button>
                 </div>
             </form>
         </section>
     </main>
+    <script th:src="@{/js/extension-reserva.js}" defer></script>
 </body>
 </html>

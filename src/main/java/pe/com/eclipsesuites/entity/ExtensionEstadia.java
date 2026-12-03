@@ -40,7 +40,7 @@ public class ExtensionEstadia {
     private ReservaEstadia reserva;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_modalidad")
+    @JoinColumn(name = "id_modalidad", nullable = false)
     @ToString.Exclude
     private ModalidadTurno modalidadTurno;
 
@@ -66,18 +66,9 @@ public class ExtensionEstadia {
     @Builder.Default
     private EstadoExtensionReserva estado = EstadoExtensionReserva.PENDIENTE_PAGO;
 
-    @Column(name = "reserva_temporal_hasta", nullable = false)
+    @Column(name = "reserva_temporal_hasta", nullable = false, columnDefinition = "timestamptz")
     private OffsetDateTime reservaTemporalHasta;
 
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado_pago", nullable = false,
-            columnDefinition = "varchar(20) default 'PENDIENTE'")
-    @Builder.Default
-    private EstadoPagoReserva estadoPago = EstadoPagoReserva.PENDIENTE;
-
-    @Column(name = "referencia_pago", length = 100)
-    private String referenciaPago;
 }

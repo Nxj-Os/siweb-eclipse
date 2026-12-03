@@ -56,13 +56,13 @@ Raíz Java: `src/main/java/pe/com/eclipsesuites`.
 | --- | ---: | --- |
 | raíz | 1 | Punto de entrada `SiwebEclipseApplication`. |
 | `config` | 8 | Cadenas de seguridad, codificador BCrypt, configuración del chatbot, carga de suites de demo, carta de room service y datos de desarrollo. |
-| `controller` | 23 | Rutas API/MVC y manejo de errores. Con contenido: `AuthController`, `AuthPageController`, `CatalogoController`, `ChatbotController`, `AsistentePageController`, `HomeController`, `ClienteReservaController`, `ClientePerfilController`, `ClientePerfilPageController`, `RecepcionReservaController`, `RoomServiceController`, `AgendaEmpleadoController`, `EmpleadoFrontendController`, `EmpleadoNotificacionesApiController`, `EmpleadoHabitacionesApiController`, `EmpleadoPortalController`, `MenuSuitePageController`, `ReporteExcelController`, `ReportePanelController` y `GlobalExceptionHandler`. Vacíos: `CheckoutController`, `OperacionesController` y `RackController`. |
-| `dao` | 22 | Interfaces Spring Data JPA para los datos del hotel, incluidos `ClienteRepository`, `ReservaEstadiaRepository`, `ConversacionChatbotRepository` y `MensajeChatbotRepository`. |
-| `dto/request` | 13 | Contratos de solicitudes, incluidos login, registro, `PerfilClienteUpdateDTO` y `ChatMensajeRequestDTO`. |
-| `dto/response` | 26 | Respuestas JSON, errores, disponibilidad, los DTO del chatbot, los del perfil (`PerfilClienteResponseDTO`, `ReservaResumenDTO`, `BoletaReservaDTO`) y `NotificacionEmpleadoDTO` para el tablero del empleado. |
-| `entity` | 28 | Modelos Java. Hay 11 clases `@Entity` y un tipo `@Embeddable` con contenido; otros archivos son marcadores vacíos. |
-| `service` | 13 | Interfaces, política de consulta MX, `IChatbotService`, `IClientePerfilService` e `IClienteAuthService`. |
-| `service/impl` | 28 | Reglas de autenticación, correo, contraseña, límites, chatbot y perfil (`ClientePerfilServiceImpl`); algunos archivos de otros dominios están vacíos. |
+| `controller` | 25 | Rutas API/MVC y manejo de errores. Con contenido: `AuthController`, `AuthPageController`, `CatalogoController`, `ChatbotController`, `AsistentePageController`, `HomeController`, `ClienteReservaController`, `ClientePerfilController`, `ClientePerfilPageController`, `RecepcionReservaController`, `RoomServiceController`, `AgendaEmpleadoController`, `EmpleadoFrontendController`, `EmpleadoNotificacionesApiController`, `EmpleadoHabitacionesApiController`, `EmpleadoPortalController`, `CheckoutController`, `OperacionesController`, `AveriasController`, `StockController`, `MenuSuitePageController`, `ReporteExcelController`, `ReportePanelController` y `GlobalExceptionHandler`. Vacío: `RackController` (el rack real usa `EmpleadoHabitacionesApiController`). |
+| `dao` | 23 | Interfaces Spring Data JPA para los datos del hotel, incluidas reservas, órdenes de limpieza, averías, productos y comandas. Vacío: `ExtensionTurnoRepository`. |
+| `dto/request` | 14 | Contratos de solicitudes, incluidos login, registro, perfil, comandas, averías y stock. Vacío: `ExtensionRequestDTO`. |
+| `dto/response` | 31 | Respuestas JSON, errores, disponibilidad, chatbot, perfil, comandas, checkout, limpieza, averías, stock y `NotificacionEmpleadoDTO` para el tablero del empleado. |
+| `entity` | 31 | Modelos Java. Hay 21 clases `@Entity`; la mayoría de archivos vacíos de etapas anteriores ya fueron reemplazados. Sigue vacío `ExtensionTurno`. |
+| `service` | 15 | Interfaces de autenticación, catálogo, reservas, room service, reportes, limpieza, averías y stock. Vacío: `IFacturacionService`. |
+| `service/impl` | 30 | Reglas de autenticación, reservas, room service, limpieza, averías, stock, reportes y perfil. Vacío: `FacturacionServiceImpl`. |
 | `service/gemini` | 3 | Cliente HTTP de Gemini, DTO de turno y excepción de servicio no disponible. |
 | `validation` | 3 | Validación de teléfono por país. |
 | `util` | 2 | Generador de códigos y constantes SUNAT. |
@@ -99,11 +99,13 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/api/catalogo/disponibilidad` | Público; disponibilidad real por fecha, hora y modalidad, con límite de consultas por IP. |
 | `GET` | `/cliente/reservas/nueva?tipoId={id}` | Requiere rol `CLIENTE`; permite elegir habitación física, fecha, hora y duración. |
 | `GET` | `/cliente/reservas/disponibilidad` | Requiere rol `CLIENTE`; devuelve habitaciones libres para el intervalo solicitado. |
-| `POST` | `/cliente/reservas` | Requiere rol `CLIENTE`; con `app.reserva.pago-directo=true` crea la reserva `CONFIRMADA` y su QR sin retención ni pago. Con `false`, retiene cinco minutos y la deja `PENDIENTE_PAGO`. |
-| `GET/POST` | `/cliente/reservas/{id}/pago` y `/pagar` | Requiere rol `CLIENTE`; muestra la cuenta regresiva y simula pago solo en demo cuando existe una reserva pendiente. |
-| `GET` | `/cliente/reservas/{id}/qr` | Requiere rol `CLIENTE`; entrega el QR de una reserva propia pagada. |
+| `POST` | `/cliente/reservas` | Requiere rol `CLIENTE`; con `app.reserva.pago-directo=true` crea la reserva `CONFIRMADA` y su QR sin retención ni pago. Por defecto, retiene cinco minutos y la deja `PENDIENTE_PAGO`. |
+| `GET/POST` | `/cliente/reservas/{id}/pago` y `/pagar` | Requiere rol `CLIENTE`; valida localmente marca/longitud de tarjeta y vencimiento, notifica a recepción para validación manual y lleva al detalle de la reserva. El detalle consulta el estado hasta que recepción aprueba o cancela; al aprobar, muestra el QR. No procesa cobros ni envía datos de tarjeta, nombre, CVV o celular; en Yape envía solo el código de aprobación reportado de seis dígitos (no PIN/OTP). |
+| `GET` | `/cliente/reservas/{id}/qr` | Requiere rol `CLIENTE`; entrega el QR de una reserva propia confirmada. |
 | `GET` | `/cliente/reservas` y `/cliente/reservas/{id}` | Requiere rol `CLIENTE`; lista y muestra únicamente las reservas del cliente autenticado. |
-| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Requiere rol `CLIENTE`; en demo permite solicitar y pagar una ampliación tras check-in. |
+| `GET` | `/cliente/reservas/{id}/estado` | Requiere rol `CLIENTE`; devuelve el estado actual y si el QR ya está disponible para esa reserva. |
+| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | Requiere rol `CLIENTE`; consulta en demo la disponibilidad y el precio del intervalo de ampliación. |
+| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Requiere rol `CLIENTE`; en demo permite ampliar tras check-in, con duraciones personalizadas cotizadas desde la tarifa de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Requiere rol `CLIENTE`; permite cancelar una reserva pendiente propia. |
 | `GET` | `/recepcion/reservas` | Requiere rol `RECEPCION` o `ADMIN`; lista pagos pendientes y reservas que esperan check-in. |
 | `POST` | `/recepcion/reservas/check-in` | Requiere rol `RECEPCION` o `ADMIN`; valida el token QR y registra el ingreso. |
@@ -128,8 +130,18 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/api/chatbot/historico` | Público; mensajes de la conversación actual. |
 | `POST` | `/api/chatbot/mensaje` | Público o cliente; CSRF requerido; limitado por IP y por conversación. |
 | `POST` | `/api/chatbot/reiniciar` | Público o cliente; CSRF requerido; limpia el estado de cola. |
+| `GET` | `/empleado/recepcion`, `/empleado/checkout` | Requieren ADMIN/RECEPCION (el rack también admite LIMPIEZA/ROOMSERVICE); páginas reales de habitaciones y salidas. |
+| `GET` | `/empleado/limpieza`, `/empleado/averias` | Requieren ADMIN/LIMPIEZA; tablero de turnaround y reporte de incidencias. |
+| `GET` | `/empleado/roomservice` | Requiere ADMIN/ROOMSERVICE; comandas y panel de stock. |
+| `GET` | `/empleado/api/habitaciones` | Estado del rack y foto de cada suite para recepción. |
+| `GET/POST` | `/empleado/api/habitaciones/{id}/ocupacion` y `/{id}/reservas/{reservaId}/check-in` | Ocupación por horas y check-in desde el detalle del rack (ADMIN/RECEPCION). |
+| `GET/POST` | `/empleado/api/checkout` y `/checkout/{id}` | Salidas en curso y check-out manual con orden de limpieza. |
+| `GET/POST` | `/empleado/api/limpieza`, `/limpieza/{id}/iniciar` y `/finalizar` | Órdenes abiertas y transiciones de limpieza. |
+| `GET/POST` | `/empleado/api/averias`, `/{id}/atender` y `/{id}/resolver` | Alta y transiciones de averías, con sincronización del rack. |
+| `GET/PATCH` | `/empleado/api/roomservice/stock` y `/{id}` | Consulta y ajuste de stock; ADMIN/ROOMSERVICE. |
+| `GET` | `/api/empleado/novedades` | Feed unificado de reservas, comandas, checkout, limpieza y averías para el portal. |
 
-En `/api/**`, los errores de autenticación/autorización tienen respuestas JSON. El chatbot no exige sesión: el anónimo se identifica con la cookie `ECLIPSE_CHAT_SID` y el cliente con su sesión HTTP. Los límites y la clasificación de intenciones están en `ChatbotServiceImpl`, `ChatbotRateLimiter` e `IntencionChatbotDetector`. `SecurityConfig` exige `ROLE_CLIENTE` además de la sesión para `/api/auth/client/perfil`, `/api/auth/client/reservas/**` y `/api/auth/client/cuenta`, de modo que un empleado autenticado recibe `403` y no puede leer el perfil de un cliente. Los patrones web `/cliente/**`, `/admin/**`, `/reportes/**`, `/recepcion/**` y `/roomservice/**` tienen reglas de rol en Spring Security; que exista una regla no implica que haya una ruta o módulo implementado detrás.
+En `/api/**`, los errores de autenticación/autorización tienen respuestas JSON. El chatbot no exige sesión: el anónimo se identifica con la cookie `ECLIPSE_CHAT_SID` y el cliente con su sesión HTTP. Los límites y la clasificación de intenciones están en `ChatbotServiceImpl`, `ChatbotRateLimiter` e `IntencionChatbotDetector`. `SecurityConfig` exige `ROLE_CLIENTE` además de la sesión para `/api/auth/client/perfil`, `/api/auth/client/reservas/**` y `/api/auth/client/cuenta`, de modo que un empleado autenticado recibe `403` y no puede leer el perfil de un cliente. En el portal, `/empleado/api/**` admite los cuatro roles; checkout exige ADMIN/RECEPCION, limpieza y averías exigen ADMIN/LIMPIEZA, y stock exige ADMIN/ROOMSERVICE. La página `/empleado/averias` está restringida a ADMIN/LIMPIEZA aunque la API de averías admita los cuatro roles. Que exista una regla no implica que haya una ruta o módulo implementado detrás.
 
 `SecurityConfig` usa BCrypt con costo 10 y `HttpSessionSecurityContextRepository`. Las sesiones tienen 30 minutos de inactividad; la cookie es `HttpOnly` y `SameSite=Lax`. `Secure` es falso en desarrollo y se activa con el perfil `prod`. El ID de sesión cambia tras login/registro.
 
@@ -147,7 +159,11 @@ En `/api/**`, los errores de autenticación/autorización tienen respuestas JSON
 
 `GET /api/catalogo/disponibilidad` es la versión pública de la consulta de disponibilidad y usa `DisponibilidadRateLimiter` (30 solicitudes por minuto e IP) para evitar abuso. La API no requiere CSRF porque solo expone lecturas GET.
 
-En el perfil `demo`, `DemoCatalogInitializer` carga siete suites con las tarifas oficiales, amenidades y 16 habitaciones. Los datos se actualizan de forma idempotente al arrancar.
+En una base sin habitaciones, `DemoCatalogInitializer` carga las siete categorías públicas del hotel,
+sus amenidades, imágenes locales, tarifas L-J (aplicadas todos los días por decisión de producto) y
+los 39 números publicados. Si ya hay inventario, el inicializador no reasigna ni elimina habitaciones.
+La suite técnica 101 que crea `RoomServiceDataInitializer` permanece disponible para probar room service,
+pero se excluye del catálogo público, la reserva y las tarjetas del asistente.
 
 ### Registro de cliente
 
@@ -187,7 +203,7 @@ Las consultas de disponibilidad usan GET, con el valor en la URL. El limitador e
 
 ## Persistencia y modelo de datos
 
-La configuración normal usa PostgreSQL (`siweb_eclipse`) y `spring.jpa.hibernate.ddl-auto=update`. El perfil `demo` usa H2 en memoria y `create-drop`; las pruebas también usan H2 y no necesitan acceso a la base PostgreSQL del desarrollador.
+El perfil predeterminado es `neon`: usa las variables de conexión del `.env` y `spring.jpa.hibernate.ddl-auto=none` para no alterar el esquema remoto. El perfil explícito `default` usa el PostgreSQL local (`siweb_eclipse`) y `ddl-auto=update`. El perfil `demo` usa H2 en memoria y `create-drop`; las pruebas también usan H2 y no necesitan acceso a Neon ni a la base PostgreSQL local.
 
 Clases JPA con `@Entity` y sus tablas actuales:
 
@@ -204,14 +220,24 @@ Clases JPA con `@Entity` y sus tablas actuales:
 | `TransaccionPago` | `transaccion_pago` | Transacciones vinculadas al comprobante. |
 | `ConversacionChatbot` | `conversacion_chatbot` | Conversación de chatbot, cliente opcional y marca de derivación. |
 | `MensajeChatbot` | `mensaje_chatbot` | Mensajes de la conversación, con rol e intención. |
+| `ReservaEstadia` | `reserva_estadia` | Reserva, QR, pago, check-in/check-out y vínculo con suite. |
+| `ExtensionEstadia` | `extension_estadia` | Ampliaciones de estadía posteriores al check-in. |
+| `OrdenLimpieza` | `orden_limpieza` | Orden generada por check-out y su avance. |
+| `ReporteAveria` | `reporte_averia` | Incidencia por suite y estado de atención. |
+| `CategoriaProducto` | `categoria_producto` | Categorías de la carta de room service. |
+| `Producto` | `producto` | Productos, precio e inventario. |
+| `PedidoRoomService` | `pedido_room_service` | Cabecera de comanda y estado. |
+| `DetallePedidoRS` | `detalle_pedido_rs` | Ítems y precios congelados de la comanda. |
+| `AgendaEvento` | `agenda_evento` | Eventos de la agenda del empleado. |
+| `AgendaNotificacion` | `agenda_notificacion` | Avisos del módulo de agenda. |
 
-`ConversacionChatbot` y `MensajeChatbot` son las únicas entidades del chatbot con lectura/escritura activas: las usa `ChatbotServiceImpl` junto con `Habitacion`, `TipoHabitacion` y `TarifaHabitacion` para componer el catálogo.
+`ConversacionChatbot` y `MensajeChatbot` son las entidades del chatbot con lectura/escritura activas: las usa `ChatbotServiceImpl` junto con `Habitacion`, `TipoHabitacion` y `TarifaHabitacion` para componer el catálogo. Las entidades de reservas, limpieza, averías y room service ya están persistidas y tienen servicios/controladores activos; `ExtensionTurno` sigue siendo un marcador vacío y no debe confundirse con `ExtensionEstadia`.
 
 Relaciones JPA explícitas verificadas en el código: `Empleado` → `RolEmpleado`, `Habitacion` → `TipoHabitacion`, `TarifaHabitacion` → `TipoHabitacion` y `ModalidadTurno`, y `TransaccionPago` → `ComprobantePago`. Los datos de cliente imponen unicidad en correo, número de documento y teléfono.
 
-`ReservaEstadia` conserva suite, habitación física, modalidad, intervalo, método de pago, estado, vencimiento de la retención, token QR y fechas de pago/check-in. Los estados incluyen `PENDIENTE_PAGO`, `CONFIRMADA`, `CHECKED_IN`, `CANCELADA` y `EXPIRADA`. La disponibilidad usa intervalos semiabiertos y excluye las reservas activas que se crucen con la habitación elegida; los holds pendientes solo bloquean mientras su vencimiento siga vigente. Un proceso periódico libera holds expirados. En demo los pagos se simulan; en el perfil normal se registra la preferencia para que recepción valide el pago por fuera del sitio. No se almacenan datos de tarjetas ni credenciales de pago.
+`ReservaEstadia` conserva suite, habitación física, modalidad, intervalo, método de pago, estado, vencimiento de la retención, token QR y fechas de pago/check-in. Los estados incluyen `PENDIENTE_PAGO`, `CONFIRMADA`, `CHECKED_IN`, `CANCELADA` y `EXPIRADA`. La disponibilidad usa intervalos semiabiertos y excluye las reservas activas que se crucen con la habitación elegida; los holds pendientes solo bloquean mientras su vencimiento siga vigente. Un proceso periódico libera holds expirados. El checkout valida localmente la marca/longitud de la tarjeta y el vencimiento; el PAN, vencimiento, CVV y celular Yape se borran antes de enviar la solicitud. Si el cliente lo solicita, el navegador conserva hasta tres entradas con nombre del titular, marca y últimos cuatro dígitos para selección local, sin repetir una combinación de marca y últimos cuatro dígitos. Para Yape se envía solo el código de aprobación reportado de seis dígitos, aclarado como referencia y no PIN/OTP; se añade al aviso de recepción junto con cliente, método y monto. La reserva permanece pendiente para revisión y no representa un cobro aprobado. No existe aún integración con Mercado Pago ni cobro real.
 
-En la carpeta `entity` hay otros nombres relacionados con pedidos, limpieza y averías, pero algunos archivos siguen vacíos y no son entidades persistidas en el código actual. No usar sus nombres como evidencia de tablas activas.
+En la carpeta `entity` ya están implementadas las entidades de reservas, limpieza, averías, productos y comandas. Quedan marcadores vacíos ajenos al flujo activo, como `ExtensionTurno`; no usar esos nombres como evidencia de tablas activas.
 
 ## Interfaz y movimiento visual
 
@@ -236,30 +262,29 @@ En la carpeta `entity` hay otros nombres relacionados con pedidos, limpieza y av
 
 | Archivo/variable | Función |
 | --- | --- |
-| `application.properties` | PostgreSQL, Hibernate, sesión y listas permitidas/desechables de dominios. |
+| `application.properties` | Perfil Neon predeterminado, PostgreSQL local al activar `default`, Hibernate, sesión y listas permitidas/desechables de dominios. |
+| `application-neon.properties` | Variables `NEON_DATASOURCE_*`; desactiva cambios automáticos del esquema. |
 | `application-demo.properties` | H2 en memoria. |
 | `application-prod.properties` | Activa `Secure` para la cookie de sesión. |
-| `DB_PASSWORD` | Contraseña de PostgreSQL; no hay fallback de contraseña en el repositorio. |
+| `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME`, `NEON_DATASOURCE_PASSWORD` | Conexión del perfil Neon, definidas en `.env` o como variables de entorno. |
+| `SPRING_DATASOURCE_PASSWORD` | Contraseña de PostgreSQL local al activar `SPRING_PROFILES_ACTIVE=default`. |
 | `APP_AUTH_EMAIL_DOMINIOS_PERMITIDOS` | Dominios separados por coma; predeterminados: Gmail, Hotmail, Outlook y Yahoo. |
 | `APP_AUTH_EMAIL_DOMINIOS_DESECHABLES` | Dominios desechables conocidos, separados por coma. |
-| `APP_SEED_ADMIN_PASSWORD`, `APP_SEED_RECEPCION_PASSWORD`, `APP_SEED_ROOMSERVICE_PASSWORD` | Contraseñas semilla; el inicializador solo actúa con perfiles `demo`/`dev`/por defecto y solo crea cuentas si las tres variables están presentes. |
+| `APP_SEED_ADMIN_PASSWORD`, `APP_SEED_RECEPCION_PASSWORD`, `APP_SEED_ROOMSERVICE_PASSWORD` | Contraseñas semilla; el inicializador solo actúa con perfiles `demo`/`dev`/`default` y solo crea cuentas si las tres variables están presentes. |
 | `GEMINI_API_KEY` | Clave de la API de Gemini. Vive en `.env` (raíz, ignorado por git) o en una variable de entorno; sin ella el asistente responde con respuestas predefinidas. |
 | `app.chat.*` en `application.properties` | `base-url`, `api-key`, `modelo`, `timeout-ms`, `max-historial`, `max-entrada`, `limite-publico-min`, `limite-cliente-min`, `max-mensajes-anonimos`. |
 
 No añadir secretos a archivos versionados. `application.properties` importa el `.env` de la raíz con `spring.config.import=optional:file:./.env[.properties]`, y `.env` está en `.gitignore`; una variable de entorno con el mismo nombre pisa al archivo. El secreto no entra al jar porque la importación usa `file:` y no `classpath:`. El perfil `prod` debe utilizar HTTPS para que la cookie `Secure` pueda viajar.
 
-## Módulos aún no conectados
+## Módulos activos y pendientes
 
-Las carpetas `templates/operaciones` y `templates/reportes` contienen diseños de páginas, pero no se encontraron rutas MVC activas para esos procesos. Al inspeccionar el workspace, los siguientes archivos estaban vacíos (0 bytes):
+El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
 
-- Controladores: `CheckoutController`, `OperacionesController` y `RackController`.
-- Implementaciones de servicio: `FacturacionServiceImpl` y `LimpiezaServiceImpl`.
-
-`RoomServiceController`, `RoomServiceServiceImpl`, `ReporteExcelController` y `ReporteExcelServiceImpl` ya tienen contenido y rutas activas, y sus pruebas están en verde. La carta del huésped (`/menu-suite`, `roomservice/menu-suite.html`) y el panel del empleado (`/empleado/roomservice`, `roomservice/comandas.html`) usan templates distintos y comparten solo la API. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas y comandas; el rack y el panel de comandas lo consumen con `static/js/empleado-notificaciones.js`. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces. Las interfaces/repositories relacionados que sí tienen contenido no reemplazan los flujos faltantes. Antes de anunciar pagos, limpieza o reportes como disponibles, se requiere implementar y conectar sus rutas, lógica y persistencia.
+Siguen pendientes o sin uso: `RackController` (reemplazado por `EmpleadoHabitacionesApiController`), `IFacturacionService`/`FacturacionServiceImpl`, `ExtensionTurnoRepository`/`ExtensionRequestDTO`/`ExtensionTurno`, los DTO `RackSuiteResponseDTO` y `LiquidacionResponseDTO`, `CacheConfig`, las utilidades vacías y algunos recursos estáticos/templates marcadores. No anunciar facturación/PDF como terminada sin implementar esos archivos.
 
 ## Validación técnica del estado documentado
 
-- Suite Maven más reciente: 259 pruebas, 0 fallos y 0 errores en `.\mvnw.cmd test` (incluye `RoomServiceControllerTest`, `EmpleadoNotificacionesApiControllerTest`, `DemoCatalogInitializerTest`, `ChatbotApiIntegrationTest`, `EmpleadoFrontendControllerTest` y los casos de rack de `ReservaServiceTest`).
+- Suite Maven más reciente: 328 pruebas, 0 fallos y 0 errores en `.\mvnw.cmd test` (incluye checkout, limpieza, averías, stock, notificaciones, room service, reservas, chatbot y portal del empleado).
 - Las pruebas de integración usan H2 en memoria.
 - El objetivo configurado en `pom.xml` es Java 21; no se ha cambiado aquí a Java 25.
 - Comando de pruebas en Windows: `.\mvnw.cmd test`.

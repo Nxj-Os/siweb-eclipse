@@ -30,7 +30,8 @@
             <p>Las nuevas solicitudes de clientes apareceran aqui.</p>
         </div>
         <section class="reservation-list" th:if="${not #lists.isEmpty(reservas)}" aria-label="Reservas pendientes">
-            <article class="reservation-card" th:each="reserva : ${reservas}">
+            <article class="reservation-card" th:each="reserva : ${reservas}"
+                     th:id="${'reserva-' + reserva.id}">
                 <div class="reservation-card__top">
                     <div>
                         <p class="reservation-code" th:text="${'Reserva #' + reserva.id}">Reserva #1</p>
@@ -44,7 +45,6 @@
                     <div><dt>Fecha y turno</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
                     <div><dt>Personas</dt><dd th:text="${reserva.cantidadPersonas}">2</dd></div>
                     <div><dt>Metodo de pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Metodo</dd></div>
-                    <div><dt>Referencia</dt><dd th:text="${reserva.referenciaPago ?: 'No indicada'}">Referencia</dd></div>
                     <div><dt>Total a validar</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(reserva.montoTotal, 1, 2)}">S/ 0.00</dd></div>
                 </dl>
                 <div class="reservation-card__actions">
@@ -53,38 +53,6 @@
                     </form>
                     <form th:action="@{/recepcion/reservas/{id}/cancelar(id=${reserva.id})}" method="post">
                         <button class="button button--secondary" type="submit">Cancelar solicitud</button>
-                    </form>
-                </div>
-            </article>
-        </section>
-
-        <section class="reservation-list" th:if="${not #lists.isEmpty(extensionesPendientes)}"
-                 aria-label="Extensiones pendientes de validación">
-            <h2>Extensiones de estadía por validar</h2>
-            <article class="reservation-card" th:each="extension : ${extensionesPendientes}">
-                <div class="reservation-card__top">
-                    <div>
-                        <p class="reservation-code" th:text="${'Reserva #' + extension.reserva.id}">Reserva</p>
-                        <h2 th:text="${extension.reserva.tipoHabitacion.nombreTematico + ' · Hab. ' + extension.reserva.habitacion.numHabitacion}">Suite</h2>
-                    </div>
-                    <span class="status-pill status-pill--pendiente_pago">Extensión por validar</span>
-                </div>
-                <dl class="reservation-summary">
-                    <div><dt>Huésped</dt><dd th:text="${extension.reserva.cliente.nombre + ' ' + extension.reserva.cliente.apellido}">Huésped</dd></div>
-                    <div><dt>Método</dt><dd th:text="${extension.metodoPago.etiqueta}">Método</dd></div>
-                    <div><dt>Referencia</dt><dd th:text="${extension.referenciaPago ?: 'No indicada'}">Referencia</dd></div>
-                    <div><dt>Salida anterior</dt><dd th:text="${#temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                    <div><dt>Nueva salida</dt><dd th:text="${#temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                    <div><dt>Importe adicional</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">S/ 0.00</dd></div>
-                </dl>
-                <div class="reservation-card__actions">
-                    <form th:action="@{/recepcion/reservas/extensiones/{id}/validar(id=${extension.id})}" method="post">
-                        <input type="hidden" name="aprobar" value="true">
-                        <button class="button button--primary" type="submit">Validar pago y aprobar</button>
-                    </form>
-                    <form th:action="@{/recepcion/reservas/extensiones/{id}/validar(id=${extension.id})}" method="post">
-                        <input type="hidden" name="aprobar" value="false">
-                        <button class="button button--secondary" type="submit">Rechazar solicitud</button>
                     </form>
                 </div>
             </article>

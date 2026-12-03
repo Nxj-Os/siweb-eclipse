@@ -18,12 +18,14 @@ public class NotificacionEmpleadoDTO {
 
     /** Clave estable para evitar repetir el mismo aviso en cada refresco. */
     private String id;
-    /** RESERVA, CHECK_IN o COMANDA. */
+    /** RESERVA, CHECK_IN, CHECKOUT, COMANDA, LIMPIEZA o AVERIA. */
     private String tipo;
     private String titulo;
     private String detalle;
-    /** Estado de la reserva o de la comanda. */
+    /** Estado de la reserva, comanda, orden o avería. */
     private String estado;
     /** Fecha del evento (se serializa como arreglo de Jackson). */
     private java.time.LocalDateTime fecha;
+    /** Ruta interna para abrir el detalle desde el botón “Ver”. */
+    private String enlace;
 }

@@ -11,9 +11,8 @@ import java.util.List;
 
 /**
  * Cuerpo para crear un pedido de room service desde la suite.
- * El token de habitación identifica el check-in validado del huésped;
- * sin check-in, el huésped elige la suite de entrega con
- * {@code numHabitacion}.
+ * El token identifica la habitación del check-in vigente. Si el cliente
+ * está autenticado, el servidor liga el pedido a su propia estadía activa.
  */
 @Data
 @NoArgsConstructor
@@ -21,10 +20,10 @@ import java.util.List;
 @Builder
 public class CrearPedidoRequestDTO {
 
-    /** Token de check-in (opcional hasta que se integre el QR). */
+    /** Token vigente de la habitación (opcional para clientes autenticados). */
     private String token;
 
-    /** Número de suite de entrega (opcional; se usa si no hay token). */
+    /** Número de suite de entrega; se valida contra el check-in del cliente. */
     private String numHabitacion;
 
     @NotEmpty(message = "El pedido debe incluir al menos un producto")

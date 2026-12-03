@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,67 +16,40 @@
                 <div>
                     <p class="eyebrow">HOTEL ECLIPSE · OPERACIONES</p>
                     <h1>Limpieza móvil</h1>
-                    <p class="subtitle">Gestión interna · Vista de demostración</p>
+                    <p class="subtitle">Gestión interna · Turnaround de suites</p>
                 </div>
-                
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
             <div class="content">
                 <div class="metrics">
-                    <article><small>Por limpiar</small><strong>5</strong><span>Asignaciones del turno</span></article>
-                    <article><small>En proceso</small><strong>2</strong><span>Personal trabajando</span></article>
-                    <article><small>Terminadas</small><strong>8</strong><span>Listas para recepción</span></article>
+                    <article><small>Por limpiar</small><strong id="metric-pendientes">—</strong><span>Esperando iniciar</span></article>
+                    <article><small>En proceso</small><strong id="metric-en-curso">—</strong><span>Personal trabajando</span></article>
+                    <article><small>Terminadas hoy</small><strong id="metric-finalizadas">—</strong><span>Listas para recepción</span></article>
                 </div>
                 <div class="panel">
                     <div class="panel-head">
-                        <h2>Mis habitaciones</h2><span class="muted">Vista adaptable a celular</span>
+                        <h2>Órdenes de limpieza</h2><span class="muted">Vista adaptable a celular</span>
                     </div>
-                    <div class="task-list">
-                        <article>
-                            <div>
-                                <h3>Habitación 302</h3>
-                                <p>Suite Panorámica · Limpieza completa</p>
-                            </div><span class="status warn">Pendiente</span><button
-                                data-action="Iniciar limpieza 302">Iniciar</button>
-                        </article>
-                        <article>
-                            <div>
-                                <h3>Habitación 503</h3>
-                                <p>Suite Jacuzzi · Preparar para recepción</p>
-                            </div><span class="status busy">En curso</span><button
-                                data-action="Finalizar limpieza 503">Finalizar</button>
-                        </article>
-                        <article>
-                            <div>
-                                <h3>Habitación 207</h3>
-                                <p>Suite Junior · Revisión final</p>
-                            </div><span class="status ok">Terminada</span><button
-                                data-action="Enviar habitación 207 a recepción">Notificar</button>
-                        </article>
+                    <div class="task-list" id="limpieza-lista">
+                        <p>Cargando órdenes...</p>
                     </div>
                 </div>
             </div>
-            <footer>Hotel Eclipse Sta. Clara · Interfaz demostrativa, sin operaciones reales</footer>
+            <footer>Hotel Eclipse Sta. Clara · Turnaround conectado al backend</footer>
         </main>
         <aside class="notifications"><div class="notification-feed">
             <h2>Notificaciones</h2>
-            <p>Actividad reciente del hotel</p>
-            <div class="notice"><b>🔔 Nueva reserva web</b><span>Habitación 401 · Reserva recibida</span><small>Hace un
-                    instante</small></div>
-            <div class="notice"><b>🍔 Nueva comanda</b><span>Habitación 301 · Pedido de Room Service</span><small>Hace
-                    30 minutos</small></div>
-            <div class="notice"><b>🧹 Check-out realizado</b><span>Habitación 503 · Pendiente de
-                    limpieza</span><small>Hace 2 horas</small></div>
-            <div class="notice"><b>⚠️ Avería técnica</b><span>Habitación 302 · Revisión
-                    pendiente</span><small>Hoy</small></div>
-        </div><div class="notification-footer"><a class="notification-more" th:href="@{/empleado/agenda#notificaciones}">Ver más notificaciones</a><div class="eclipse-wordmark"><span aria-hidden="true">☾</span><div>ECLIPSE<small>SUITES HOTEL</small></div></div><small>Hotel Eclipse Sta. Clara,<br>derechos reservados.</small></div></aside>
+            <p>Reservas y room service en vivo</p>
+            <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
+        </div></aside>
     </div>
     <dialog id="demo-dialog">
-        <h2>Vista de demostración</h2>
+        <h2 id="demo-title">Limpieza</h2>
         <p id="demo-message"></p>
-        <p>Esta acción se conectará al backend en la siguiente etapa. No se han guardado cambios.</p><button
-            id="close-dialog">Entendido</button>
+        <button id="close-dialog">Cerrar</button>
     </dialog>
-    <script th:src="@{/js/empleado-portal-demo.js}" defer></script>
+    <script th:src="@{/js/limpieza.js}" defer></script>
+<script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

@@ -15,14 +15,16 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Sesiones HTTP para los accesos de cliente y empleado.
 - Catálogo de siete suites y flujo de reserva por habitación física, con disponibilidad por intervalo, duración de 4, 6 o 12 horas y vista previa.
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
-- La reserva usa una retención transaccional de cinco minutos y queda en pago pendiente (`APP_RESERVA_PAGO_DIRECTO=false`, valor predeterminado). El estado de pago se conserva separado del estado de la reserva. `APP_RESERVA_PAGO_DIRECTO=true` mantiene compatibilidad con la confirmación inmediata sin integración de cobro.
-- Código QR desde el alta de la reserva para el check-in del huésped o de recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
-- Tablero de novedades del portal del empleado: últimas reservas y comandas de room service en un solo panel, con conteos y refresco automático.
-- Catálogo de demostración con precios de muestra e inventario aislados en el perfil `demo`.
+- Checkout disponible en todos los perfiles: valida localmente formato y longitud de tarjeta según la marca, y vencimiento `MM/AA`; permite guardar hasta tres tarjetas en el navegador usando el nombre del titular, marca y últimos cuatro dígitos, sin conservar el número completo, vencimiento ni CVV. No admite duplicados por combinación de marca y últimos cuatro dígitos. Yape solicita celular peruano y código de aprobación de seis dígitos, mostrado a recepción como referencia para verificar manualmente (no es PIN ni OTP). No hay integración con una pasarela ni se realiza un cobro. Los datos completos de tarjeta y el celular no se envían ni guardan; el nombre del titular solo se conserva localmente si se guarda la tarjeta. Recepción recibe el método, monto y referencia Yape reportada. La reserva queda pendiente hasta esa verificación. El efectivo registra que el cliente irá a recepción. La habitación se retiene cinco minutos y se renueva una sola vez al enviar la solicitud. `APP_RESERVA_PAGO_DIRECTO=true` omite el checkout y confirma al crear.
+- Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
+- Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
+- Catálogo de las siete categorías publicadas por Hotel Eclipse, con imágenes locales, tarifas
+  basadas en los precios L-J del sitio y los 39 números de habitación. Las duraciones 4/6/12 horas
+  conservan una tarifa uniforme todos los días.
 - Bloqueo temporal de 3 minutos a partir del quinto fallo para la combinación de IP y usuario/correo.
 - Validación de datos, normalización de correos, rechazo de correo/documento duplicados y respuestas JSON de error.
 - Interfaz de autenticación adaptable a móvil, con fondo del hotel, wizard de registro, transiciones y animaciones breves; respeta `prefers-reduced-motion`.
-- Actualización del esquema mediante Hibernate con `spring.jpa.hibernate.ddl-auto=update`.
+- Esquema Neon protegido con `ddl-auto=none`; Hibernate actualiza el esquema solo al activar el perfil local `default`.
 - Pruebas unitarias, MVC y de integración con H2 en memoria para registro, autenticación, validaciones y sesión.
 - Asistente **Eclipse Suites** en `/asistente`: catálogo de suites a la izquierda y chat a la derecha, con tarjetas construidas desde `Habitacion`, `TipoHabitacion` y `TarifaHabitacion`.
 - Widget flotante de chat disponible en la portada y en `/inicio` para cualquier visitante.
@@ -41,9 +43,11 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 ### Pendiente o limitado
 
 - Recuperación de contraseña y controles independientes contra abuso distribuido (los límites actuales viven en memoria).
-- Paneles distintos por rol. `/inicio` ya enlaza al perfil correcto según el rol, pero todavía no hay un panel o dashboard propio por rol.
-- Activar checkout, rack, operaciones y los módulos de reportes que faltan. `ReporteExcelController` ya tiene ruta; `RoomServiceController` está completo y sus pruebas están en verde.
-- Cargar en PostgreSQL el catálogo, inventario e importes reales del hotel. Los perfiles `demo` y el por defecto siembran un catálogo de demostración (7 suites + la suite 101 de room service) con precios de muestra; sobrescríbelo con los datos reales del hotel.
+- Paneles de trabajo distintos por rol: el portal comparte sidebar y permisos, pero todavía no hay un dashboard propio por rol.
+- Completar facturación/PDF y los reportes que aún no están conectados. Los paneles de rack, check-out, limpieza, averías y stock ya están activos; `ReporteExcelController`, `RoomServiceController` y sus pruebas están en verde.
+- El seed oficial se aplica únicamente cuando no hay habitaciones registradas. En bases existentes
+  se conserva el inventario y sus asociaciones para proteger reservas e historial; la suite técnica
+  101 de room service se excluye del catálogo público y de las tarjetas del asistente.
 - Validar la actualización del esquema sobre una copia de la base PostgreSQL usada por el equipo. Las pruebas automáticas usan H2 y no modifican esa base.
 - Cambiar o eliminar las credenciales de empleados de prueba antes de desplegar.
 - Conectar la cola de derivación del asistente a una pantalla de recepción. Hoy solo se registra `derivo_a_reserva` y el estado de cola en memoria.
@@ -56,7 +60,8 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Spring MVC y Thymeleaf
 - Spring Security
 - Spring Data JPA / Hibernate
-- PostgreSQL para el perfil normal y despliegue
+- Neon PostgreSQL para la ejecución normal; `.env` proporciona la conexión
+- PostgreSQL local al activar explícitamente el perfil `default`
 - H2 en memoria para el perfil `demo` y para pruebas
 - HTML, CSS y JavaScript sin framework para las vistas de autenticación
 - Maven Wrapper
@@ -109,14 +114,15 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/catalogo/{codTipo}` | Detalle JSON de una suite. |
 | `GET` | `/api/catalogo/disponibilidad?tipoHabitacionId=...&fecha=...&hora=...` | Disponibilidad pública por intervalo; acepta `modalidadId` y limita consultas por IP. |
 | `GET` | `/cliente/reservas/nueva?tipoId={id}` | Requiere rol `CLIENTE`; permite elegir habitación física, fecha, hora y duración. |
-| `GET` | `/cliente/reservas/disponibilidad` | Devuelve habitaciones libres para el intervalo seleccionado. |
-| `POST` | `/cliente/reservas` | Con `app.reserva.pago-directo=false` (por defecto), retiene la habitación cinco minutos y crea la reserva `PENDIENTE_PAGO`. Tras validación, recepción la confirma y registra el pago como `PAGADO`. `true` mantiene el flujo legado de confirmación inmediata sin pasarela. |
+| `GET` | `/cliente/reservas/disponibilidad` | Devuelve habitaciones libres para el intervalo; excluye las bloqueadas por limpieza o avería abierta. |
+| `POST` | `/cliente/reservas` | Con `app.reserva.pago-directo=true` (por defecto) crea la reserva `CONFIRMADA` con QR, sin retención ni pantalla de pago. Con `false`, retiene la habitación cinco minutos y la deja `PENDIENTE_PAGO`. |
 | `GET` | `/cliente/reservas/{id}/pago` | Muestra el método de pago y la cuenta regresiva de la retención (solo si la reserva sigue pendiente). |
-| `POST` | `/cliente/reservas/{id}/pagar` | Simula el pago en demo; en modo normal registra el método para validación manual. |
-| `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva pagada. |
+| `POST` | `/cliente/reservas/{id}/pagar` | Registra el método, envía un aviso a recepción y redirige al detalle de la reserva; no confirma el pago. La pantalla consulta el estado y muestra el QR cuando recepción valida el pago. Los datos de tarjeta, nombre, CVV y celular no se envían. Para Yape se incluye únicamente la referencia de aprobación reportada, de seis dígitos; no debe ser un PIN/OTP. |
+| `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva confirmada. |
 | `GET` | `/cliente/reservas` | Lista las reservas del cliente autenticado. |
 | `GET` | `/cliente/reservas/{id}` | Muestra el estado, habitación, horario y QR de una reserva propia. |
-| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | En demo, retiene y cobra una ampliación después del check-in. |
+| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | En demo, consulta en vivo si el intervalo seleccionado sigue libre y devuelve su precio estimado. |
+| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | En demo, permite al huésped ampliar después del check-in de recepción; las horas personalizadas (1–72) se cotizan proporcionalmente a la tarifa vigente de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Cancela una reserva propia aún pendiente de pago. |
 | `GET` | `/recepcion/reservas` | Bandeja para validar pagos y consultar reservas que esperan check-in. |
 | `POST` | `/recepcion/reservas/check-in` | Valida el token QR y registra el check-in. |
@@ -137,15 +143,31 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `DELETE` | `/api/auth/client/cuenta` | Requiere rol `CLIENTE` y `X-XSRF-TOKEN`; desactiva la cuenta y cierra la sesión. |
 | `POST` | `/api/auth/logout` | Cierra la sesión API actual (filtro de logout de Spring Security). |
 | `POST` | `/logout` | Cierra sesión mediante la cadena web de Spring Security. |
-| `GET` | `/menu-suite?token=...` | Carta pública de room service para el huésped; el token de check-in (opcional) llega en la URL del QR cuando existe. Barra superior estilo C-09: Inicio, Reserva, Servicio y Ayuda. |
+| `GET` | `/menu-suite?token=...` | Página de room service; la carta solo se muestra durante un check-in vigente del cliente o con un QR activo. Barra superior estilo C-09: Inicio, Reserva, Servicio y Ayuda. |
 | `GET` | `/empleado/roomservice` | Panel del empleado (rol `ROOMSERVICE` o `ADMIN`) con las comandas reales: métricas, tabla, filtro y avance de estado. |
-| `GET` | `/api/roomservice/menu?token=...` | Carta JSON con categorías, productos (precio y stock) y `suitesDisponibles` para el selector de entrega. El token es opcional; acepta `q` (búsqueda) e `idCategoria`. Si el cliente tiene sesión y una reserva en `CHECKED_IN`, su suite se devuelve en `numHabitacion` para precargar el selector. |
-| `POST` | `/api/roomservice/pedidos` | Crea la comanda desde la suite: acepta `token` (opcional) o `numHabitacion` del selector, congela precios, descuenta stock y devuelve el código. |
+| `GET` | `/api/roomservice/menu?token=...` | Carta JSON con categorías y productos solo para la suite autorizada por check-in vigente o QR activo. En clientes autenticados, `suitesDisponibles` solo contiene su habitación. Acepta `q` e `idCategoria`; sin acceso responde `403`. |
+| `GET` | `/api/roomservice/acceso?token=...` | Revalida el acceso durante la visita a la carta; sin check-in vigente o QR activo responde `403`. |
+| `POST` | `/api/roomservice/pedidos` | Crea una comanda solo para la suite autorizada del huésped; ignora la selección arbitraria y rechaza con `403` los pedidos sin estadía activa o QR vigente. Congela precios, descuenta stock y devuelve el código. |
 | `GET` | `/api/roomservice/pedidos` | Listado de comandas para el panel del empleado; requiere rol `ROOMSERVICE` o `ADMIN`. |
 | `GET` | `/api/roomservice/pedidos/{codigo}?token=...` | Estado de la comanda del huésped con avance automático; sin token se consulta solo por código. |
 | `PATCH` | `/api/roomservice/pedidos/{codigo}/estado` | Fuerza el estado desde el sistema de empleado (rol ROOMSERVICE o ADMIN); solo permite avances. |
-| `POST` | `/cliente/reservas/{id}/check-in` | Check-in hecho por el huésped desde su cuenta: valida propiedad, deja la reserva en `CHECKED_IN` y marca la suite `OCUPADA` en el rack. Se permite check-in anticipado mientras la estadía no haya terminado. |
-| `GET` | `/api/empleado/novedades` | Tablero del empleado (roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE): `{resumen, notificaciones}` con las últimas reservas y comandas de room service. El panel del rack y el de comandas lo consultan cada 20 s. |
+| `GET` | `/cliente/reservas/{id}/estado` | Devuelve el estado actualizado y si el QR está disponible para una reserva propia; la pantalla de confirmación lo consulta para reflejar la aprobación de recepción y el check-in. |
+| `GET` | `/empleado/recepcion` | Rack visual con suites, métricas y detalle de ocupación; roles ADMIN y RECEPCION. |
+| `GET` | `/empleado/checkout` | Salidas de recepción (ADMIN/RECEPCION), check-out manual y creación de la orden de limpieza. Acepta `?reserva=` para resaltar una estadía. |
+| `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
+| `GET` | `/empleado/averias` | Reporte de incidencias (ADMIN/LIMPIEZA): crear, atender y resolver averías. Acepta `?inc=` para resaltar una incidencia. |
+| `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (foto genérica `/img/habitaciones/suite-basica.webp` si no hay galería) para recepción. |
+| `GET` | `/empleado/api/habitaciones/{id}/ocupacion?anio=&mes=` | Reservas de una habitación con sus horas exactas para el detalle mensual del rack. |
+| `POST` | `/empleado/api/habitaciones/{id}/reservas/{reservaId}/check-in` | Registra el check-in desde el rack; solo ADMIN/RECEPCION y solo para una reserva de esa habitación. |
+| `GET` | `/empleado/api/checkout` | Resumen y lista de estadías en curso listas para salida. |
+| `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, bloquea la suite para limpieza (o avería activa) y crea la orden. |
+| `GET` | `/empleado/api/limpieza` | Resumen y órdenes de limpieza abiertas. |
+| `POST` | `/empleado/api/limpieza/{id}/iniciar` y `/finalizar` | Transiciones de la orden; al finalizar libera la suite si no hay otras incidencias. |
+| `GET/POST` | `/empleado/api/averias` | Resumen/lista y alta de incidencias por suite. |
+| `POST` | `/empleado/api/averias/{id}/atender` y `/resolver` | Cambian el estado de la avería y sincronizan el rack. |
+| `GET` | `/empleado/api/roomservice/stock` | Stock de la carta con categoría, precio y marcas `stockBajo`/`agotado`; roles ROOMSERVICE/ADMIN. |
+| `PATCH` | `/empleado/api/roomservice/stock/{id}` | Ajusta `stockDisponible` (entero ≥ 0); roles ROOMSERVICE/ADMIN. |
+| `GET` | `/api/empleado/novedades` | Tablero del empleado (roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE): `{resumen, notificaciones}` con reservas, comandas, check-outs, limpiezas y averías. El panel se consulta cada 20 s. |
 | `GET` | `/asistente` | Página pública del asistente con catálogo de suites y chat. |
 | `GET` | `/api/chatbot/catalogo` | Suites, tarifas y disponibilidad tomadas de la base de datos. |
 | `GET` | `/api/chatbot/estado` | Estado de cola, modo, uso de mensajes y bandera de derivación. |
@@ -157,11 +179,13 @@ El registro de cliente recibe `tipoDocumento`, `numDocumento`, `paisEmisionDoc`,
 
 Las rutas API usan sesión HTTP y responden JSON. CSRF también está activo para la API; la interfaz obtiene el token con `GET /api/auth/csrf` y lo envía como `X-XSRF-TOKEN`. Las contraseñas se almacenan con BCrypt. Los clientes tienen autoridad `ROLE_CLIENTE`; los empleados reciben sus roles y permisos desde la base.
 
-La carta de room service no exige sesión ni check-in: el token de check-in (`token_qr_dinamico`) es opcional y, cuando llega en la URL del QR, solo identifica la suite del huésped (un token inválido o expirado se ignora en vez de bloquear). Si el cliente tiene sesión y una reserva `CHECKED_IN`, esa suite se precarga en el selector. Sin token, el huésped elige la suite de entrega en el selector de la carta, que muestra las suites con estado `OCUPADA`; si el pedido no incluye ninguna suite, responde `400`. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos` y avanza estados con el mismo `PATCH`.
+Las habitaciones bloqueadas por limpieza o con averías abiertas no se ofrecen para reservas, check-in ni extensiones. Si coinciden ambas tareas, el bloqueo continúa hasta que las dos estén resueltas.
 
-La reserva y el room service están unidos: `POST /cliente/reservas/{id}/check-in` (o el check-in de recepción con el QR) deja la suite en `OCUPADA` en el rack y liga `token_qr_dinamico` de la habitación al token de la reserva, por lo que la carta la reconoce y la reserva de esa suite queda bloqueada mientras esté ocupada. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
+El room service solo está disponible para un cliente con reserva `CHECKED_IN`, check-out pendiente y estadía no vencida, o mediante el QR vigente ligado a la habitación; el acceso por QR es válido hasta su expiración en check-out. La carta limita `suitesDisponibles` a la única habitación autorizada y el servidor vuelve a validar el acceso al crear pedidos, por lo que no se puede elegir otra suite enviando un número manipulado. La página consulta `GET /api/roomservice/acceso` periódicamente y oculta la carta cuando el check-in deja de ser vigente. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos` y avanza estados con el mismo `PATCH`.
 
-El panel de recepción (`/empleado/recepcion`) y el de room service (`/empleado/roomservice`) muestran el mismo tablero de novedades: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla las últimas diez reservas con las comandas reales, las ordena por fecha y devuelve un resumen de reservas pendientes, confirmadas, en curso y comandas activas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN` o `COMANDA`), `titulo`, `detalle`, `estado` y `fecha`. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
+La reserva y el room service están unidos: recepción valida el QR desde el rack o `/recepcion/reservas/check-in`; ese check-in deja la suite en `OCUPADA` y liga `token_qr_dinamico` de la habitación al token de la reserva. El detalle de la reserva del huésped consulta el estado y muestra **Pedir room service** tras el check-in; el enlace lleva el token para preseleccionar su suite. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
+
+El portal del empleado comparte el tablero de novedades en todas las pantallas: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla reservas, comandas, check-outs, limpiezas y averías, las ordena por fecha y resume reservas pendientes/confirmadas/en curso, comandas activas, limpiezas activas y averías abiertas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN`, `CHECKOUT`, `COMANDA`, `LIMPIEZA` o `AVERIA`), `titulo`, `detalle`, `estado`, `fecha` y `enlace`. El botón «Ver» de check-in abre el detalle de la habitación y enfoca la reserva en el calendario; el de check-out abre la vista rápida con la opción de procesar la salida si sigue pendiente o el detalle histórico si ya se procesó. Los demás deep-links (`?comanda=`, `?orden=`, `?inc=`) conservan sus destinos. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
 
 ### Asistente Eclipse
 
@@ -193,8 +217,8 @@ Los tres modos posibles de `modo`:
 5. Para una cuenta de cliente existente, abre `/login?tipo=cliente` y usa el correo y la contraseña elegidos al registrarse.
 6. Para empleados, abre `/login?tipo=empleado` y usa username y contraseña de desarrollo o las credenciales de la base configurada.
 7. El cliente elige una suite, una habitación libre, la fecha, la hora y una duración de 4, 6 o 12 horas.
-8. La habitación se retiene cinco minutos mientras se registra el método de pago. Yape se registra para validación manual de recepción. La tarjeta no se procesa hasta configurar una pasarela segura; no se transmiten ni almacenan datos de tarjeta. En modo demo se puede simular el pago.
-9. El cliente pulsa **Realizar check-in** en `mis-reservas` o en el detalle (también puede hacerlo recepción con el QR). La suite pasa a `OCUPADA`, aparece en el tablero de novedades del empleado y se precarga en el selector de `/menu-suite`; desde ahí puede pedir room service y, en demo, solicitar tiempo extra.
+8. La reserva queda retenida cinco minutos y se muestra el checkout. El formulario valida localmente marca, longitud y vencimiento `MM/AA`; para Yape solicita un celular peruano y una referencia de aprobación de seis dígitos. No ingreses PIN/OTP: no se realizan cobros ni se envían datos de tarjeta, nombre, CVV o celular.
+9. Al llegar, el cliente presenta el QR de la reserva y recepción registra el check-in desde el detalle de la habitación en `/empleado/recepcion` (o desde la bandeja de recepción). La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
 10. La emisión de boletas PDF y el envío por correo quedan fuera de esta demo.
 
 ### Contratos JSON
@@ -233,7 +257,7 @@ Login de empleado, `POST /api/auth/login`:
 }
 ```
 
-Crear pedido de room service, `POST /api/roomservice/pedidos` (sin check-in se envía la suite del selector; con QR futuro se agrega `token`):
+Crear pedido de room service, `POST /api/roomservice/pedidos` (requiere check-in vigente o QR activo; la suite de entrega se valida en el servidor):
 Actualizar perfil, `PUT /api/auth/client/perfil` (cabecera `X-XSRF-TOKEN`):
 
 ```json
@@ -299,7 +323,7 @@ El formulario requiere la aceptación expresa del tratamiento de datos; el servi
 - JDK 21 o superior.
 - Git.
 
-PostgreSQL y la base `siweb_eclipse` solo son necesarios para el perfil normal. Para probar el login sin PostgreSQL basta con JDK y Maven Wrapper; usa el perfil `demo` descrito abajo.
+Neon es el perfil predeterminado al ejecutar la aplicación sin especificar perfil; requiere las variables de conexión Neon en `.env`. Para probar el login sin PostgreSQL basta con JDK y Maven Wrapper; usa el perfil `demo` descrito abajo.
 
 No hace falta instalar Maven globalmente: el repositorio incluye `mvnw` y `mvnw.cmd`.
 
@@ -331,6 +355,48 @@ SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
 ```
 
 Abre [http://localhost:8080](http://localhost:8080). Puedes crear clientes desde `/registro` y entrar como empleado con una cuenta de desarrollo. La base H2 de demostración vive solo mientras la aplicación está abierta: al detenerla, sus registros se eliminan. No uses este perfil para producción.
+
+### Ejecución con Neon (perfil predeterminado)
+
+Al ejecutar `SiwebEclipseApplication` desde VS Code, la configuración carga `.env` desde la raíz y activa Neon. También puedes iniciar desde PowerShell sin configurar un perfil explícito:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. El checkout con validación manual está disponible sin cambiar de perfil. Para probar funciones internas de simulación sin cambiar de base de datos, puedes activar el perfil adicional `pagos-simulacion` junto con Neon:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "neon,pagos-simulacion"
+.\mvnw.cmd spring-boot:run
+```
+
+Esto conserva la base configurada en `.env`; no cobra ni procesa pagos reales. Para PostgreSQL local, usa `SPRING_PROFILES_ACTIVE=default,pagos-simulacion`. No actives este perfil en producción.
+
+### Despliegue en Render
+
+Se recomienda desplegar como **Web Service** usando el runtime **Docker**. Render detecta el `Dockerfile` de la raíz, construye la imagen y la ejecuta; el contenedor compila con Java 21 y ejecuta la aplicación con una imagen JRE, como usuario no root. `.dockerignore` excluye `.env`, los archivos del IDE y los artefactos locales de Maven. El `Dockerfile` debe permanecer versionado para que Render pueda construirlo.
+
+En Docker local la aplicación escucha en `8080` si no defines `PORT`; en Render usa el `PORT` asignado por la plataforma. Como `.env` no se copia a la imagen, pásalo explícitamente al ejecutar localmente con Neon:
+
+```powershell
+docker build -t siweb-eclipse:local .
+docker run --name siweb-eclipse -p 8080:8080 --env-file .env siweb-eclipse:local
+```
+
+Para probar con H2 en vez de Neon, reemplaza `--env-file .env` por `-e SPRING_PROFILES_ACTIVE=demo`. Detén el contenedor con `docker stop siweb-eclipse`.
+
+En las variables de entorno del servicio configura:
+
+| Variable | Valor |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `prod,neon` |
+| `NEON_DATASOURCE_URL` | URL JDBC de la base Neon |
+| `NEON_DATASOURCE_USERNAME` | Usuario de Neon |
+| `NEON_DATASOURCE_PASSWORD` | Contraseña de Neon |
+| `GEMINI_API_KEY` | Opcional; clave de Gemini |
+
+Render proporciona `PORT`; Spring Boot lo usa y conserva `8080` como valor local de respaldo. No agregues `PORT` manualmente salvo que Render lo indique. Los perfiles `prod,neon` activan la cookie segura para HTTPS y mantienen `ddl-auto=none`. En esa combinación no se ejecutan `DemoCatalogInitializer`, `DataInitializer`, `RoomServiceDataInitializer` ni `ChatbotDemoDataInitializer`; el esquema y los datos iniciales deben estar preparados previamente en Neon. En particular, configura por un procedimiento seguro los roles y las cuentas reales de empleados: las contraseñas semilla no se cargan en producción.
 
 ### API key de Gemini
 
@@ -373,35 +439,36 @@ Otras variables del asistente, todas opcionales y con valores en `application.pr
 
 Con los perfiles `demo` y `dev`, `ChatbotDemoDataInitializer` crea 3 tipos de suite, 2 modalidades, 6 tarifas y 8 habitaciones (4 disponibles) si las tablas están vacías. Esas suites también son las que alimentan el catálogo del asistente.
 
-### Ejecución con PostgreSQL
+### Ejecución con PostgreSQL local
 
-Usa esta opción si PostgreSQL está iniciado y ya existe la base `siweb_eclipse`. La aplicación se conecta a `localhost:5432` como el usuario `postgres`. No se activa el perfil `demo`.
+Usa esta opción si PostgreSQL está iniciado y ya existe la base `siweb_eclipse`. Activa explícitamente el perfil `default`; si no especificas perfil, la aplicación selecciona Neon. La conexión local usa `localhost:5432` como el usuario `postgres`.
 
 En PowerShell, desde la raíz del proyecto, solicita la contraseña nueva de PostgreSQL de forma oculta y guárdala en la variable de entorno solo para esta ventana:
 
 ```powershell
-Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
+$env:SPRING_PROFILES_ACTIVE = "default"
 $secure = Read-Host "Contraseña de PostgreSQL" -AsSecureString
-$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 .\mvnw.cmd spring-boot:run
 ```
 
 Deja esa ventana abierta mientras uses la aplicación y abre [http://localhost:8080](http://localhost:8080). Para detenerla, presiona `Ctrl+C` en la terminal.
 
-Si ya configuraste `DB_PASSWORD` en esa misma ventana, no necesitas volver a introducirla; ejecuta solamente `.\mvnw.cmd spring-boot:run`. Si habías iniciado la aplicación con el perfil `demo`, detenla y abre una terminal nueva antes de seguir estos pasos.
+Si ya configuraste `SPRING_DATASOURCE_PASSWORD` en esa misma ventana, no necesitas volver a introducirla; conserva `SPRING_PROFILES_ACTIVE=default` y ejecuta `.\mvnw.cmd spring-boot:run`. Si habías iniciado la aplicación con otro perfil, detenla y abre una terminal nueva antes de seguir estos pasos.
 
 En Linux/macOS:
 
 ```bash
-read -s -p "Contraseña de PostgreSQL: " DB_PASSWORD
+read -s -p "Contraseña de PostgreSQL: " SPRING_DATASOURCE_PASSWORD
 echo
-export DB_PASSWORD
+export SPRING_PROFILES_ACTIVE=default
+export SPRING_DATASOURCE_PASSWORD
 ./mvnw spring-boot:run
 ```
 
 Abre [http://localhost:8080](http://localhost:8080). No abras `src/main/resources/static/index.html` directamente como archivo: sus rutas `/login` y `/registro` requieren que Spring Boot esté sirviendo la aplicación.
 
-La configuración normal usa `jdbc:postgresql://localhost:5432/siweb_eclipse` y el usuario `postgres`. La contraseña se lee de `DB_PASSWORD`; no escribas la contraseña real en este README, en el código ni en el chat.
+La configuración local usa `jdbc:postgresql://localhost:5432/siweb_eclipse` y el usuario `postgres`. La contraseña se lee de `SPRING_DATASOURCE_PASSWORD`; no escribas la contraseña real en este README, en el código ni en el chat.
 
 Si la base todavía no existe, créala una vez desde `psql` o pgAdmin:
 
@@ -480,14 +547,14 @@ Los clientes que ya existían antes de añadir contraseña pueden tener `passwor
 | --- | --- | --- |
 | `localhost:8080` rechaza la conexión | Spring Boot no está iniciado o terminó con error. | Mantén abierta la terminal de `spring-boot:run` y revisa el primer error del log. |
 | La página queda en blanco o muestra “Prohibido” al abrir el HTML | Se abrió `index.html` como archivo local. | Usa `http://localhost:8080`; las rutas `/login` y `/registro` necesitan Spring. |
-| `password authentication failed for user postgres` | `DB_PASSWORD` no coincide con la contraseña local de PostgreSQL. | Vuelve a configurar la variable y reinicia Spring. No pongas el secreto en el README ni en el chat. |
+| `password authentication failed for user postgres` | `SPRING_DATASOURCE_PASSWORD` no coincide con la contraseña local de PostgreSQL. | Vuelve a configurar la variable y reinicia Spring. No pongas el secreto en el README ni en el chat. |
 | `database siweb_eclipse does not exist` | Falta crear la base vacía. | Ejecuta `CREATE DATABASE siweb_eclipse;` con un usuario autorizado. |
 | `Port 8080 already in use` | Otro proceso usa el puerto. | En PowerShell: `$env:SERVER_PORT = "8081"`; luego ejecuta Maven y abre `http://localhost:8081`. |
 | Cliente recibe “Credenciales inválidas” | Correo/contraseña incorrectos, cuenta creada solo en otra base o H2 reiniciado. | Usa el mismo perfil/base donde se registró; en demo crea la cuenta de nuevo tras reiniciar. |
 | “Ya existe una cuenta con ese correo/documento” | Email o documento ya registrados. | Usa los datos de la cuenta existente o un email/documento distinto. |
 | Login de empleado no acepta el email | Empleados se autentican con username, no correo. | Usa `admin`, `recepcion1` o `roomservice1` en modo demo. |
 
-Para cambiar de demo a PostgreSQL, detén el proceso demo e inicia la aplicación sin `SPRING_PROFILES_ACTIVE=demo`, con `DB_PASSWORD` configurada. Los datos de H2 no se transfieren a PostgreSQL automáticamente.
+Para cambiar de demo a Neon, detén el proceso demo e inicia la aplicación sin un perfil explícito; asegúrate de tener las variables Neon en `.env`. Para cambiar de demo a PostgreSQL local, activa `SPRING_PROFILES_ACTIVE=default` y configura `SPRING_DATASOURCE_PASSWORD`. Los datos de H2 no se transfieren a las bases PostgreSQL automáticamente.
 
 ## Pruebas
 
@@ -503,7 +570,7 @@ En Linux/macOS:
 ./mvnw test
 ```
 
-Las pruebas de contexto e integración configuran H2 en memoria. No requieren `DB_PASSWORD` ni escriben en PostgreSQL (`DemoCatalogInitializerTest` y `ChatbotApiIntegrationTest` declaran su propio H2 en línea). La última ejecución completa corre 259 pruebas, 0 fallos y 0 errores.
+Las pruebas de contexto e integración configuran H2 en memoria. No requieren credenciales de Neon ni PostgreSQL y no deben escribir en esas bases (`SiwebEclipseApplicationTests`, `DemoCatalogInitializerTest` y `ChatbotApiIntegrationTest` declaran su propio H2 en línea).
 
 Las pruebas del perfil cubren el controlador (`ClientePerfilControllerTest`, 12 casos: página, API, CSRF, validación, boleta y borrado), el servicio (`ClientePerfilServiceImplTest`, 6 casos: reserva activa, IGV y boleta) y la cuenta (`ClienteAuthServiceImplTest`, 11 casos: registro reactivo, edición, baja y disponibilidad).
 
