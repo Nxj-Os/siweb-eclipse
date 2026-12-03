@@ -51,8 +51,8 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
   101 de room service se excluye del catálogo público y de las tarjetas del asistente.
 - Validar la actualización del esquema sobre una copia de la base PostgreSQL usada por el equipo. Las pruebas automáticas usan H2 y no modifican esa base.
 - Cambiar o eliminar las credenciales de empleados de prueba antes de desplegar.
-- Conectar la cola de derivación del asistente a una pantalla de recepción. Hoy solo se registra `derivo_a_reserva` y el estado de cola en memoria.
-- Mover los límites del asistente y la cola de derivación a almacenamiento compartido antes de desplegar más de una instancia.
+- La derivación a recepción quedó inactiva: el asistente responde aquí con suites recomendadas y botones Ver. Si se retoma, hay que reconectar `ColaDerivacionStore` a una pantalla de recepción.
+- Mover los límites del asistente a almacenamiento compartido antes de desplegar más de una instancia.
 
 ## Tecnologías
 
@@ -197,7 +197,7 @@ Flujo de un mensaje:
 
 1. El navegador pide `GET /api/chatbot/estado` y `GET /api/chatbot/catalogo`.
 2. Envía `POST /api/chatbot/mensaje` con `{"mensaje": "..."}` y el encabezado `X-XSRF-TOKEN`.
-3. El servidor clasifica la intención y responde con `respuesta`, `intencion`, `estadoCola`, `derivado`, `sugerencias`, `modo`, `mensajesUsados` y `mensajesMaximos`.
+3. El servidor clasifica la intención y responde con `respuesta`, `intencion`, `estadoCola`, `derivado`, `sugerencias`, `modo`, `mensajesUsados` y `mensajesMaximos`. `respuesta` puede incluir enlaces `[Ver …](/catalogo/{codTipo})` que la UI pinta como botón Ver hacia el detalle de la suite.
 4. Sin sesión, la conversación se identifica con la cookie `ECLIPSE_CHAT_SID` (`HttpOnly`, `SameSite=Lax`, 30 días).
 
 Los tres modos posibles de `modo`:
@@ -208,7 +208,7 @@ Los tres modos posibles de `modo`:
 | `CLIENTE` | Cliente logueado; preguntas libres contra Gemini, sin tope por conversación. |
 | `CLIENTE_FALLBACK` | Cliente logueado sin API key o con Gemini caído; recibe la respuesta predefinida de su intención. |
 
-`estadoCola` toma el valor `SIN_COLA` o `EN_COLA`; `minutosRestantes` estima la espera (2 minutos). La derivación solo marca la conversación: **no** hay pantalla de recepción que atienda esos casos, así que no lo presentes como un flujo de atención terminado.
+`estadoCola` queda siempre en `SIN_COLA` y `derivado` en `false`: el asistente ya no activa la derivación. Las peticiones de «hablar con recepción» se responden con las suites libres y sus botones Ver; `minutosRestantes` se mantiene en el contrato por compatibilidad.
 
 ### Flujo de uso
 
@@ -522,14 +522,17 @@ Si aparecen filas, no las borres automáticamente: conserva los datos y resuelve
 | --- | --- | --- |
 | `admin` | Configurada por `APP_SEED_ADMIN_PASSWORD` | `ADMIN` |
 | `recepcion1` | Configurada por `APP_SEED_RECEPCION_PASSWORD` | `RECEPCION` |
+| `limpieza1` | Configurada por `APP_SEED_LIMPIEZA_PASSWORD` | `LIMPIEZA` |
 | `roomservice1` | Configurada por `APP_SEED_ROOMSERVICE_PASSWORD` | `ROOMSERVICE` |
 
-El inicializador solo se ejecuta con los perfiles `demo` y `dev`. Las contraseñas semilla no tienen valores predeterminados en el código. Si falta cualquiera de las tres variables al iniciar uno de esos perfiles, se crean los roles, pero se omite la creación de las cuentas nuevas. Las cuentas que ya existen no se modifican.
+El inicializador se ejecuta solo con los perfiles `demo`, `dev` o `default` explícito; no se ejecuta con Neon ni `prod`. Las contraseñas semilla no tienen valores predeterminados en el código. Cada cuenta se crea solo si su propia variable de contraseña está configurada y el usuario aún no existe; las cuentas existentes no se modifican.
+
+En el portal, recepción accede al rack, check-out y Room Service; limpieza accede a Limpieza móvil y Reportar averías; Room Service accede a comandas y stock. El feed de notificaciones muestra todas las novedades a administración/recepción, check-outs y órdenes de limpieza a limpieza, y comandas a Room Service.
 
 En PowerShell, configura cada clave de desarrollo con una entrada oculta antes de iniciar con perfil `demo` o `dev`:
 
 ```powershell
-foreach ($variable in @("APP_SEED_ADMIN_PASSWORD", "APP_SEED_RECEPCION_PASSWORD", "APP_SEED_ROOMSERVICE_PASSWORD")) {
+foreach ($variable in @("APP_SEED_ADMIN_PASSWORD", "APP_SEED_RECEPCION_PASSWORD", "APP_SEED_LIMPIEZA_PASSWORD", "APP_SEED_ROOMSERVICE_PASSWORD")) {
     $secure = Read-Host "Contraseña para $variable" -AsSecureString
     [Environment]::SetEnvironmentVariable($variable, [System.Net.NetworkCredential]::new("", $secure).Password, "Process")
 }
@@ -552,7 +555,7 @@ Los clientes que ya existían antes de añadir contraseña pueden tener `passwor
 - El perfil `demo` es solo local: H2 usa memoria y se pierde al apagar la JVM.
 - El asistente no exige sesión: los límites por IP y por conversación evitan el abuso, pero los contadores viven en memoria y no son un control distribuido.
 - `GEMINI_API_KEY` se guarda en `.env` (ignorado por git) o en una variable de entorno; sin clave la aplicación funciona igual con respuestas predefinidas.
-- La derivación a recepción solo deja registro en la conversación; no hay dashboard de recepción que la atienda.
+- El asistente no deriva con recepción: responde con las suites disponibles y enlaces Ver al catálogo; `ColaDerivacionStore` queda inactiva y `estadoCola` siempre en `SIN_COLA`.
 - No hay recuperación de contraseña; los límites de login y reenvío se mantienen en memoria/locales a cada instancia.
 - El login confirma la autenticación en la misma página; no hay dashboards de cliente/empleado conectados todavía.
 - No despliegues con las credenciales semilla. Configura HTTPS, cookies `Secure`, secretos externos y monitoreo antes de producción.
@@ -568,7 +571,7 @@ Los clientes que ya existían antes de añadir contraseña pueden tener `passwor
 | `Port 8080 already in use` | Otro proceso usa el puerto. | En PowerShell: `$env:SERVER_PORT = "8081"`; luego ejecuta Maven y abre `http://localhost:8081`. |
 | Cliente recibe “Credenciales inválidas” | Correo/contraseña incorrectos, cuenta creada solo en otra base o H2 reiniciado. | Usa el mismo perfil/base donde se registró; en demo crea la cuenta de nuevo tras reiniciar. |
 | “Ya existe una cuenta con ese correo/documento” | Email o documento ya registrados. | Usa los datos de la cuenta existente o un email/documento distinto. |
-| Login de empleado no acepta el email | Empleados se autentican con username, no correo. | Usa `admin`, `recepcion1` o `roomservice1` en modo demo. |
+| Login de empleado no acepta el email | Empleados se autentican con username, no correo. | Usa `admin`, `recepcion1`, `limpieza1` o `roomservice1` en modo demo. |
 
 Para cambiar de demo a Neon, detén el proceso demo e inicia la aplicación sin un perfil explícito; asegúrate de tener las variables Neon en `.env`. Para cambiar de demo a PostgreSQL local, activa `SPRING_PROFILES_ACTIVE=default` y configura `SPRING_DATASOURCE_PASSWORD`. Los datos de H2 no se transfieren a las bases PostgreSQL automáticamente.
 

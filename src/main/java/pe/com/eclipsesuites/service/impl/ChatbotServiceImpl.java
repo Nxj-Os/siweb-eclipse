@@ -86,10 +86,6 @@ public class ChatbotServiceImpl implements IChatbotService {
         Intencion intencion = intencionDetector.detectar(texto);
         guardar(conversacion.getId(), ROL_USUARIO, texto, intencion, OffsetDateTime.now());
 
-        if (intencion == Intencion.DERIVAR_RECEPCION) {
-            derivar(conversacion, idSesion);
-        }
-
         String respuesta;
         String modoFinal = modo;
         if (!esCliente) {
@@ -106,6 +102,7 @@ public class ChatbotServiceImpl implements IChatbotService {
                 modoFinal = MODO_CLIENTE_FALLBACK;
             }
         }
+        respuesta = contextoBuilder.conEnlacesSuites(respuesta);
 
         guardar(conversacion.getId(), ROL_ASISTENTE, respuesta, intencion, OffsetDateTime.now());
 
@@ -162,16 +159,6 @@ public class ChatbotServiceImpl implements IChatbotService {
     @Override
     public void reiniciarCola(String idSesion) {
         colaDerivacion.salir(idSesion);
-    }
-
-    private void derivar(ConversacionChatbot conversacion, String idSesion) {
-        if (!Boolean.TRUE.equals(conversacion.getDerivoAReserva())) {
-            conversacion.setDerivoAReserva(true);
-            conversacionRepository.save(conversacion);
-        }
-        if (!colaDerivacion.enCola(idSesion)) {
-            colaDerivacion.entrar(idSesion);
-        }
     }
 
     private ConversacionChatbot obtenerOCrear(String idSesion, Integer idCliente, String canal) {

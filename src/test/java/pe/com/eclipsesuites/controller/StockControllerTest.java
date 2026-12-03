@@ -56,10 +56,10 @@ class StockControllerTest {
     }
 
     @Test
-    void stock_recepcionNoTieneAcceso() throws Exception {
+    void stock_recepcionPuedeConsultarStockDeRoomService() throws Exception {
         mockMvc.perform(get("/empleado/api/roomservice/stock")
                         .with(user("rosa").roles("RECEPCION")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test

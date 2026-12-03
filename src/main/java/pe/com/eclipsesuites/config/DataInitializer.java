@@ -28,42 +28,44 @@ public class DataInitializer {
     public CommandLineRunner inicializarDatos() {
         return args -> {
             RolEmpleado admin = obtenerOCrearRol("ADMIN", "REPORTES,EMPLEADOS,CONFIGURACION,RACK");
-            RolEmpleado recepcion = obtenerOCrearRol("RECEPCION", "RACK,CHECKOUT,RESERVAS,LIQUIDACION");
-            RolEmpleado roomservice = obtenerOCrearRol("ROOMSERVICE", "PEDIDOS,COMANDA,EXTENSION");
+            RolEmpleado recepcion = obtenerOCrearRol(
+                    "RECEPCION", "RACK,CHECKOUT,RESERVAS,LIQUIDACION,PEDIDOS,COMANDA,STOCK");
+            RolEmpleado limpieza = obtenerOCrearRol("LIMPIEZA", "LIMPIEZA,AVERIAS");
+            RolEmpleado roomservice = obtenerOCrearRol("ROOMSERVICE", "PEDIDOS,COMANDA,STOCK");
 
             String passwordAdmin = environment.getProperty("APP_SEED_ADMIN_PASSWORD");
             String passwordRecepcion = environment.getProperty("APP_SEED_RECEPCION_PASSWORD");
+            String passwordLimpieza = environment.getProperty("APP_SEED_LIMPIEZA_PASSWORD");
             String passwordRoomservice = environment.getProperty("APP_SEED_ROOMSERVICE_PASSWORD");
-            if (org.apache.commons.lang3.StringUtils.isAnyBlank(
-                    passwordAdmin, passwordRecepcion, passwordRoomservice)) {
-                log.warn("Se omitió la creación de cuentas semilla; configura las contraseñas por entorno.");
-                return;
-            }
-            crearEmpleadoSiNoExiste("admin", passwordAdmin, "Nilton", "Quispe",
+            crearEmpleadoSiConfigurado("admin", passwordAdmin, "Nilton", "Quispe",
                     30, "DIURNO", admin);
-            crearEmpleadoSiNoExiste("recepcion1", passwordRecepcion, "Rosa", "Flores",
+            crearEmpleadoSiConfigurado("recepcion1", passwordRecepcion, "Rosa", "Flores",
                     27, "MANANA", recepcion);
-            crearEmpleadoSiNoExiste("roomservice1", passwordRoomservice, "Luis", "Torres",
+            crearEmpleadoSiConfigurado("limpieza1", passwordLimpieza, "Elena", "Rojas",
+                    29, "MANANA", limpieza);
+            crearEmpleadoSiConfigurado("roomservice1", passwordRoomservice, "Luis", "Torres",
                     24, "TARDE", roomservice);
         };
     }
 
     private RolEmpleado obtenerOCrearRol(String nombreRol, String permisos) {
-        return rolEmpleadoRepository.findByNombreRol(nombreRol)
-                .orElseGet(() -> {
-                    RolEmpleado rol = rolEmpleadoRepository.save(RolEmpleado.builder()
-                            .nombreRol(nombreRol)
-                            .permisosSistema(permisos)
-                            .build());
-                    log.info("Rol creado: {}", nombreRol);
-                    return rol;
-                });
+        RolEmpleado rol = rolEmpleadoRepository.findByNombreRol(nombreRol)
+                .orElseGet(() -> RolEmpleado.builder()
+                        .nombreRol(nombreRol)
+                        .build());
+        rol.setPermisosSistema(permisos);
+        return rolEmpleadoRepository.save(rol);
     }
 
-    private void crearEmpleadoSiNoExiste(String username, String passwordPlano, String nombre,
-                                         String apellido, Integer edad, String turno,
-                                         RolEmpleado rol) {
+    private void crearEmpleadoSiConfigurado(String username, String passwordPlano, String nombre,
+                                            String apellido, Integer edad, String turno,
+                                            RolEmpleado rol) {
         if (empleadoRepository.existsByUsernameLogin(username)) {
+            return;
+        }
+        if (org.apache.commons.lang3.StringUtils.isBlank(passwordPlano)) {
+            log.warn("Se omitió la cuenta semilla {}; configura APP_SEED_{}_PASSWORD.",
+                    username, rol.getNombreRol());
             return;
         }
         Empleado empleado = Empleado.builder()
@@ -77,6 +79,6 @@ public class DataInitializer {
                 .estadoActivo(true)
                 .build();
         empleadoRepository.save(empleado);
-        log.info("Se creó una cuenta semilla para el rol {}", rol.getNombreRol());
+        log.info("Se creó la cuenta semilla {} para el rol {}", username, rol.getNombreRol());
     }
 }

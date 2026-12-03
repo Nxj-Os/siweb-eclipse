@@ -59,7 +59,7 @@
     }
 
     function resumenTexto(resumen) {
-        if (!resumen) return 'Reservas y room service en vivo';
+        if (!resumen) return 'Actividad del área en vivo';
         return Object.keys(resumen)
             .map((clave) => (resumen[clave] > 0 ? resumen[clave] + ' ' + (ETIQUETA_RESUMEN[clave] || clave) : null))
             .filter(Boolean)
@@ -90,7 +90,7 @@
             }).join('')
             : '<div class="notice notice--empty"><span class="notice-icon">'
                 + icono('INFO') + '</span><div><b>Sin novedades</b>'
-                + '<p class="notice__detail">No hay reservas, pedidos, limpiezas ni averías pendientes.</p>'
+                + '<p class="notice__detail">No hay tareas pendientes por ahora.</p>'
                 + '</div></div>';
 
         aside.innerHTML = '<div class="notification-feed">'

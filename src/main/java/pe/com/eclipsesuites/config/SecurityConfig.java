@@ -80,11 +80,11 @@ public class SecurityConfig {
                 // Listado de comandas: solo el sistema de empleado.
                 .requestMatchers(HttpMethod.GET,
                         "/api/roomservice/pedidos")
-                        .hasAnyRole("ROOMSERVICE", "ADMIN")
+                        .hasAnyRole("ROOMSERVICE", "RECEPCION", "ADMIN")
                 // Forzar estado de comanda: solo el sistema de empleado.
                 .requestMatchers(HttpMethod.PATCH,
                         "/api/roomservice/pedidos/*/estado")
-                        .hasAnyRole("ROOMSERVICE", "ADMIN")
+                        .hasAnyRole("ROOMSERVICE", "RECEPCION", "ADMIN")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
@@ -167,10 +167,10 @@ public class SecurityConfig {
                     "/empleado/averias"
                 ).hasAnyRole("LIMPIEZA", "ADMIN")
 
-                .requestMatchers(
-                    "/empleado/roomservice",
-                    "/empleado/extension"
-                ).hasAnyRole("ROOMSERVICE", "ADMIN")
+                .requestMatchers("/empleado/extension")
+                .hasAnyRole("ROOMSERVICE", "ADMIN")
+                .requestMatchers("/empleado/roomservice")
+                .hasAnyRole("RECEPCION", "ROOMSERVICE", "ADMIN")
 
                 .requestMatchers("/empleado/agenda", "/empleado/perfil")
                 .hasAnyRole("ADMIN", "RECEPCION", "LIMPIEZA", "ROOMSERVICE")
@@ -183,7 +183,7 @@ public class SecurityConfig {
                 .requestMatchers("/empleado/api/limpieza/**")
                 .hasAnyRole("LIMPIEZA", "ADMIN")
                 .requestMatchers("/empleado/api/roomservice/**")
-                .hasAnyRole("ROOMSERVICE", "ADMIN")
+                .hasAnyRole("ROOMSERVICE", "RECEPCION", "ADMIN")
                 .requestMatchers("/empleado/api/habitaciones/**")
                 .hasAnyRole("RECEPCION", "ADMIN")
                 .requestMatchers("/empleado/api/**")

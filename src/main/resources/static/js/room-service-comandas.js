@@ -77,13 +77,13 @@
                 : '<span class="rs-contenido">Cerrada</span>';
             const esFoco = comandaFoco && String(p.codigo).toLowerCase() === comandaFoco.toLowerCase();
             return '<tr' + (esFoco ? ' class="is-focus"' : '') + '>'
-                + '<td><b>' + esc(p.codigo) + '</b></td>'
-                + '<td>' + esc(p.numHabitacion || '—') + '</td>'
-                + '<td class="rs-contenido">' + esc(contenido(p)) + '</td>'
-                + '<td>S/ ' + esc(Number(p.montoTotal).toFixed(2)) + '</td>'
-                + '<td>' + esc(hora(p.fHPedido)) + '</td>'
-                + '<td><span class="status rs-estado--' + esc(p.estado) + '">' + esc(ETIQUETA[p.estado] || p.estado) + '</span></td>'
-                + '<td><div class="rs-acciones">' + accion + '</div></td>'
+                + '<td data-label="Código"><b>' + esc(p.codigo) + '</b></td>'
+                + '<td data-label="Suite">' + esc(p.numHabitacion || '—') + '</td>'
+                + '<td data-label="Contenido" class="rs-contenido">' + esc(contenido(p)) + '</td>'
+                + '<td data-label="Monto">S/ ' + esc(Number(p.montoTotal).toFixed(2)) + '</td>'
+                + '<td data-label="Hora">' + esc(hora(p.fHPedido)) + '</td>'
+                + '<td data-label="Estado"><span class="status rs-estado--' + esc(p.estado) + '">' + esc(ETIQUETA[p.estado] || p.estado) + '</span></td>'
+                + '<td data-label="Acción"><div class="rs-acciones">' + accion + '</div></td>'
                 + '</tr>';
         }).join('');
         if (!focoAplicado && comandaFoco) {

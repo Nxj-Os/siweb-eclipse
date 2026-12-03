@@ -9,8 +9,7 @@
         "¿Cuánto cuesta una suite?",
         "¿Qué suites están disponibles?",
         "¿Qué servicios incluyen?",
-        "¿Cuál es el horario de check-in?",
-        "Quiero hablar con recepción"
+        "¿Cuál es el horario de check-in?"
     ];
 
     var ETIQUETAS_MODO = {
@@ -70,6 +69,8 @@
         var seguro = escapar(texto);
         return seguro
             .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\[([^\]]{1,60})\]\((\/[A-Za-z0-9_\-\/]{1,80})\)/g,
+                '<a class="chat-ver-btn" href="$2">$1</a>')
             .replace(/\n/g, "<br>");
     }
 
@@ -343,7 +344,7 @@
                 renderSugerencias([
                     "¿Cuánto cuesta una suite?",
                     "¿Qué suites están disponibles?",
-                    "Quiero hablar con recepción"
+                    "¿Cuál es el horario de check-in?"
                 ]);
             } else {
                 agregarBurbuja("error",

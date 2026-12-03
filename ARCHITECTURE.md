@@ -46,7 +46,7 @@ flowchart LR
 4. `ChatbotController` identifica al usuario por sesión o por la cookie `ECLIPSE_CHAT_SID` (anónima, `HttpOnly`, `SameSite=Lax`, 30 días) y delega en `IChatbotService`.
 5. `ChatbotServiceImpl` aplica el límite de mensajes, clasifica la intención, decide el modo (público, cliente o cliente con respaldo) y arma el contexto con el catálogo real y el resumen de la conversación.
 6. Según la intención, responde con una respuesta predefinida o llama a `GeminiClient`, que hace una petición HTTP a la API de Gemini con `GEMINI_API_KEY`.
-7. Los mensajes se persisten en `conversacion_chatbot` y `mensaje_chatbot`; la derivación a recepción solo actualiza `derivo_a_reserva` y el estado de cola en memoria.
+7. Los mensajes se persisten en `conversacion_chatbot` y `mensaje_chatbot`; si la respuesta menciona suites del catálogo, `ChatContextoBuilder.conEnlacesSuites` agrega enlaces `[Ver …](/catalogo/{codTipo})` que la UI pinta como botón.
 
 ## Capas y paquetes
 
@@ -193,13 +193,13 @@ Las consultas de disponibilidad usan GET, con el valor en la URL. El limitador e
 - Cinco fallos para la misma IP e identidad activan un bloqueo de 3 minutos. El mapa de intentos y el rate limit viven en memoria y se limpian al expirar/reiniciar; no sustituyen un control distribuido.
 - El registro de fallos escribe una referencia hash parcial y la cantidad, no el usuario, IP ni contraseña en texto plano.
 
-### Asistente: modos, límites y derivación
+### Asistente: modos, límites y recomendación de suites
 
-- **Modo público**: visitante sin sesión. 10 mensajes por minuto por IP y 12 por conversación; solo responde intenciones del catálogo (saludo, tarifa, disponibilidad, servicios, política) y ofrece derivar a recepción. Una consulta abierta devuelve una respuesta predefinida que invita a crear una cuenta.
-- **Modo cliente**: sesión `ROLE_CLIENTE`. 30 mensajes por minuto y sin tope por conversación; puede hacer preguntas libres contra Gemini.
+- **Modo público**: visitante sin sesión. 10 mensajes por minuto por IP y 12 por conversación; solo responde intenciones del catálogo (saludo, tarifa, disponibilidad, servicios, política) y dirige al usuario a las suites libres con enlaces Ver al catálogo. Una consulta abierta devuelve una respuesta predefinida que invita a crear una cuenta.
+- **Modo cliente**: sesión `ROLE_CLIENTE`. 30 mensajes por minuto y sin tope por conversación; puede hacer preguntas libres contra Gemini, que recomienda suites con enlaces Ver.
 - **Cliente con respaldo**: si Gemini falla o no hay `GEMINI_API_KEY`, el cliente recibe la respuesta predefinida correspondiente a su intención y la conversación continúa.
-- **Derivación a recepción**: `ColaDerivacionStore` marca la conversación, estima 2 minutos de espera y expira a los 30. Solo cambia `conversacion_chatbot.derivo_a_reserva` y el estado de cola; **no** existe dashboard de recepción conectado, así que no se debe anunciar como flujo de atención terminado.
-- Los contadores de límite y la cola viven en memoria de cada instancia; no son controles distribuidos.
+- **Derivación a recepción (inactiva)**: el asistente ya no deriva ni activa `ColaDerivacionStore`; una petición de «hablar con recepción» se responde aquí con las suites recomendadas y sus enlaces Ver. El contrato JSON conserva `derivado`, `estadoCola` y `minutosRestantes`, pero quedan en `false`/`SIN_COLA`/`0`; `ColaDerivacionStore` sigue existiendo por si se retoma el flujo.
+- Los contadores de límite viven en memoria de cada instancia; no son controles distribuidos.
 
 ## Persistencia y modelo de datos
 

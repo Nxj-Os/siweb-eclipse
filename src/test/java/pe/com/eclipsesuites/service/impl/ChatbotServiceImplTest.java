@@ -3,7 +3,6 @@ package pe.com.eclipsesuites.service.impl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.com.eclipsesuites.config.ChatbotProperties;
@@ -86,6 +85,8 @@ class ChatbotServiceImplTest {
         lenient().when(contextoBuilder.catalogo()).thenReturn(catalogoVacio());
         lenient().when(contextoBuilder.instruccionSistema())
                 .thenReturn("Eres el asistente de Eclipse Suites.");
+        lenient().when(contextoBuilder.conEnlacesSuites(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -141,27 +142,22 @@ class ChatbotServiceImplTest {
     }
 
     @Test
-    void derivarAMarcaLaConversacionYActivaLaCola() {
+    void peticionDeRecepcionRecomiendaSuitesSinCola() {
         ChatMensajeResponseDTO respuesta = servicio.enviar(
                 SESION, null, "192.0.2.14", "WEB", "Quiero hablar con recepción");
 
         assertEquals(Intencion.DERIVAR_RECEPCION.name(), respuesta.intencion());
-        assertTrue(respuesta.derivado());
-        assertEquals(ChatbotServiceImpl.COLA_EN_COLA, respuesta.estadoCola());
-        assertEquals(ColaDerivacionStore.TIEMPO_ESTIMADO_MINUTOS,
-                respuesta.minutosRestantes());
-
-        ArgumentCaptor<ConversacionChatbot> captor =
-                ArgumentCaptor.forClass(ConversacionChatbot.class);
-        verify(conversacionRepository).save(captor.capture());
-        assertTrue(captor.getValue().getDerivoAReserva());
+        assertFalse(respuesta.derivado());
+        assertEquals(ChatbotServiceImpl.COLA_SIN_COLA, respuesta.estadoCola());
+        assertTrue(respuesta.respuesta().contains("[Ver"),
+                "La respuesta debe llevar al usuario a las suites, no a recepción");
     }
 
     @Test
-    void limpiarLaColaDevuelveAlAsistente() {
+    void laColaDeRecepcionNoSeActiva() {
         servicio.enviar(SESION, null, "192.0.2.15", "WEB",
                 "Necesito hablar con recepción");
-        assertTrue(servicio.estado(SESION, null).derivado());
+        assertFalse(servicio.estado(SESION, null).derivado());
 
         servicio.reiniciarCola(SESION);
 

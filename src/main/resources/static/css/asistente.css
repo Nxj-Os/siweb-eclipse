@@ -558,6 +558,24 @@
     transform: translateY(-1px);
 }
 
+.chat-ver-btn {
+    display: inline-block;
+    margin: 0.2rem 0.1rem;
+    padding: 0.32rem 0.8rem;
+    border-radius: 999px;
+    background: linear-gradient(110deg, var(--gold) 0%, #c4a966 100%);
+    color: #101918;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: filter 160ms ease, transform 160ms ease;
+}
+
+.chat-ver-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
 /* Formulario */
 
 .chat-form {

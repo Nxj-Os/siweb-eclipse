@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -81,7 +82,7 @@ class ChatbotApiIntegrationTest {
     }
 
     @Test
-    void derivacionARecepcionActivaElEstadoDeCola() throws Exception {
+    void peticionDeRecepcionRespondeConSuitesSinCola() throws Exception {
         mockMvc.perform(post("/api/chatbot/mensaje")
                         .with(csrf())
                         .with(request -> {
@@ -92,9 +93,9 @@ class ChatbotApiIntegrationTest {
                         .content("{\"mensaje\":\"Quiero hablar con recepción\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.intencion").value("DERIVAR_RECEPCION"))
-                .andExpect(jsonPath("$.derivado").value(true))
-                .andExpect(jsonPath("$.estadoCola").value("EN_COLA"))
-                .andExpect(jsonPath("$.minutosRestantes").value(2));
+                .andExpect(jsonPath("$.derivado").value(false))
+                .andExpect(jsonPath("$.estadoCola").value("SIN_COLA"))
+                .andExpect(jsonPath("$.respuesta", containsString("[Ver")));
     }
 
     @Test

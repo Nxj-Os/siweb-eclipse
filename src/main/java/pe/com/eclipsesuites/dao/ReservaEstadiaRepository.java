@@ -46,6 +46,17 @@ public interface ReservaEstadiaRepository extends JpaRepository<ReservaEstadia, 
     List<ReservaEstadia> buscarRecientesConCliente(Pageable pageable);
 
     @Query("""
+            select r from ReservaEstadia r
+            join fetch r.cliente
+            join fetch r.tipoHabitacion
+            left join fetch r.habitacion
+            where r.estadoReserva = :estadoReserva
+            order by coalesce(r.fechaCheckOut, r.fechaCreacion) desc
+            """)
+    List<ReservaEstadia> buscarRecientesConClientePorEstado(
+            @Param("estadoReserva") EstadoReserva estadoReserva, Pageable pageable);
+
+    @Query("""
             select count(r) > 0 from ReservaEstadia r
             where r.habitacion.id = :habitacionId
               and r.fechaInicio < :fin and r.fechaFin > :inicio

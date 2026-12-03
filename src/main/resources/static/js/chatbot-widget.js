@@ -9,7 +9,7 @@
         "¿Cuánto cuesta una suite?",
         "¿Qué suites están disponibles?",
         "¿Qué servicios incluyen?",
-        "Quiero hablar con recepción"
+        "¿Cuál es el horario de check-in?"
     ];
 
     var ETIQUETAS_MODO = {
@@ -57,7 +57,7 @@
         '<button class="eclipse-chat-enviar" id="eclipse-chat-enviar" type="submit" ',
         'aria-label="Enviar mensaje">&#10148;</button>',
         "</form>",
-        '<p class="eclipse-chat-pie">Para más ayuda, contacta con recepción</p>',
+        '<p class="eclipse-chat-pie">Pregunta por suites, tarifas o disponibilidad</p>',
         "</aside>"
     ].join("");
     document.body.appendChild(raiz);
@@ -93,6 +93,8 @@
     function formatear(texto) {
         return escapar(texto)
             .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\[([^\]]{1,60})\]\((\/[A-Za-z0-9_\-\/]{1,80})\)/g,
+                '<a class="chat-ver-btn" href="$2">$1</a>')
             .replace(/\n/g, "<br>");
     }
 

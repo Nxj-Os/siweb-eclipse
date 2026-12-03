@@ -32,15 +32,15 @@
                 return;
             }
             tbody.innerHTML = productos.map((producto) => '<tr>'
-                + '<td><b>' + esc(producto.nombre) + '</b></td>'
-                + '<td>' + esc(producto.categoria) + '</td>'
-                + '<td>S/ ' + esc(Number(producto.precio).toFixed(2)) + '</td>'
-                + '<td><div class="rs-stock">'
+                + '<td data-label="Producto"><b>' + esc(producto.nombre) + '</b></td>'
+                + '<td data-label="Categoría">' + esc(producto.categoria) + '</td>'
+                + '<td data-label="Precio">S/ ' + esc(Number(producto.precio).toFixed(2)) + '</td>'
+                + '<td data-label="Stock"><div class="rs-stock">'
                 + '<input type="number" min="0" max="100000" step="1" value="'
                 + esc(producto.stockDisponible) + '" data-stock-id="' + esc(producto.idProducto) + '">'
                 + '<span>' + estadoStock(producto) + '</span>'
                 + '</div></td>'
-                + '<td><button type="button" data-guardar-stock="' + esc(producto.idProducto)
+                + '<td data-label="Acción"><button type="button" data-guardar-stock="' + esc(producto.idProducto)
                 + '">Guardar</button></td>'
                 + '</tr>').join('');
             mensaje('');

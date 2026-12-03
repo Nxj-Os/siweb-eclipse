@@ -232,6 +232,27 @@ class RoomServiceControllerTest {
     }
 
     @Test
+    void listarPedidos_recepcionTambienTieneAcceso() throws Exception {
+        when(roomServiceService.listarPedidos()).thenReturn(List.of(pedido()));
+
+        mockMvc.perform(get("/api/roomservice/pedidos")
+                        .with(user("rosa").roles("RECEPCION")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].codigo").value("A1488"));
+
+        verify(roomServiceService).listarPedidos();
+    }
+
+    @Test
+    void listarPedidos_limpiezaNoTieneAcceso() throws Exception {
+        mockMvc.perform(get("/api/roomservice/pedidos")
+                        .with(user("elena").roles("LIMPIEZA")))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(roomServiceService);
+    }
+
+    @Test
     void actualizarEstado_sinSesionRetorna401() throws Exception {
         mockMvc.perform(patch("/api/roomservice/pedidos/A1488/estado").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -253,6 +274,21 @@ class RoomServiceControllerTest {
                         .content("{\"estado\":\"ENTREGADO\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigo").value("A1488"));
+
+        verify(roomServiceService).actualizarEstadoPedido("A1488", "ENTREGADO");
+    }
+
+    @Test
+    void actualizarEstado_recepcionTambienPuedeGestionarComandas() throws Exception {
+        when(roomServiceService.actualizarEstadoPedido("A1488", "ENTREGADO"))
+                .thenReturn(pedido());
+
+        mockMvc.perform(patch("/api/roomservice/pedidos/A1488/estado")
+                        .with(user("rosa").roles("RECEPCION"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"ENTREGADO\"}"))
+                .andExpect(status().isOk());
 
         verify(roomServiceService).actualizarEstadoPedido("A1488", "ENTREGADO");
     }
