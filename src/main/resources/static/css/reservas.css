@@ -723,12 +723,16 @@ body.reserva-page {
 }
 
 .hourly-calendar__slot--ocupada,
+.hourly-calendar__slot--limpieza,
+.hourly-calendar__slot--averia,
 .hourly-calendar__slot--no_disponible {
     border-color: rgb(255 170 160 / 35%);
     background: rgb(255 170 160 / 7%);
 }
 
 .hourly-calendar__slot--ocupada strong,
+.hourly-calendar__slot--limpieza strong,
+.hourly-calendar__slot--averia strong,
 .hourly-calendar__slot--no_disponible strong {
     color: #ffb7af;
 }

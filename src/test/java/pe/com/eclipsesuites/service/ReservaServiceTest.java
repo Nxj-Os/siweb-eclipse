@@ -236,7 +236,7 @@ class ReservaServiceTest {
                 .id(27)
                 .numHabitacion("509")
                 .tipoHabitacion(TipoHabitacion.builder().id(3).build())
-                .estadoRack("OCUPADA")
+                .estadoRack("OCUPADO")
                 .build();
         ReservaEstadia reserva = ReservaEstadia.builder()
                 .fechaInicio(FECHA_FUTURA.atTime(18, 30))
@@ -264,11 +264,60 @@ class ReservaServiceTest {
                 3, 27, FECHA_FUTURA);
 
         assertEquals(24, calendario.horas().size());
+        assertEquals("DISPONIBLE", calendario.horas().get(0).estado());
+        assertEquals("DISPONIBLE", calendario.horas().get(17).estado());
         assertEquals("OCUPADA", calendario.horas().get(18).estado());
         assertEquals("OCUPADA", calendario.horas().get(19).estado());
         assertEquals("OCUPADA", calendario.horas().get(20).estado());
         assertEquals("OCUPADA", calendario.horas().get(21).estado());
         assertEquals("DISPONIBLE", calendario.horas().get(22).estado());
+    }
+
+    @Test
+    void estadoOcupadoLegadoNoBloqueaDisponibilidadFueraDeLaReserva() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("OCUPADO")
+                .build();
+        when(tipoHabitacionRepository.existsById(3)).thenReturn(true);
+        when(habitacionRepository.findByTipoHabitacionId(3)).thenReturn(List.of(habitacion));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+
+        Set<Integer> disponibles = reservaService.listarHabitacionesDisponibles(
+                3, FECHA_FUTURA.atTime(22, 0), FECHA_FUTURA.atTime(23, 0));
+
+        assertTrue(disponibles.contains(27));
+    }
+
+    @Test
+    void limpiezaPendienteBloqueaElCalendarioHastaQueLaHabitacionEsteLista() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("509")
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("LIMPIEZA")
+                .build();
+        when(habitacionRepository.findById(27)).thenReturn(Optional.of(habitacion));
+        when(reservaEstadiaRepository.buscarOcupacionClientePorHabitacion(
+                eq(27), any(), eq(EstadoReserva.PENDIENTE_PAGO),
+                eq(FECHA_FUTURA.atStartOfDay()), eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                any(OffsetDateTime.class))).thenReturn(List.of());
+        when(extensionEstadiaRepository.buscarExtensionesPendientesDeHabitacion(
+                eq(27), eq(FECHA_FUTURA.atStartOfDay()),
+                eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                eq(EstadoExtensionReserva.PENDIENTE_PAGO), any(OffsetDateTime.class)))
+                .thenReturn(List.of());
+
+        HorarioHabitacionResponseDTO calendario = reservaService.consultarHorarioHabitacion(
+                3, 27, FECHA_FUTURA);
+
+        assertEquals("LIMPIEZA", calendario.horas().get(22).estado());
     }
 
     @Test

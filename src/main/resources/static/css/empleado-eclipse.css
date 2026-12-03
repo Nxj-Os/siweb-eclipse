@@ -727,3 +727,131 @@ dialog h2 {
 .employee-rack .schedule-key--reserved { background:#a28a36; }
 .employee-rack .schedule-key--occupied { background:#705a9e; }
 @media(max-width:760px) { .employee-rack .room-detail-dialog { padding:14px; } .employee-rack .room-occupancy-heading { align-items:flex-start; } .employee-rack .room-schedule-scroll { max-height:55vh; } }
+
+.employee-cleaning .top { justify-content:space-between; text-align:left; }
+.employee-cleaning .top .eyebrow { display:block; }
+.employee-cleaning .content { gap:16px; }
+.employee-cleaning .panel-head { align-items:flex-end; }
+.employee-cleaning .panel-head .eyebrow { margin-bottom:5px; font-size:9px; }
+.employee-cleaning .panel-head .muted { max-width:280px; color:#687482; font-size:11px; text-align:right; }
+.employee-cleaning .cleaning-list { gap:10px; margin-top:12px; }
+.employee-cleaning .cleaning-order-card {
+    display:grid;
+    grid-template-columns:48px minmax(0,1fr) auto;
+    align-items:center;
+    gap:14px;
+    padding:16px;
+    border:1px solid #e6e3db;
+    border-radius:14px;
+    background:linear-gradient(115deg,#fff 0%,#fffdf7 100%);
+    transition:border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.employee-cleaning .cleaning-order-card:hover {
+    border-color:#e4c15f;
+    box-shadow:0 8px 22px #59450c12;
+    transform:translateY(-1px);
+}
+.employee-cleaning .cleaning-order-card.is-focus { outline:2px solid #c69200; outline-offset:2px; }
+.employee-cleaning .cleaning-order-card__icon {
+    display:grid;
+    width:46px;
+    height:46px;
+    place-items:center;
+    border:1px solid #f0dfab;
+    border-radius:14px;
+    background:#fff6d8;
+    color:#8d6800;
+    font-size:23px;
+}
+.employee-cleaning .cleaning-order-card__info { min-width:0; }
+.employee-cleaning .cleaning-order-card__info h3 { margin:0 0 6px; color:#1b2430; font-size:16px; }
+.employee-cleaning .cleaning-order-card__meta { color:#718092; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.employee-cleaning .cleaning-order-card__actions { display:grid; justify-items:end; gap:9px; }
+.employee-cleaning .cleaning-order-card__status { padding:5px 10px; font-size:11px; }
+.employee-cleaning .cleaning-order-card__action { min-width:148px; padding:10px 15px; border-radius:9px; background:#172a3a; color:#fff; }
+.employee-cleaning .cleaning-order-card__action:hover { background:#29465e; filter:none; }
+.employee-cleaning .cleaning-empty {
+    display:grid;
+    justify-items:center;
+    gap:8px;
+    padding:36px 20px;
+    border:1px dashed #d8d2c2;
+    border-radius:14px;
+    background:linear-gradient(145deg,#fffdf7,#f8fafb);
+    text-align:center;
+}
+.employee-cleaning .cleaning-empty__icon {
+    display:grid;
+    width:48px;
+    height:48px;
+    place-items:center;
+    border-radius:50%;
+    background:#e4f5ea;
+    color:#167345;
+    font-size:23px;
+    font-weight:800;
+}
+.employee-cleaning .cleaning-empty h3 { margin:5px 0 0; color:#1b2430; font-size:17px; }
+.employee-cleaning .cleaning-empty p { max-width:420px; margin:0; color:#687482; font-size:13px; line-height:1.55; }
+.employee-cleaning .cleaning-empty--error .cleaning-empty__icon { background:#fff0e8; color:#a7462b; }
+.employee-cleaning dialog.cleaning-dialog,
+.employee-cleaning dialog.cleaning-feedback-dialog {
+    width:min(440px,calc(100vw - 32px));
+    max-width:none;
+    padding:30px;
+    border:1px solid #e8dfc7;
+    border-radius:22px;
+    background:#fffefa;
+    color:#1b2430;
+    box-shadow:0 24px 90px #06142640;
+}
+.employee-cleaning dialog.cleaning-dialog::backdrop,
+.employee-cleaning dialog.cleaning-feedback-dialog::backdrop { background:#0b1725a6; backdrop-filter:blur(4px); }
+.employee-cleaning .cleaning-dialog__icon,
+.employee-cleaning .cleaning-feedback-dialog__icon {
+    display:grid;
+    width:52px;
+    height:52px;
+    place-items:center;
+    margin-bottom:18px;
+    border-radius:16px;
+    background:#fff3ca;
+    color:#806000;
+    font-size:25px;
+}
+.employee-cleaning .cleaning-dialog .eyebrow { margin-bottom:7px; color:#9c760c; font-size:10px; }
+.employee-cleaning .cleaning-dialog h2,
+.employee-cleaning .cleaning-feedback-dialog h2 { margin:0; color:#172a3a; font-size:23px; line-height:1.25; }
+.employee-cleaning .cleaning-dialog > p:not(.eyebrow),
+.employee-cleaning .cleaning-feedback-dialog > p { margin:10px 0 18px; color:#647181; font-size:14px; line-height:1.6; }
+.employee-cleaning .cleaning-dialog__room {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:13px 15px;
+    border:1px solid #eee6d4;
+    border-radius:12px;
+    background:#faf8f2;
+}
+.employee-cleaning .cleaning-dialog__room span { color:#788391; font-size:10px; font-weight:800; letter-spacing:.1em; }
+.employee-cleaning .cleaning-dialog__room strong { color:#172a3a; font-size:16px; }
+.employee-cleaning .cleaning-dialog__actions { display:flex; justify-content:flex-end; gap:9px; margin-top:22px; }
+.employee-cleaning .cleaning-dialog__actions button,
+.employee-cleaning .cleaning-feedback-dialog button { min-height:42px; padding:10px 16px; border-radius:10px; }
+.employee-cleaning .cleaning-dialog__cancel { border:1px solid #d5dbe2; background:#fff; color:#334155; }
+.employee-cleaning .cleaning-dialog__accept,
+.employee-cleaning .cleaning-feedback-dialog button { background:#172a3a; color:#fff; }
+.employee-cleaning .cleaning-dialog button:disabled { cursor:wait; opacity:.65; }
+.employee-cleaning .cleaning-feedback-dialog__icon { background:#e4f5ea; color:#167345; font-weight:800; }
+@media(max-width:760px) {
+    .employee-cleaning .top { justify-content:center; text-align:center; }
+    .employee-cleaning .panel-head { align-items:flex-start; }
+    .employee-cleaning .panel-head .muted { text-align:left; }
+    .employee-cleaning .cleaning-order-card { grid-template-columns:42px minmax(0,1fr); gap:11px; padding:13px; }
+    .employee-cleaning .cleaning-order-card__icon { width:40px; height:40px; }
+    .employee-cleaning .cleaning-order-card__actions { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; width:100%; }
+    .employee-cleaning .cleaning-order-card__action { min-width:0; }
+    .employee-cleaning dialog.cleaning-dialog,
+    .employee-cleaning dialog.cleaning-feedback-dialog { padding:24px; border-radius:18px; }
+}

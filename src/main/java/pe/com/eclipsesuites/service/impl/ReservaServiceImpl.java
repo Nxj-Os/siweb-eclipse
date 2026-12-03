@@ -156,8 +156,13 @@ public class ReservaServiceImpl implements IReservaService {
         List<ExtensionEstadia> extensiones = extensionEstadiaRepository
                 .buscarExtensionesPendientesDeHabitacion(habitacionId, inicioDia, finDia,
                         EstadoExtensionReserva.PENDIENTE_PAGO, ahora);
+        boolean averiaAbierta = tieneAveriaAbierta(habitacionId);
         boolean estadoRackBloqueado = !estadoRackPermiteReserva(habitacion)
-                || tieneAveriaAbierta(habitacionId);
+                || averiaAbierta;
+        String estadoBloqueo = averiaAbierta
+                || "AVERIA".equalsIgnoreCase(habitacion.getEstadoRack()) ? "AVERIA"
+                : "LIMPIEZA".equalsIgnoreCase(habitacion.getEstadoRack())
+                        ? "LIMPIEZA" : "NO_DISPONIBLE";
         LocalDateTime ahoraLocal = LocalDateTime.now();
         List<HorarioHabitacionResponseDTO.FranjaHoraria> horas = new ArrayList<>(24);
         for (int hora = 0; hora < 24; hora++) {
@@ -170,7 +175,7 @@ public class ReservaServiceImpl implements IReservaService {
                     extension.getFechaInicio().isBefore(finHora)
                             && extension.getFechaFin().isAfter(inicioHora));
             String estado = inicioHora.isBefore(ahoraLocal) ? "PASADA"
-                    : estadoRackBloqueado ? "NO_DISPONIBLE"
+                    : estadoRackBloqueado ? estadoBloqueo
                     : ocupada ? "OCUPADA" : "DISPONIBLE";
             horas.add(new HorarioHabitacionResponseDTO.FranjaHoraria(hora, estado));
         }
@@ -421,7 +426,7 @@ public class ReservaServiceImpl implements IReservaService {
         reserva.setFechaCheckOut(ahora);
 
         if (habitacion != null) {
-            if ("OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack())) {
+            if (esEstadoRackOcupado(habitacion.getEstadoRack())) {
                 habitacion.setEstadoRack(tieneAveriaAbierta(habitacion.getId())
                         ? "AVERIA" : "LIMPIEZA");
             }
@@ -823,7 +828,7 @@ public class ReservaServiceImpl implements IReservaService {
         if (habitacion == null) {
             return;
         }
-        if ("OCUPADA".equalsIgnoreCase(habitacion.getEstadoRack())) {
+        if (esEstadoRackOcupado(habitacion.getEstadoRack())) {
             habitacion.setEstadoRack("LIBRE");
         }
         if (habitacion.getTokenQrDinamico() != null
@@ -868,7 +873,12 @@ public class ReservaServiceImpl implements IReservaService {
         String estadoRack = habitacion.getEstadoRack();
         return estadoRack != null && (estadoRack.equalsIgnoreCase("LIBRE")
                 || estadoRack.equalsIgnoreCase("DISPONIBLE")
-                || estadoRack.equalsIgnoreCase("OCUPADA"));
+                || esEstadoRackOcupado(estadoRack));
+    }
+
+    private boolean esEstadoRackOcupado(String estadoRack) {
+        return estadoRack != null && (estadoRack.equalsIgnoreCase("OCUPADA")
+                || estadoRack.equalsIgnoreCase("OCUPADO"));
     }
 
     private boolean estadoEnMantenimiento(String estadoRack) {
@@ -890,7 +900,7 @@ public class ReservaServiceImpl implements IReservaService {
                                                        LocalDateTime inicio, LocalDateTime fin,
                                                        Long extensionExcluir) {
         String estadoRack = habitacion.getEstadoRack();
-        boolean suiteOcupadaPorEstaReserva = "OCUPADA".equalsIgnoreCase(estadoRack)
+        boolean suiteOcupadaPorEstaReserva = esEstadoRackOcupado(estadoRack)
                 && reserva.getHabitacion() != null
                 && Objects.equals(reserva.getHabitacion().getId(), habitacion.getId());
         if (estadoRack == null || !(estadoRack.equalsIgnoreCase("LIBRE")

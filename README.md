@@ -378,7 +378,7 @@ Esto conserva la base configurada en `.env`; no cobra ni procesa pagos reales. P
 
 Se recomienda desplegar como **Web Service** usando el runtime **Docker**. Render detecta el `Dockerfile` de la raíz, construye la imagen y la ejecuta; el contenedor compila con Java 21 y ejecuta la aplicación con una imagen JRE, como usuario no root. `.dockerignore` excluye `.env`, los archivos del IDE y los artefactos locales de Maven. El `Dockerfile` debe permanecer versionado para que Render pueda construirlo.
 
-En Docker local la aplicación escucha en `8080` si no defines `PORT`; en Render usa el `PORT` asignado por la plataforma. Como `.env` no se copia a la imagen, pásalo explícitamente al ejecutar localmente con Neon:
+En Docker local la aplicación escucha en `8080` si no defines `PORT`; en Render usa el `PORT` asignado por la plataforma. El contenedor fija la zona horaria del hotel (`America/Lima`) para que el calendario no muestre como pasadas horas que aún son futuras en Perú. Como `.env` no se copia a la imagen, pásalo explícitamente al ejecutar localmente con Neon:
 
 ```powershell
 docker build -t siweb-eclipse:local .
