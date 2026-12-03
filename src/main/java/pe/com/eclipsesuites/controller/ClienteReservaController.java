@@ -47,12 +47,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ClienteReservaController {
 
-    public record EstadoReservaVista(String estado) {}
+    public record EstadoReservaVista(String estado, boolean qrDisponible) {}
     private record ExtensionSeleccion(Integer modalidadId, Integer horasPersonalizadas) {}
 
     private static final List<MetodoPagoReserva> METODOS_PAGO =
             List.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
-                    MetodoPagoReserva.PLIN, MetodoPagoReserva.EFECTIVO);
+                    MetodoPagoReserva.EFECTIVO);
 
     private final IReservaService reservaService;
     private final QrCodeService qrCodeService;
@@ -60,7 +60,7 @@ public class ClienteReservaController {
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
 
-    /** Ver {@code ReservaServiceImpl#pagoDirecto}: sin pasarela de pago. */
+    /** true omite el checkout y confirma la reserva al crearla. */
     @Value("${app.reserva.pago-directo:false}")
     private boolean pagoDirecto;
 
@@ -157,17 +157,13 @@ public class ClienteReservaController {
                         RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
-                    "Selecciona un método de pago.");
+                    bindingResult.getAllErrors().get(0).getDefaultMessage());
             return "redirect:/cliente/reservas/" + id + "/pago";
         }
         try {
-            if (demoMode) {
-                reservaService.simularPagoReserva(
-                        authentication.getName(), id, pago.getMetodoPago());
-            } else {
-                reservaService.registrarMetodoPagoReserva(
-                        authentication.getName(), id, pago.getMetodoPago());
-            }
+            reservaService.registrarMetodoPagoReserva(
+                    authentication.getName(), id, pago.getMetodoPago(),
+                    pago.getReferenciaOperacion());
             return "redirect:/cliente/reservas/" + id;
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
@@ -203,7 +199,8 @@ public class ClienteReservaController {
     public EstadoReservaVista estado(@PathVariable Long id, Authentication authentication) {
         ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return new EstadoReservaVista(reserva.getEstadoReserva().name());
+        return new EstadoReservaVista(
+                reserva.getEstadoReserva().name(), reserva.getTokenQr() != null);
     }
 
     @GetMapping("/{id}/extensiones/nueva")

@@ -11,7 +11,7 @@
 
     const ICONO = {
         RESERVA: '🆕', CHECK_IN: '🔑', CHECKOUT: '🧾',
-        COMANDA: '🍔', LIMPIEZA: '🧹', AVERIA: '🛠️'
+        COMANDA: '🍔', LIMPIEZA: '🧹', AVERIA: '🛠️', PAGO: '💳'
     };
     const ETIQUETA_RESUMEN = {
         reservasNuevas: 'reserva(s) pendiente(s)',

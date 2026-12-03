@@ -999,6 +999,20 @@ body.reserva-page {
     font-size: 0.82rem;
 }
 
+.field-error.field-success {
+    color: #64d49a;
+}
+
+.payment-detail-panel .reserva-field input[aria-invalid="true"] {
+    border-color: #ff746b;
+    box-shadow: 0 0 0 2px rgb(255 116 107 / 18%);
+}
+
+.payment-detail-panel .reserva-field input[aria-invalid="false"] {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
 .reserva-price {
     margin: 1rem 0 0;
     color: var(--reserva-gold);
@@ -1028,6 +1042,295 @@ body.reserva-page {
     background: rgb(154 217 215 / 5%);
     color: var(--reserva-muted);
     font-size: 0.85rem;
+}
+
+.payment-shell {
+    max-width: 760px;
+}
+
+.payment-simulation-notice {
+    border-color: rgb(255 170 160 / 45%);
+    background: rgb(255 170 160 / 8%);
+    color: #ffd1ca;
+}
+
+.payment-method-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
+}
+
+.payment-method-grid .payment-option {
+    min-height: 6rem;
+    padding: 0.9rem 0.75rem;
+}
+
+.payment-method-icon {
+    display: inline-grid;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--reserva-border);
+    border-radius: 0.75rem;
+    background: rgb(229 207 131 / 8%);
+    color: var(--reserva-gold);
+    font-size: 0.73rem;
+    font-weight: 700;
+}
+
+.payment-method-grid .payment-option > span:last-child {
+    min-width: 0;
+    padding-right: 1rem;
+}
+
+.payment-method-grid .payment-option small {
+    display: block;
+    line-height: 1.35;
+}
+
+.payment-summary__total {
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--reserva-border);
+}
+
+.payment-summary__total dd {
+    color: var(--reserva-gold);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.payment-detail-panel {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    margin: 1.25rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--reserva-border);
+    border-radius: 14px;
+    background: rgb(7 21 20 / 42%);
+}
+
+.payment-detail-panel legend {
+    padding: 0 0.4rem;
+    color: var(--reserva-gold);
+    font-weight: 600;
+}
+
+.payment-detail-panel code {
+    padding: 0.12rem 0.35rem;
+    border: 1px solid var(--reserva-border);
+    border-radius: 0.35rem;
+    color: var(--reserva-aqua);
+    white-space: nowrap;
+}
+
+.payment-detail-panel .field-hint {
+    margin: 0;
+    line-height: 1.55;
+}
+
+.payment-detail-panel .reserva-field input {
+    min-width: 0;
+}
+
+.cvv-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cvv-control input {
+    flex: 1;
+}
+
+.cvv-toggle {
+    min-height: 2.7rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.cvv-toggle:hover,
+.cvv-toggle:focus-visible {
+    border-color: var(--reserva-gold);
+}
+
+.saved-cards-area,
+.card-entry-fields {
+    display: grid;
+    gap: 0.8rem;
+}
+
+.saved-cards-area[hidden],
+.card-entry-fields[hidden] {
+    display: none;
+}
+
+.saved-cards-list {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.saved-card-history-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+}
+
+.saved-card-option {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: var(--reserva-bg);
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.saved-card-delete {
+    min-height: 2.9rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--reserva-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.saved-card-delete:hover,
+.saved-card-delete:focus-visible {
+    border-color: #ff746b;
+}
+
+.saved-card-option[aria-pressed="true"] {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
+.remember-card-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    color: var(--reserva-text);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.remember-card-option input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--reserva-gold);
+}
+
+.remember-card-option input[aria-invalid="true"] {
+    outline: 2px solid #ff746b;
+    outline-offset: 2px;
+}
+
+.payment-fields-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.payment-brand {
+    min-height: 1.2rem;
+    color: var(--reserva-aqua);
+    font-size: 0.8rem;
+}
+
+.phone-input {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--reserva-input);
+    border-radius: 10px;
+    background: var(--reserva-bg);
+    color: var(--reserva-muted);
+}
+
+.phone-input.is-invalid {
+    border-color: #ff746b;
+    box-shadow: 0 0 0 2px rgb(255 116 107 / 18%);
+}
+
+.phone-input.is-valid {
+    border-color: #64d49a;
+    box-shadow: 0 0 0 2px rgb(100 212 154 / 16%);
+}
+
+.phone-input input {
+    min-height: 2.8rem !important;
+    padding-left: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.phone-input input:focus-visible {
+    outline: 0;
+}
+
+.cash-instructions {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding-left: 1.4rem;
+    color: var(--reserva-muted);
+}
+
+.cash-instructions li::marker {
+    color: var(--reserva-gold);
+    font-weight: 700;
+}
+
+.cash-confirmation {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    color: var(--reserva-text);
+    font-size: 0.9rem;
+}
+
+.cash-confirmation input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0.2rem 0 0;
+    accent-color: var(--reserva-gold);
+}
+
+.cash-confirmation.is-invalid {
+    color: #ffaaa0;
+}
+
+.cash-confirmation.is-valid {
+    color: #64d49a;
+}
+
+.cash-confirmation input[aria-invalid="true"] {
+    outline: 2px solid #ff746b;
+    outline-offset: 2px;
+}
+
+.payment-form-error {
+    margin: 0.8rem 0 0;
+    color: #ffb7af;
+    font-size: 0.88rem;
+}
+
+.payment-detail-panel .field-error:not([hidden]) {
+    display: block;
 }
 
 .reserva-actions,
@@ -1264,6 +1567,32 @@ body.reserva-page {
 }
 
 @media (max-width: 680px) {
+    .payment-method-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-method-grid .payment-option {
+        min-height: 4.5rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .payment-fields-row {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-shell .reservation-card__actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .payment-shell .reservation-card__actions .button {
+        width: 100%;
+    }
+
+    .payment-detail-panel {
+        padding: 0.85rem;
+    }
+
     .reserva-layout {
         grid-template-columns: 1fr;
     }
