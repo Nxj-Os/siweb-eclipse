@@ -15,8 +15,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Sesiones HTTP para los accesos de cliente y empleado.
 - Catálogo de siete suites y flujo de reserva por habitación física, con disponibilidad por intervalo, duración de 4, 6 o 12 horas y vista previa.
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
-- La reserva se confirma de inmediato por defecto mientras no haya pasarela integrada (`app.reserva.pago-directo=true`), sin retención ni pantalla de cobro. Con `APP_RESERVA_PAGO_DIRECTO=false`, se retiene la habitación cinco minutos y queda pendiente de validación manual en recepción.
-- En el flujo de validación manual, el formulario valida localmente formato y longitud de tarjeta según la marca y vencimiento `MM/AA`; permite guardar hasta tres tarjetas en el navegador con titular, marca y últimos cuatro dígitos, sin almacenar el número completo, vencimiento ni CVV. Yape solicita celular peruano y código de aprobación de seis dígitos (no PIN/OTP). No hay integración con pasarela ni se realiza un cobro; datos completos de tarjeta y celular no se envían al servidor. Recepción revisa el método, monto y referencia Yape reportada antes de confirmar. El pago en efectivo se completa en recepción.
+- Reserva confirmada de inmediato mientras no haya pasarela de pago integrada (`app.reserva.pago-directo=true`): sin retención de cinco minutos ni pantalla de cobro. Poniendo `APP_RESERVA_PAGO_DIRECTO=false` vuelve la retención y la validación manual en recepción.
 - Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
 - Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
 - Catálogo de las siete categorías publicadas por Hotel Eclipse, con imágenes locales, tarifas
@@ -118,8 +117,8 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/cliente/reservas/disponibilidad` | Devuelve habitaciones libres para el intervalo; excluye las bloqueadas por limpieza o avería abierta. |
 | `POST` | `/cliente/reservas` | Con `app.reserva.pago-directo=true` (por defecto) crea la reserva `CONFIRMADA` con QR, sin retención ni pantalla de pago. Con `false`, retiene la habitación cinco minutos y la deja `PENDIENTE_PAGO`. |
 | `GET` | `/cliente/reservas/{id}/pago` | Muestra el método de pago y la cuenta regresiva de la retención (solo si la reserva sigue pendiente). |
-| `POST` | `/cliente/reservas/{id}/pagar` | Registra el método, envía un aviso a recepción y redirige al detalle de la reserva; no confirma el pago. La pantalla consulta el estado y muestra el QR cuando recepción valida el pago. Los datos de tarjeta, nombre, CVV y celular no se envían. Para Yape se incluye únicamente la referencia de aprobación reportada, de seis dígitos; no debe ser un PIN/OTP. |
-| `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva confirmada. |
+| `POST` | `/cliente/reservas/{id}/pagar` | Simula el pago en demo; en modo normal registra el método para validación manual. |
+| `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva pagada. |
 | `GET` | `/cliente/reservas` | Lista las reservas del cliente autenticado. |
 | `GET` | `/cliente/reservas/{id}` | Muestra el estado, habitación, horario y QR de una reserva propia. |
 | `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | En demo, consulta en vivo si el intervalo seleccionado sigue libre y devuelve su precio estimado. |
@@ -152,7 +151,7 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/roomservice/pedidos` | Listado de comandas para el panel del empleado; requiere rol `ROOMSERVICE` o `ADMIN`. |
 | `GET` | `/api/roomservice/pedidos/{codigo}?token=...` | Estado de la comanda del huésped con avance automático; sin token se consulta solo por código. |
 | `PATCH` | `/api/roomservice/pedidos/{codigo}/estado` | Fuerza el estado desde el sistema de empleado (rol ROOMSERVICE o ADMIN); solo permite avances. |
-| `GET` | `/cliente/reservas/{id}/estado` | Devuelve el estado actualizado y si el QR está disponible para una reserva propia; la pantalla de confirmación lo consulta para reflejar la aprobación de recepción y el check-in. |
+| `GET` | `/cliente/reservas/{id}/estado` | Estado actualizado de una reserva propia; permite que la confirmación muestre Room Service cuando recepción registra el check-in. |
 | `GET` | `/empleado/recepcion` | Rack visual con suites, métricas y detalle de ocupación; roles ADMIN y RECEPCION. |
 | `GET` | `/empleado/checkout` | Salidas de recepción (ADMIN/RECEPCION), check-out manual y creación de la orden de limpieza. Acepta `?reserva=` para resaltar una estadía. |
 | `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
@@ -218,7 +217,7 @@ Los tres modos posibles de `modo`:
 5. Para una cuenta de cliente existente, abre `/login?tipo=cliente` y usa el correo y la contraseña elegidos al registrarse.
 6. Para empleados, abre `/login?tipo=empleado` y usa username y contraseña de desarrollo o las credenciales de la base configurada.
 7. El cliente elige una suite, una habitación libre, la fecha, la hora y una duración de 4, 6 o 12 horas.
-8. Por defecto, la reserva queda confirmada al instante y el QR aparece en el detalle. Si `APP_RESERVA_PAGO_DIRECTO=false`, la habitación se retiene cinco minutos y se muestra el checkout para reportar el pago; recepción lo valida manualmente en `/recepcion/reservas`. No se realizan cobros ni se envían datos completos de tarjeta, nombre, CVV o celular.
+8. Con la configuración actual la reserva queda confirmada al instante (sin retención ni cobro) y el QR aparece en el detalle. Si se activa la retención con `APP_RESERVA_PAGO_DIRECTO=false`, se muestra la pantalla de pago y recepción valida el pago en `/recepcion/reservas`.
 9. Al llegar, el cliente presenta el QR de la reserva y recepción registra el check-in desde el detalle de la habitación en `/empleado/recepcion` (o desde la bandeja de recepción). La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
 10. La emisión de boletas PDF y el envío por correo quedan fuera de esta demo.
 
@@ -365,14 +364,7 @@ Al ejecutar `SiwebEclipseApplication` desde VS Code, la configuración carga `.e
 .\mvnw.cmd spring-boot:run
 ```
 
-El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. Para usar otro perfil, actívalo explícitamente, por ejemplo `SPRING_PROFILES_ACTIVE=demo`. El checkout con validación manual está disponible sin cambiar de perfil. Para probar funciones internas de simulación sin cambiar de base de datos, activa el perfil adicional `pagos-simulacion` junto con Neon:
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = "neon,pagos-simulacion"
-.\mvnw.cmd spring-boot:run
-```
-
-Esto conserva la base configurada en `.env`; no cobra ni procesa pagos reales. Para PostgreSQL local, usa `SPRING_PROFILES_ACTIVE=default,pagos-simulacion`. No actives este perfil en producción.
+El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. Para usar otro perfil, actívalo explícitamente, por ejemplo `SPRING_PROFILES_ACTIVE=demo`.
 
 ### Despliegue en Render
 

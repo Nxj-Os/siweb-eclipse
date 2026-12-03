@@ -18,20 +18,16 @@
     </header>
     <main class="reserva-shell reserva-shell--narrow">
         <section class="confirmation-card" id="reservation-confirmation"
-                 th:attr="data-reserva-id=${reserva.id},data-estado=${reserva.estadoReserva.name()},data-esperando-validacion=${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago != null}">
+                 th:attr="data-reserva-id=${reserva.id},data-estado=${reserva.estadoReserva.name()}">
             <span class="confirmation-icon" aria-hidden="true">
                 <i class="bi" th:classappend="${reserva.estadoReserva.name() == 'CHECKED_IN' ? ' bi-check-lg' : ' bi-calendar-check'}"></i>
             </span>
             <p class="reserva-eyebrow">Reserva <span th:text="${'#' + reserva.id}">#1</span></p>
-            <h1 th:text="${reserva.estadoReserva.name() == 'CHECKED_IN' ? 'Check-in completado' : (reserva.estadoReserva.name() == 'CONFIRMADA' ? 'Tu reserva está confirmada' : (reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago != null ? 'Reporte recibido' : 'Estado de tu reserva'))}">
+            <h1 th:text="${reserva.estadoReserva.name() == 'CHECKED_IN' ? 'Check-in completado' : (reserva.estadoReserva.name() == 'CONFIRMADA' ? 'Tu reserva está confirmada' : 'Estado de tu reserva')}">
                 Estado de tu reserva
             </h1>
-            <p th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago == null}">
+            <p th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO'}">
                 Tu habitación está retenida por cinco minutos. Completa el pago para confirmar la reserva.
-            </p>
-            <p th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago != null}"
-               id="reservation-status-copy" aria-live="polite">
-                Recibimos tu reporte de pago. Recepción lo revisará; esta página se actualizará automáticamente y mostrará el QR cuando lo apruebe.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CONFIRMADA' and pagoDirecto}">
                 <span id="reservation-status-copy">
@@ -58,32 +54,22 @@
             <p th:if="${reserva.estadoReserva.name() == 'EXPIRADA'}">
                 El tiempo de pago terminó y la habitación volvió a estar disponible.
             </p>
-            <div class="reserva-alert reserva-alert--success" th:if="${pagoSimulado}" role="status">
-                Simulación completada: la reserva quedó confirmada, pero no se realizó ningún cobro.
-            </div>
             <div class="status-pill"
-                 id="reservation-status-pill"
                  th:classappend="${' status-pill--' + #strings.toLowerCase(reserva.estadoReserva.name())}"
-                 th:text="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago != null ? 'Pago en revisión' : reserva.estadoReserva.etiqueta}">Pendiente de pago</div>
+                 th:text="${reserva.estadoReserva.etiqueta}">Pendiente de pago</div>
             <dl class="reservation-summary">
                 <div><dt>Suite</dt><dd th:text="${reserva.tipoHabitacion.nombreTematico}">Suite</dd></div>
                 <div><dt>Habitación</dt><dd th:text="${reserva.habitacion.numHabitacion}">509</dd></div>
                 <div><dt>Ingreso</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
                 <div><dt>Salida</dt><dd th:text="${#temporals.format(reserva.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                <div><dt>Duración inicial</dt><dd
-                    th:text="${reserva.duracionHoras != null
-                        ? #numbers.formatDecimal(reserva.duracionHoras, 1, 0) + ' horas'
-                        : reserva.modalidadTurno.nombreTurno}">4 horas</dd></div>
+                <div><dt>Duración inicial</dt><dd th:text="${reserva.modalidadTurno.nombreTurno}">4 horas</dd></div>
                 <div><dt>Personas</dt><dd th:text="${reserva.cantidadPersonas}">2</dd></div>
                 <div><dt>Método de pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Yape</dd></div>
                 <div><dt>Total</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(reserva.montoTotal, 1, 2)}">S/ 0.00</dd></div>
             </dl>
-            <section class="qr-confirmation" id="reservation-qr"
-                     th:hidden="${reserva.tokenQr == null or reserva.estadoReserva.name() == 'PENDIENTE_PAGO'}">
+            <section class="qr-confirmation" th:if="${reserva.tokenQr != null}">
                 <h2>Código QR para check-in</h2>
-                <img class="reservation-qr" id="reservation-qr-image"
-                     th:if="${reserva.tokenQr != null}"
-                     th:src="@{/cliente/reservas/{id}/qr(id=${reserva.id})}"
+                <img class="reservation-qr" th:src="@{/cliente/reservas/{id}/qr(id=${reserva.id})}"
                      alt="Código QR de la reserva">
                 <p>Este QR es personal y solo puede validarse una vez, hasta el final de tu estadía.</p>
             </section>
@@ -94,7 +80,7 @@
             </div>
             <div class="confirmation-actions">
                 <a class="button button--primary"
-                   th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago == null}"
+                   th:if="${reserva.estadoReserva.name() == 'PENDIENTE_PAGO'}"
                    th:href="@{/cliente/reservas/{id}/pago(id=${reserva.id})}">Completar pago</a>
                 <a class="button button--primary"
                    id="room-service-action"

@@ -1,14 +1,12 @@
 package pe.com.eclipsesuites.controller;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.com.eclipsesuites.config.SecurityConfig;
-import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoReserva;
@@ -36,22 +34,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -82,31 +74,6 @@ class ClienteReservaControllerTest {
                         .with(user("cliente@example.com").roles("CLIENTE")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(view().name("redirect:/inicio"));
-    }
-
-    @Test
-    void crearReservaConDuracionPersonalizadaEnviaLasHorasElegidas() throws Exception {
-        when(reservaService.crearReserva(eq("cliente@example.com"), any(ReservaRequestDTO.class)))
-                .thenReturn(reservaPendiente());
-
-        mockMvc.perform(post("/cliente/reservas")
-                        .param("tipoHabitacionId", "3")
-                        .param("habitacionId", "27")
-                        .param("duracionPersonalizada", "true")
-                        .param("horasPersonalizadas", "2")
-                        .param("fechaReserva", "2099-06-15")
-                        .param("horaInicio", "18:00")
-                        .param("cantidadPersonas", "2")
-                        .with(user("cliente@example.com").roles("CLIENTE"))
-                        .with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(view().name("redirect:/cliente/reservas/17/pago"));
-
-        ArgumentCaptor<ReservaRequestDTO> solicitudCaptor =
-                ArgumentCaptor.forClass(ReservaRequestDTO.class);
-        verify(reservaService).crearReserva(eq("cliente@example.com"), solicitudCaptor.capture());
-        assertTrue(solicitudCaptor.getValue().isDuracionPersonalizada());
-        assertEquals(2, solicitudCaptor.getValue().getHorasPersonalizadas());
     }
 
     @Test
@@ -151,8 +118,6 @@ class ClienteReservaControllerTest {
     @Test
     void detalleMuestraEstadoYResumenDeLaReserva() throws Exception {
         ReservaEstadia reserva = reservaPendiente();
-        reserva.setDuracionHoras(new BigDecimal("2.00"));
-        reserva.setMontoTotal(new BigDecimal("62.50"));
         when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
                 .thenReturn(Optional.of(reserva));
 
@@ -161,22 +126,7 @@ class ClienteReservaControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("cliente/confirmacion-reserva"))
                 .andExpect(content().string(containsString("Suite Galaxia")))
-                .andExpect(content().string(containsString("<dt>Duración inicial</dt><dd>2 horas</dd>")))
-                .andExpect(content().string(containsString("S/ 62.50")));
-    }
-
-    @Test
-    void detalleDePagoReportadoInformaRevisionYEsperaLaAprobacion() throws Exception {
-        when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
-                .thenReturn(Optional.of(reservaPendiente()));
-
-        mockMvc.perform(get("/cliente/reservas/17")
-                        .with(user("cliente@example.com").roles("CLIENTE")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Reporte recibido")))
-                .andExpect(content().string(containsString("Recepción lo revisará")))
-                .andExpect(content().string(containsString("id=\"reservation-qr\" hidden")))
-                .andExpect(content().string(not(containsString(">Completar pago</a>"))));
+                .andExpect(content().string(containsString("S/ 125.00")));
     }
 
     @Test
@@ -203,15 +153,13 @@ class ClienteReservaControllerTest {
     void estadoDevuelveSoloElEstadoDeLaReservaPropia() throws Exception {
         ReservaEstadia reserva = reservaPendiente();
         reserva.setEstadoReserva(EstadoReserva.CHECKED_IN);
-        reserva.setTokenQr("qr-token");
         when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
                 .thenReturn(Optional.of(reserva));
 
         mockMvc.perform(get("/cliente/reservas/17/estado")
                         .with(user("cliente@example.com").roles("CLIENTE")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("CHECKED_IN"))
-                .andExpect(jsonPath("$.qrDisponible").value(true));
+                .andExpect(jsonPath("$.estado").value("CHECKED_IN"));
     }
 
     @Test
@@ -256,71 +204,17 @@ class ClienteReservaControllerTest {
     }
 
     @Test
-    void pagoMuestraCamposDeTarjetaYYapeEnCualquierPerfil() throws Exception {
-        ReservaEstadia reserva = reservaPendiente();
-        reserva.setDuracionHoras(new BigDecimal("2.00"));
-        reserva.setMontoTotal(new BigDecimal("62.50"));
+    void pagoMuestraCuentaRegresivaYMetodosDemo() throws Exception {
         when(reservaService.buscarReservaCliente(17L, "cliente@example.com"))
-                .thenReturn(Optional.of(reserva));
+                .thenReturn(Optional.of(reservaPendiente()));
 
         mockMvc.perform(get("/cliente/reservas/17/pago")
                         .with(user("cliente@example.com").roles("CLIENTE")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("cliente/reserva-pago"))
-                .andExpect(content().string(containsString("Tiempo para completar")))
-                .andExpect(content().string(containsString("Elige un método")))
-                .andExpect(content().string(containsString("Yape")))
-                .andExpect(content().string(not(containsString("Modo demostración"))))
-                .andExpect(content().string(containsString("MM/AA")))
-                .andExpect(content().string(containsString("Código de aprobación")))
-                .andExpect(content().string(containsString("id=\"saved-cards-area\"")))
-                .andExpect(content().string(containsString("id=\"remember-card\"")))
-                .andExpect(content().string(not(containsString("Nombre para guardar"))))
-                .andExpect(content().string(containsString("id=\"card-number\"")))
-                .andExpect(content().string(containsString("id=\"toggle-cvv\"")))
-                .andExpect(content().string(containsString("id=\"yape-phone\"")))
-                .andExpect(content().string(containsString("id=\"yape-reference\"")))
-                .andExpect(content().string(containsString("<dt>Duración</dt><dd>2 horas</dd>")))
-                .andExpect(content().string(containsString("S/ 62.50")))
-                .andExpect(content().string(not(containsString("name=\"card-number\""))))
-                .andExpect(content().string(not(containsString("name=\"cardholder\""))))
-                .andExpect(content().string(not(containsString("name=\"card-expiry\""))))
-                .andExpect(content().string(not(containsString("name=\"card-cvv\""))))
-                .andExpect(content().string(not(containsString("name=\"yape-phone\""))))
-                .andExpect(content().string(not(containsString("Formato peruano"))))
-                .andExpect(content().string(not(containsString("Referencia de 6 dígitos"))))
-                .andExpect(content().string(not(containsString("name=\"yape-phone\""))))
-                .andExpect(content().string(containsString("name=\"referenciaOperacion\"")));
-    }
-
-    @Test
-    void pagoRechazaCodigoDeAprobacionQueNoTieneSeisDigitos() throws Exception {
-        mockMvc.perform(post("/cliente/reservas/17/pagar")
-                        .param("metodoPago", "YAPE")
-                        .param("referenciaOperacion", "12345")
-                        .with(user("cliente@example.com").roles("CLIENTE"))
-                        .with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(flash().attribute("errorReserva",
-                        "El código de aprobación debe tener exactamente 6 dígitos."));
-
-        verifyNoInteractions(reservaService);
-    }
-
-    @Test
-    void pagoSolicitaValidacionDeRecepcionSinConfirmarseAutomaticamente() throws Exception {
-        mockMvc.perform(post("/cliente/reservas/17/pagar")
-                        .param("metodoPago", "YAPE")
-                        .param("referenciaOperacion", "123456")
-                        .with(user("cliente@example.com").roles("CLIENTE"))
-                        .with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(view().name("redirect:/cliente/reservas/17"));
-
-        verify(reservaService).registrarMetodoPagoReserva(
-                "cliente@example.com", 17L, MetodoPagoReserva.YAPE, "123456");
-        verify(reservaService, never()).simularPagoReserva(
-                "cliente@example.com", 17L, MetodoPagoReserva.YAPE);
+                .andExpect(content().string(containsString("Tiempo para pagar")))
+                .andExpect(content().string(containsString("Simular pago y confirmar")))
+                .andExpect(content().string(containsString("Yape")));
     }
 
     @Test

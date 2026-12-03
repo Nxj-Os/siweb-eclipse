@@ -30,8 +30,7 @@
             <p>Las nuevas solicitudes de clientes apareceran aqui.</p>
         </div>
         <section class="reservation-list" th:if="${not #lists.isEmpty(reservas)}" aria-label="Reservas pendientes">
-            <article class="reservation-card" th:each="reserva : ${reservas}"
-                     th:id="${'reserva-' + reserva.id}">
+            <article class="reservation-card" th:each="reserva : ${reservas}">
                 <div class="reservation-card__top">
                     <div>
                         <p class="reservation-code" th:text="${'Reserva #' + reserva.id}">Reserva #1</p>

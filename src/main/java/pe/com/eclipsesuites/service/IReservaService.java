@@ -44,8 +44,7 @@ public interface IReservaService {
                                       MetodoPagoReserva metodoPago);
 
     ReservaEstadia registrarMetodoPagoReserva(String correoCliente, Long reservaId,
-                                              MetodoPagoReserva metodoPago,
-                                              String referenciaOperacion);
+                                              MetodoPagoReserva metodoPago);
 
     List<ReservaEstadia> listarReservasCliente(String correoCliente);
 

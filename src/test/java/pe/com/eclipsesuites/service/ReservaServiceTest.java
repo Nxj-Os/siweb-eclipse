@@ -9,8 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import pe.com.eclipsesuites.dao.ClienteRepository;
-import pe.com.eclipsesuites.dao.AgendaNotificacionRepository;
-import pe.com.eclipsesuites.dao.ComprobantePagoRepository;
 import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
@@ -18,15 +16,12 @@ import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
-import pe.com.eclipsesuites.dao.TransaccionPagoRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
-import pe.com.eclipsesuites.entity.AgendaNotificacion;
-import pe.com.eclipsesuites.entity.ComprobantePago;
 import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
@@ -40,7 +35,6 @@ import pe.com.eclipsesuites.entity.ReporteAveria;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
 import pe.com.eclipsesuites.entity.TarifaHabitacionPK;
-import pe.com.eclipsesuites.entity.TransaccionPago;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
 import pe.com.eclipsesuites.service.impl.ReservaServiceImpl;
 
@@ -74,8 +68,6 @@ class ReservaServiceTest {
     @Mock
     private ClienteRepository clienteRepository;
     @Mock
-    private AgendaNotificacionRepository agendaNotificacionRepository;
-    @Mock
     private TipoHabitacionRepository tipoHabitacionRepository;
     @Mock
     private ModalidadTurnoRepository modalidadTurnoRepository;
@@ -85,10 +77,6 @@ class ReservaServiceTest {
     private TarifaHabitacionRepository tarifaHabitacionRepository;
     @Mock
     private ReservaEstadiaRepository reservaEstadiaRepository;
-    @Mock
-    private ComprobantePagoRepository comprobantePagoRepository;
-    @Mock
-    private TransaccionPagoRepository transaccionPagoRepository;
     @Mock
     private ExtensionEstadiaRepository extensionEstadiaRepository;
 
@@ -191,46 +179,6 @@ class ReservaServiceTest {
     }
 
     @Test
-    void crearReservaPersonalizadaDeDosHorasConservaDuracionPrecioYSalida() {
-        Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
-        TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
-        Habitacion habitacion = Habitacion.builder()
-                .id(27)
-                .tipoHabitacion(tipo)
-                .estadoRack("OCUPADA")
-                .build();
-        TarifaHabitacion tarifa = TarifaHabitacion.builder()
-                .id(new TarifaHabitacionPK(3, 5))
-                .precioEstadiaBase(new BigDecimal("80.00"))
-                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
-                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
-                .build();
-        ReservaRequestDTO solicitud = request(3, 27, null, FECHA_FUTURA, 2);
-        solicitud.setDuracionPersonalizada(true);
-        solicitud.setHorasPersonalizadas(2);
-        when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
-                .thenReturn(Optional.of(cliente));
-        when(tipoHabitacionRepository.findById(3)).thenReturn(Optional.of(tipo));
-        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
-        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
-        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
-        when(reservaEstadiaRepository.existeCruceActivo(
-                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
-                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
-        when(extensionEstadiaRepository.existeCrucePendiente(
-                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
-                any(OffsetDateTime.class))).thenReturn(false);
-        when(reservaEstadiaRepository.save(any(ReservaEstadia.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        ReservaEstadia reserva = reservaService.crearReserva("ana@example.com", solicitud);
-
-        assertEquals(new BigDecimal("2"), reserva.getDuracionHoras());
-        assertEquals(FECHA_FUTURA.atTime(20, 0), reserva.getFechaFin());
-        assertEquals(new BigDecimal("40.00"), reserva.getMontoTotal());
-    }
-
-    @Test
     void calendarioDeHabitacionMuestraLasHorasOcupadasYLibres() {
         Habitacion habitacion = Habitacion.builder()
                 .id(27)
@@ -319,15 +267,12 @@ class ReservaServiceTest {
                 .id(11L)
                 .cliente(Cliente.builder().correoElectronico("ana@example.com").build())
                 .habitacion(Habitacion.builder().id(27).build())
-                .montoTotal(new BigDecimal("80.00"))
                 .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
                 .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(4))
                 .build();
         when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
                 11L, "ana@example.com")).thenReturn(Optional.of(reserva));
         when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
-        when(comprobantePagoRepository.save(any(ComprobantePago.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         ReservaEstadia pagada = reservaService.simularPagoReserva(
                 "ana@example.com", 11L, MetodoPagoReserva.YAPE);
@@ -337,106 +282,6 @@ class ReservaServiceTest {
         assertNotNull(pagada.getFechaPago());
         assertNotNull(pagada.getTokenQr());
         org.junit.jupiter.api.Assertions.assertNull(pagada.getReservaTemporalHasta());
-
-        ArgumentCaptor<ComprobantePago> comprobanteCaptor =
-                ArgumentCaptor.forClass(ComprobantePago.class);
-        verify(comprobantePagoRepository).save(comprobanteCaptor.capture());
-        ComprobantePago comprobante = comprobanteCaptor.getValue();
-        assertEquals(11L, comprobante.getIdReserva());
-        assertEquals(new BigDecimal("80.00"), comprobante.getMontoTotal());
-        assertEquals("YAPE", comprobante.getMetodoPago());
-        assertEquals("APROBADO_SIMULADO", comprobante.getEstado());
-        assertTrue(comprobante.getNumeroComprobante().startsWith("SIM-"));
-
-        ArgumentCaptor<TransaccionPago> transaccionCaptor =
-                ArgumentCaptor.forClass(TransaccionPago.class);
-        verify(transaccionPagoRepository).save(transaccionCaptor.capture());
-        TransaccionPago transaccion = transaccionCaptor.getValue();
-        assertSame(comprobante, transaccion.getComprobantePago());
-        assertEquals("PAGO_SIMULADO", transaccion.getTipoTransaccion());
-        assertEquals(new BigDecimal("80.00"), transaccion.getMonto());
-        assertEquals(comprobante.getNumeroComprobante(), transaccion.getReferencia());
-        assertEquals("APROBADO_SIMULADO", transaccion.getEstado());
-    }
-
-    @Test
-    void pagoSimuladoEnPerfilNormalSoloSePermiteConLaBanderaActiva() {
-        ReflectionTestUtils.setField(reservaService, "demoMode", false);
-        ReflectionTestUtils.setField(reservaService, "pagosSimulacion", true);
-        ReservaEstadia reserva = ReservaEstadia.builder()
-                .id(11L)
-                .habitacion(Habitacion.builder().id(27).build())
-                .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
-                .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(4))
-                .build();
-        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
-                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
-
-        ReservaEstadia pagada = reservaService.simularPagoReserva(
-                "ana@example.com", 11L, MetodoPagoReserva.TARJETA);
-
-        assertEquals(EstadoReserva.CONFIRMADA, pagada.getEstadoReserva());
-        assertEquals(MetodoPagoReserva.TARJETA, pagada.getMetodoPago());
-        assertNotNull(pagada.getFechaPago());
-        assertNotNull(pagada.getTokenQr());
-        assertNull(pagada.getReservaTemporalHasta());
-    }
-
-    @Test
-    void pagoSimuladoRechazaReservaConRetencionVencida() {
-        ReservaEstadia reserva = ReservaEstadia.builder()
-                .id(11L)
-                .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
-                .reservaTemporalHasta(OffsetDateTime.now().minusSeconds(1))
-                .build();
-        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
-                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
-
-        assertThrows(IllegalStateException.class, () -> reservaService.simularPagoReserva(
-                "ana@example.com", 11L, MetodoPagoReserva.YAPE));
-        verify(reservaEstadiaRepository, never()).save(any(ReservaEstadia.class));
-        verify(comprobantePagoRepository, never()).save(any(ComprobantePago.class));
-        verify(transaccionPagoRepository, never()).save(any(TransaccionPago.class));
-    }
-
-    @Test
-    void solicitudDePagoNotificaARecepcionSinConfirmarLaReserva() {
-        ReservaEstadia reserva = ReservaEstadia.builder()
-                .id(11L)
-                .cliente(Cliente.builder().nombre("Ana").apellido("Torres").build())
-                .tipoHabitacion(TipoHabitacion.builder().nombreTematico("Suite Panorámica").build())
-                .habitacion(Habitacion.builder().id(27).numHabitacion("316").build())
-                .montoTotal(new BigDecimal("80.00"))
-                .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
-                .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(1))
-                .build();
-        when(reservaEstadiaRepository.findByIdAndClienteCorreoElectronicoIgnoreCase(
-                11L, "ana@example.com")).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
-        when(agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
-                11L, "RECEPCION", "Pago por validar · Reserva #11"))
-                .thenReturn(Optional.empty());
-
-        ReservaEstadia pendiente = reservaService.registrarMetodoPagoReserva(
-                "ana@example.com", 11L, MetodoPagoReserva.YAPE, "123456");
-
-        assertSame(reserva, pendiente);
-        assertEquals(EstadoReserva.PENDIENTE_PAGO, pendiente.getEstadoReserva());
-        assertEquals(MetodoPagoReserva.YAPE, pendiente.getMetodoPago());
-        assertTrue(pendiente.getReservaTemporalHasta().isAfter(OffsetDateTime.now()));
-
-        ArgumentCaptor<AgendaNotificacion> avisoCaptor =
-                ArgumentCaptor.forClass(AgendaNotificacion.class);
-        verify(agendaNotificacionRepository).save(avisoCaptor.capture());
-        AgendaNotificacion aviso = avisoCaptor.getValue();
-        assertEquals("Pago por validar · Reserva #11", aviso.titulo);
-        assertEquals("RECEPCION", aviso.destinatario);
-        assertEquals(11L, aviso.eventoId);
-        assertTrue(aviso.detalle.contains("Ana Torres"));
-        assertTrue(aviso.detalle.contains("reporta un pago por Yape"));
-        assertTrue(aviso.detalle.contains("S/ 80.00"));
-        assertTrue(aviso.detalle.contains("Código de aprobación reportado: 123456"));
     }
 
     @Test

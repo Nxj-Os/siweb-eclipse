@@ -6,8 +6,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.com.eclipsesuites.dao.ClienteRepository;
-import pe.com.eclipsesuites.dao.AgendaNotificacionRepository;
-import pe.com.eclipsesuites.dao.ComprobantePagoRepository;
 import pe.com.eclipsesuites.dao.ExtensionEstadiaRepository;
 import pe.com.eclipsesuites.dao.HabitacionRepository;
 import pe.com.eclipsesuites.dao.ModalidadTurnoRepository;
@@ -15,7 +13,6 @@ import pe.com.eclipsesuites.dao.OrdenLimpiezaRepository;
 import pe.com.eclipsesuites.dao.ReporteAveriaRepository;
 import pe.com.eclipsesuites.dao.ReservaEstadiaRepository;
 import pe.com.eclipsesuites.dao.TarifaHabitacionRepository;
-import pe.com.eclipsesuites.dao.TransaccionPagoRepository;
 import pe.com.eclipsesuites.dao.TipoHabitacionRepository;
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
@@ -24,8 +21,6 @@ import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
-import pe.com.eclipsesuites.entity.AgendaNotificacion;
-import pe.com.eclipsesuites.entity.ComprobantePago;
 import pe.com.eclipsesuites.entity.EstadoAveria;
 import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoOrdenLimpieza;
@@ -37,7 +32,6 @@ import pe.com.eclipsesuites.entity.ModalidadTurno;
 import pe.com.eclipsesuites.entity.OrdenLimpieza;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TarifaHabitacion;
-import pe.com.eclipsesuites.entity.TransaccionPago;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
 import pe.com.eclipsesuites.service.IReservaService;
 
@@ -69,14 +63,11 @@ public class ReservaServiceImpl implements IReservaService {
     private static final int HORAS_TARIFA_ESTANDAR = 4;
 
     private final ClienteRepository clienteRepository;
-    private final AgendaNotificacionRepository agendaNotificacionRepository;
     private final TipoHabitacionRepository tipoHabitacionRepository;
     private final ModalidadTurnoRepository modalidadTurnoRepository;
     private final HabitacionRepository habitacionRepository;
     private final TarifaHabitacionRepository tarifaHabitacionRepository;
     private final ReservaEstadiaRepository reservaEstadiaRepository;
-    private final ComprobantePagoRepository comprobantePagoRepository;
-    private final TransaccionPagoRepository transaccionPagoRepository;
     private final ExtensionEstadiaRepository extensionEstadiaRepository;
     private final OrdenLimpiezaRepository ordenLimpiezaRepository;
     private final ReporteAveriaRepository reporteAveriaRepository;
@@ -84,11 +75,11 @@ public class ReservaServiceImpl implements IReservaService {
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
 
-    @Value("${app.pagos.simulacion:false}")
-    private boolean pagosSimulacion;
-
     /**
-     * Actívalo solo si se desea omitir el checkout y confirmar la reserva al crearla.
+     * Sin pasarela de pago integrada, la reserva se confirma en el mismo
+     * alta: no se retiene la suite durante los {@link #MINUTOS_PARA_PAGAR}
+     * minutos ni se muestra la pantalla de pago. Ponlo en {@code false}
+     * cuando vuelva el cobro real.
      */
     @Value("${app.reserva.pago-directo:false}")
     private boolean pagoDirecto;
@@ -244,55 +235,22 @@ public class ReservaServiceImpl implements IReservaService {
     @Transactional
     public ReservaEstadia simularPagoReserva(String correoCliente, Long reservaId,
                                              MetodoPagoReserva metodoPago) {
-        if (!demoMode && !pagosSimulacion) {
-            throw new IllegalStateException("La simulación de pagos está deshabilitada.");
-        }
-        if (metodoPago == null || !Set.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
-                MetodoPagoReserva.EFECTIVO).contains(metodoPago)) {
-            throw new IllegalArgumentException("El método de pago simulado no es válido.");
+        if (!demoMode) {
+            throw new IllegalStateException("El pago simulado solo está disponible en modo demo.");
         }
         ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
         validarReservaPendienteDePago(reserva);
-        ReservaEstadia pagada = confirmarPago(reserva, metodoPago);
-        registrarPagoSimulado(pagada, metodoPago);
-        return pagada;
+        return confirmarPago(reserva, metodoPago);
     }
 
     @Override
     @Transactional
     public ReservaEstadia registrarMetodoPagoReserva(String correoCliente, Long reservaId,
-                                                      MetodoPagoReserva metodoPago,
-                                                      String referenciaOperacion) {
-        if (metodoPago == null || !Set.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
-                MetodoPagoReserva.EFECTIVO).contains(metodoPago)) {
-            throw new IllegalArgumentException("El método de pago no es válido.");
-        }
-        if (metodoPago == MetodoPagoReserva.YAPE
-                && (referenciaOperacion == null
-                || !referenciaOperacion.matches("\\d{6}"))) {
-            throw new IllegalArgumentException(
-                    "El código de aprobación de Yape debe tener exactamente 6 dígitos.");
-        }
+                                                      MetodoPagoReserva metodoPago) {
         ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
         validarReservaPendienteDePago(reserva);
-        String titulo = "Pago por validar · Reserva #" + reservaId;
-        var avisoExistente = agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
-                reservaId, "RECEPCION", titulo);
-        if (avisoExistente.isEmpty()) {
-            reserva.setReservaTemporalHasta(OffsetDateTime.now().plusMinutes(MINUTOS_PARA_PAGAR));
-        }
         reserva.setMetodoPago(metodoPago);
-        ReservaEstadia guardada = reservaEstadiaRepository.save(reserva);
-
-        AgendaNotificacion aviso = avisoExistente.orElseGet(AgendaNotificacion::new);
-        aviso.titulo = titulo;
-        aviso.detalle = detallePagoPorValidar(guardada, metodoPago, referenciaOperacion);
-        aviso.eventoId = reservaId;
-        aviso.destinatario = "RECEPCION";
-        aviso.fecha = LocalDateTime.now();
-        aviso.leida = false;
-        agendaNotificacionRepository.save(aviso);
-        return guardada;
+        return reservaEstadiaRepository.save(reserva);
     }
 
     @Override
@@ -457,24 +415,6 @@ public class ReservaServiceImpl implements IReservaService {
         return completo.isEmpty() ? "Sin huésped" : completo;
     }
 
-    private String detallePagoPorValidar(ReservaEstadia reserva, MetodoPagoReserva metodoPago,
-                                         String referenciaOperacion) {
-        String cliente = nombreCompleto(reserva.getCliente());
-        String suite = reserva.getHabitacion() == null
-                ? "sin habitación" : "habitación " + reserva.getHabitacion().getNumHabitacion();
-        String detalleMetodo = switch (metodoPago) {
-            case TARJETA -> "solicita pagar con tarjeta; validar en recepción";
-            case YAPE -> "reporta un pago por Yape; verificar antes de confirmar";
-            case EFECTIVO -> "se acercará a recepción para pagar en efectivo";
-            default -> throw new IllegalArgumentException("El método de pago no es válido.");
-        };
-        String detalle = String.format(java.util.Locale.ROOT, "%s · %s · %s · S/ %.2f",
-                cliente, detalleMetodo, suite, reserva.getMontoTotal());
-        return metodoPago == MetodoPagoReserva.YAPE
-                ? detalle + " · Código de aprobación reportado: " + referenciaOperacion
-                : detalle;
-    }
-
     @Override
     @Transactional
     public ReservaEstadia actualizarEstadoPendiente(Long id, EstadoReserva nuevoEstado) {
@@ -487,24 +427,12 @@ public class ReservaServiceImpl implements IReservaService {
         if (nuevoEstado == EstadoReserva.CANCELADA) {
             reserva.setEstadoReserva(EstadoReserva.CANCELADA);
             liberarSuite(reserva);
-            cerrarAvisoPago(id);
             return reservaEstadiaRepository.save(reserva);
         }
         if (reserva.getFechaInicio().isBefore(LocalDateTime.now())) {
             throw new IllegalStateException("El horario de esta reserva ya comenzó.");
         }
-        ReservaEstadia confirmada = confirmarPago(reserva, reserva.getMetodoPago());
-        cerrarAvisoPago(id);
-        return confirmada;
-    }
-
-    private void cerrarAvisoPago(Long reservaId) {
-        String titulo = "Pago por validar · Reserva #" + reservaId;
-        agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
-                reservaId, "RECEPCION", titulo).ifPresent(aviso -> {
-                    aviso.destinatario = "ARCHIVADO";
-                    agendaNotificacionRepository.save(aviso);
-                });
+        return confirmarPago(reserva, reserva.getMetodoPago());
     }
 
     @Override
@@ -775,27 +703,6 @@ public class ReservaServiceImpl implements IReservaService {
         reserva.setReservaTemporalHasta(null);
         reserva.setTokenQr(UUID.randomUUID().toString());
         return reservaEstadiaRepository.save(reserva);
-    }
-
-    private void registrarPagoSimulado(ReservaEstadia reserva, MetodoPagoReserva metodoPago) {
-        String referencia = "SIM-" + UUID.randomUUID();
-        LocalDateTime fechaPago = LocalDateTime.now();
-        ComprobantePago comprobante = comprobantePagoRepository.save(ComprobantePago.builder()
-                .numeroComprobante(referencia)
-                .fechaEmision(fechaPago)
-                .montoTotal(reserva.getMontoTotal())
-                .metodoPago(metodoPago.name())
-                .estado("APROBADO_SIMULADO")
-                .idReserva(reserva.getId())
-                .build());
-        transaccionPagoRepository.save(TransaccionPago.builder()
-                .comprobantePago(comprobante)
-                .tipoTransaccion("PAGO_SIMULADO")
-                .monto(reserva.getMontoTotal())
-                .referencia(referencia)
-                .fechaTransaccion(fechaPago)
-                .estado("APROBADO_SIMULADO")
-                .build());
     }
 
     /**
