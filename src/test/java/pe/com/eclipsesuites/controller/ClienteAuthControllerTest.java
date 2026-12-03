@@ -148,6 +148,24 @@ class ClienteAuthControllerTest {
     }
 
     @Test
+    void registro_nombreConNumerosRetornaMensajeEspecifico() throws Exception {
+        mockMvc.perform(post("/api/auth/client/register").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tipoDocumento":"DNI","numDocumento":"12345678",
+                                "paisEmisionDoc":"PER","correoElectronico":"ana@gmail.com",
+                                "nombre":"Karen44","apellido":"Rojas","telefono":"+51999888777",
+                                "paisTelefono":"PE","edad":28,"password":"CuentaSegura123",
+                                "aceptaPoliticaPrivacidad":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalles.nombre")
+                        .value("El nombre solo admite letras y espacios; no uses números ni símbolos"));
+
+        verifyNoInteractions(clienteAuthService);
+    }
+
+    @Test
     void registroSinConsentimientoRetorna400() throws Exception {
         mockMvc.perform(post("/api/auth/client/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -193,6 +211,24 @@ class ClienteAuthControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detalles.edad").exists());
+
+        verifyNoInteractions(clienteAuthService);
+    }
+
+    @Test
+    void registro_rechazaDniQueNoTieneOchoDigitos() throws Exception {
+        mockMvc.perform(post("/api/auth/client/register").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tipoDocumento":"DNI","numDocumento":"1234567",
+                                "paisEmisionDoc":"PER","correoElectronico":"ana@gmail.com",
+                                "nombre":"Ana","apellido":"Rojas","telefono":"+51999888777",
+                                "paisTelefono":"PE","edad":28,"password":"CuentaSegura123",
+                                "aceptaPoliticaPrivacidad":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalles.documentoValidoParaTipo")
+                        .value("El DNI debe tener exactamente 8 dígitos."));
 
         verifyNoInteractions(clienteAuthService);
     }

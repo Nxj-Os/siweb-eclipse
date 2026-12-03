@@ -511,6 +511,26 @@ body {
     color: var(--cream);
 }
 
+.dni-lookup {
+    align-self: start;
+}
+
+.dni-lookup__notice {
+    margin: 0;
+    color: rgb(255 255 255 / 76%);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.dni-lookup__notice a {
+    color: var(--gold);
+    text-underline-offset: 3px;
+}
+
+.dni-lookup .field-feedback:empty {
+    display: none;
+}
+
 body.modal-open {
     overflow: hidden;
 }
@@ -2441,4 +2461,84 @@ html {
     .floating-menu__panel {
         top: 56px;
     }
+}
+
+.login-form input[aria-invalid="true"],
+.login-form select[aria-invalid="true"] {
+    border-color:#ff8178;
+    box-shadow:0 0 0 2px rgb(255 129 120 / 20%);
+}
+
+.login-form input[aria-invalid="true"]:focus-visible,
+.login-form select[aria-invalid="true"]:focus-visible {
+    outline:2px solid rgb(255 129 120 / 42%);
+    outline-offset:2px;
+}
+
+.login-message[data-state="error"] {
+    min-height:0;
+    padding:11px 13px;
+    border:1px solid rgb(255 129 120 / 42%);
+    border-left:3px solid #ff8178;
+    border-radius:7px;
+    background:rgb(103 35 38 / 38%);
+    color:#ffd0cb;
+    font-weight:600;
+}
+
+.login-message[data-state="pending"] {
+    min-height:0;
+    padding:10px 12px;
+    border-left:3px solid var(--aqua);
+    background:rgb(154 217 215 / 8%);
+    color:#d5eeee;
+}
+
+.login-message[data-state="success"] {
+    min-height:0;
+    padding:10px 12px;
+    border-left:3px solid #86efac;
+    background:rgb(134 239 172 / 8%);
+    color:#c8f7d5;
+}
+
+.register-form #register-message {
+    align-self:stretch;
+    margin:0 0 14px;
+    line-height:1.55;
+}
+
+.field-feedback[data-state="error"] {
+    min-height:0;
+    padding:6px 9px;
+    border-left:2px solid #ff8178;
+    border-radius:0 5px 5px 0;
+    background:rgb(103 35 38 / 26%);
+    color:#ffc2bc;
+    font-size:12px;
+    font-weight:500;
+    line-height:1.45;
+}
+
+.field-feedback[data-state="success"] {
+    color:#a5f0bc;
+    font-size:12px;
+    line-height:1.45;
+}
+
+.field-feedback[data-state="pending"] {
+    color:#c0e8e7;
+    font-size:12px;
+    line-height:1.45;
+}
+
+.field-error {
+    margin:2px 0 12px;
+    padding:6px 9px;
+    border-left:2px solid #ff8178;
+    border-radius:0 5px 5px 0;
+    background:rgb(103 35 38 / 26%);
+    color:#ffc2bc;
+    font-size:12px;
+    line-height:1.45;
 }

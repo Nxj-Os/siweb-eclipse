@@ -52,6 +52,7 @@ public class SecurityConfig {
                     "/api/auth/client/login",
                     "/api/auth/client/register",
                     "/api/auth/client/disponibilidad",
+                    "/api/auth/client/dni/lookup",
                     "/api/auth/csrf",
                     "/api/catalogo",
                     "/api/catalogo/**",

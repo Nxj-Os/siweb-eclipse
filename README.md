@@ -131,6 +131,7 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `POST` | `/recepcion/reservas/{id}/cancelar` | Cancela una solicitud desde recepción. |
 | `GET` | `/api/auth/csrf` | Emite el token CSRF que se usa en las solicitudes POST de la API. |
 | `GET` | `/api/auth/client/disponibilidad?campo=...&valor=...` | Verifica disponibilidad de correo, documento o teléfono; limitado por IP. |
+| `POST` | `/api/auth/client/dni/lookup` | Autocompleta nombres al completar un DNI válido; solo DNI emitidos en Perú y token CSRF. |
 | `POST` | `/api/auth/login` | Login de empleado; recibe `username` y `password`. |
 | `GET` | `/api/auth/me` | Datos del empleado autenticado. |
 | `POST` | `/api/auth/client/register` | Crea la cuenta de cliente e inicia su sesión. |
@@ -396,8 +397,20 @@ En las variables de entorno del servicio configura:
 | `NEON_DATASOURCE_USERNAME` | Usuario de Neon |
 | `NEON_DATASOURCE_PASSWORD` | Contraseña de Neon |
 | `GEMINI_API_KEY` | Opcional; clave de Gemini |
+| `APIPERU_API_KEY` | Opcional; clave privada para autocompletar DNI |
 
 Render proporciona `PORT`; Spring Boot lo usa y conserva `8080` como valor local de respaldo. No agregues `PORT` manualmente salvo que Render lo indique. Los perfiles `prod,neon` activan la cookie segura para HTTPS y mantienen `ddl-auto=none`. En esa combinación no se ejecutan `DemoCatalogInitializer`, `DataInitializer`, `RoomServiceDataInitializer` ni `ChatbotDemoDataInitializer`; el esquema y los datos iniciales deben estar preparados previamente en Neon. En particular, configura por un procedimiento seguro los roles y las cuentas reales de empleados: las contraseñas semilla no se cargan en producción.
+
+### Consulta de DNI con API Perú
+
+La integración es opcional; configura la clave en `.env` (ignorado por Git) o como variable del entorno de Render:
+
+```properties
+APIPERU_API_KEY=tu-clave-privada
+APIPERU_LIMITE_MENSUAL=90
+```
+
+La clave se usa únicamente en el backend. Sin ella, la consulta responde que no está configurada y el usuario puede completar sus datos manualmente. La aplicación no guarda la respuesta del proveedor.
 
 ### API key de Gemini
 
@@ -484,6 +497,8 @@ Al iniciar, `spring.jpa.hibernate.ddl-auto=update` crea/actualiza las tablas a p
 - El correo se normaliza a minúsculas, debe pertenecer a un dominio permitido y ese dominio debe publicar registros MX. Por defecto se aceptan `gmail.com`, `hotmail.com`, `outlook.com` y `yahoo.com`; configura otros mediante `APP_AUTH_EMAIL_DOMINIOS_PERMITIDOS` (lista separada por comas).
 - Se rechazan algunos dominios temporales conocidos. La lista se puede ajustar con `APP_AUTH_EMAIL_DOMINIOS_DESECHABLES`.
 - El DNI debe tener 8 dígitos; CE y pasaporte aceptan de 6 a 20 caracteres alfanuméricos.
+- El autocompletado se activa automáticamente al completar un DNI peruano válido. El formulario informa que el backend envía el DNI (no otros campos) a API Perú y devuelve solo nombres y apellidos; la respuesta no se almacena. API Perú es un proveedor privado ajeno a RENIEC y su política de privacidad está enlazada junto al documento y al final de la política del hotel. Configura `APIPERU_API_KEY` en `.env` o en Render; sin clave, el formulario permite completar los datos manualmente.
+- Para proteger el plan gratuito, la aplicación limita las consultas a 5 por hora y dirección IP y a 90 por mes por instancia (deja un margen frente a las 100 consultas gratuitas anunciadas por API Perú). El contador es local a la instancia y se reinicia al reiniciar el proceso o cambiar de mes; el límite del proveedor sigue siendo el definitivo. Puedes ajustar el tope interno con `APIPERU_LIMITE_MENSUAL`.
 - El teléfono se guarda en formato E.164, por ejemplo `+51999123456`, y debe ser único. El formulario valida de forma estricta según el país elegido en el selector de prefijo (Perú: 9 dígitos que empiezan con 9; los demás países usan las longitudes oficiales) y el backend lo confirma con libphonenumber más una regla estricta para Perú.
 - El formulario comprueba correo, documento y teléfono al salir de cada campo. La consulta usa `GET /api/auth/client/disponibilidad`, no almacena en caché sus respuestas y limita a 30 consultas por minuto y dirección IP en cada instancia. Como GET incluye el valor consultado en la URL, no habilites registros de acceso que almacenen sus query strings en servidores o proxies.
 - Para nuevas contraseñas de clientes se requieren entre 8 y 20 caracteres; la lista local de claves prohibidas en `src/main/resources/security/claves-prohibidas.txt` bloquea claves conocidas y también se rechazan contraseñas que contengan datos personales. El formulario muestra un indicador compacto de fortaleza, sin checklist de recomendaciones. BCrypt mantiene el límite técnico de 72 bytes UTF-8.

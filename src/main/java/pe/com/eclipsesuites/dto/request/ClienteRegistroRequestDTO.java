@@ -24,6 +24,12 @@ public class ClienteRegistroRequestDTO {
     @Pattern(regexp = "^[A-Za-z0-9]+$", message = "El número de documento solo debe contener letras y números")
     private String numDocumento;
 
+    @AssertTrue(message = "El DNI debe tener exactamente 8 dígitos.")
+    public boolean isDocumentoValidoParaTipo() {
+        return !"DNI".equals(tipoDocumento) || numDocumento == null
+                || numDocumento.isBlank() || numDocumento.matches("^\\d{8}$");
+    }
+
     @NotBlank(message = "El país emisor es obligatorio")
     @Pattern(regexp = "^[A-Za-z]{3}$", message = "Usa el código de país de 3 letras")
     private String paisEmisionDoc;
@@ -35,12 +41,14 @@ public class ClienteRegistroRequestDTO {
 
     @NotBlank(message = "El nombre es obligatorio")
     @Size(min = 2, max = 100, message = "El nombre debe tener entre 2 y 100 caracteres")
-    @Pattern(regexp = "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$", message = "El nombre solo debe contener letras")
+    @Pattern(regexp = "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$",
+            message = "El nombre solo admite letras y espacios; no uses números ni símbolos")
     private String nombre;
 
     @NotBlank(message = "El apellido es obligatorio")
     @Size(min = 2, max = 100, message = "El apellido debe tener entre 2 y 100 caracteres")
-    @Pattern(regexp = "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$", message = "El apellido solo debe contener letras")
+    @Pattern(regexp = "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$",
+            message = "El apellido solo admite letras y espacios; no uses números ni símbolos")
     private String apellido;
 
     @NotBlank(message = "El teléfono es obligatorio")
@@ -54,7 +62,7 @@ public class ClienteRegistroRequestDTO {
 
     @NotNull(message = "La edad es obligatoria")
     @Min(value = 18, message = "Debes ser mayor de 18 años")
-    @Max(value = 120, message = "La edad debe ser válida")
+    @Max(value = 120, message = "La edad debe estar entre 18 y 120 años")
     private Integer edad;
 
     @NotBlank(message = "La contraseña es obligatoria")
