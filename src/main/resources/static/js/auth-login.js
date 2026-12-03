@@ -392,6 +392,12 @@ if (registerForm) {
         const analisis = analizarTelefono();
         const regla = analisis.regla;
         const digitos = analisis.nacional;
+        const bruto = registerForm.elements.telefono.value.replace(/\s/g, "");
+
+        if (bruto && !/^\+?\d*$/.test(bruto)) {
+            return { ...analisis, valido: false, incompleto: false,
+                motivo: "El teléfono solo debe contener números; no se permiten letras ni símbolos." };
+        }
 
         if (!digitos) {
             return { ...analisis, valido: false, incompleto: true,

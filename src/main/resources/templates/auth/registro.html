@@ -53,17 +53,11 @@
 
                 <div class="form-field">
                     <label for="numDocumento">Número de documento</label>
-                    <input id="numDocumento" name="numDocumento" maxlength="20" autocomplete="off" aria-describedby="numDocumento-feedback dni-lookup-notice" required>
+                    <input id="numDocumento" name="numDocumento" maxlength="20" autocomplete="off" aria-describedby="numDocumento-feedback dni-lookup-message" required>
                     <small id="numDocumento-feedback" class="field-feedback" aria-live="polite"></small>
                 </div>
 
                 <div class="form-field form-field--full dni-lookup">
-                    <p id="dni-lookup-notice" class="dni-lookup__notice">
-                        Al completar un DNI peruano válido, se enviará a API Perú
-                        (proveedor privado, no RENIEC) para autocompletar tus nombres.
-                        <a href="https://apiperu.pe/privacidad/" target="_blank" rel="noopener noreferrer">Privacidad del proveedor</a>.
-                        Si falla, puedes ingresarlos manualmente.
-                    </p>
                     <p id="dni-lookup-message" class="field-feedback" role="status" aria-live="polite"></p>
                 </div>
 
