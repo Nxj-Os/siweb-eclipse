@@ -567,9 +567,14 @@ dialog h2 {
 .employee-portal .sidebar-subnav { display:grid; gap:5px; margin-top:6px; }
 .employee-portal .sidebar-subnav a { font-size:12px!important; padding:8px 6px!important; }
 .employee-portal .sidebar-bottom { gap:7px; justify-items:center; width:100%; }
-.employee-portal .sidebar-account { width:100%; }
-.employee-portal .sidebar-account summary { background:#fff2ce59; font-size:12px; }
-.employee-portal .sidebar-account a { display:block; font-size:12px; background:#ffffff18; }
+.employee-portal .sidebar-account-trigger {
+    width:100%;
+    background:#fff2ce59;
+    color:#fffef0;
+    font-size:12px;
+    font-weight:500;
+    text-align:center;
+}
 .employee-portal .sidebar-bottom form { margin:0; }
 .employee-portal .logout { width:auto; font-size:12px; font-weight:500; padding:8px 13px; background:#d76c70; color:#fffef0; }
 .employee-portal .main { min-height:100vh; }
@@ -641,7 +646,7 @@ dialog h2 {
 .employee-portal .cleaning-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; margin-top:14px; }
 .employee-portal :focus-visible { outline:2px solid #c69200; outline-offset:2px; }
 @media(max-width:1000px) and (min-width:761px) { .employee-portal .layout { grid-template-columns:172px minmax(0,1fr) 185px; } .employee-portal .sidebar {padding:20px 9px;} .employee-portal .notifications {padding:16px 9px;} .employee-portal .rack-caption { flex-wrap:wrap; } }
-@media(max-width:760px) { .employee-portal .layout {display:block;} .employee-portal .sidebar,.employee-portal .notifications { position:static; height:auto; overflow:visible; } .employee-portal .sidebar {padding:14px; gap:10px;} .employee-portal .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; } .employee-portal .sidebar nav a {white-space:normal;} .employee-portal .sidebar-bottom { display:flex; align-items:flex-start; justify-content:space-between; } .employee-portal .sidebar-account {width:auto; flex:1;} .employee-portal .main {min-height:0;} .employee-portal .metrics {grid-template-columns:repeat(3,minmax(0,1fr));} .employee-portal .notification-footer {margin-top:0;} .employee-portal .notifications {padding:18px;} .employee-portal .rack-caption {flex-wrap:wrap;} .employee-portal .top>.user {display:flex; position:static; justify-content:center;} }
+@media(max-width:760px) { .employee-portal .layout {display:block;} .employee-portal .sidebar,.employee-portal .notifications { position:static; height:auto; overflow:visible; } .employee-portal .sidebar {padding:14px; gap:10px;} .employee-portal .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; } .employee-portal .sidebar nav a {white-space:normal;} .employee-portal .sidebar-bottom { display:flex; align-items:flex-start; justify-content:space-between; } .employee-portal .sidebar-account-trigger {width:auto; flex:1;} .employee-portal .main {min-height:0;} .employee-portal .metrics {grid-template-columns:repeat(3,minmax(0,1fr));} .employee-portal .notification-footer {margin-top:0;} .employee-portal .notifications {padding:18px;} .employee-portal .rack-caption {flex-wrap:wrap;} .employee-portal .top>.user {display:flex; position:static; justify-content:center;} }
 @media(max-width:360px) { .employee-portal .rack-grid {grid-template-columns:1fr;} }
 .employee-portal .rack-card { height:clamp(105px,16vh,180px); aspect-ratio:auto; }
 .employee-portal .incident-list { display:grid; gap:12px; }
@@ -854,4 +859,131 @@ dialog h2 {
     .employee-cleaning .cleaning-order-card__action { min-width:0; }
     .employee-cleaning dialog.cleaning-dialog,
     .employee-cleaning dialog.cleaning-feedback-dialog { padding:24px; border-radius:18px; }
+}
+.employee-portal dialog.account-help-dialog {
+    width:min(760px,calc(100vw - 32px));
+    max-width:none;
+    max-height:min(86vh,820px);
+    margin:auto;
+    padding:0;
+    overflow:hidden;
+    border:1px solid #e5dfd1;
+    border-radius:22px;
+    background:#fffefa;
+    color:#182536;
+    box-shadow:0 26px 90px #06142655;
+}
+.employee-portal dialog.account-help-dialog[open] { display:flex; flex-direction:column; }
+.employee-portal dialog.account-help-dialog::backdrop {
+    background:#081421b3;
+    backdrop-filter:blur(5px);
+}
+.account-help-dialog__header {
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:20px;
+    padding:28px 32px 22px;
+    border-bottom:1px solid #ebe6da;
+    background:linear-gradient(120deg,#fffdf5,#f4f7fa);
+}
+.account-help-dialog__eyebrow {
+    margin:0 0 8px;
+    color:#9b7410;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:.14em;
+}
+.account-help-dialog__header h2 { margin:0; color:#15283a; font-size:clamp(23px,3vw,30px); }
+.account-help-dialog__header p:last-child { margin:7px 0 0; color:#687789; font-size:13px; line-height:1.5; }
+.employee-portal .account-help-dialog__close {
+    display:grid;
+    flex:none;
+    width:38px;
+    height:38px;
+    place-items:center;
+    padding:0;
+    border:1px solid #dfe3e8;
+    border-radius:50%;
+    background:#fff;
+    color:#334155;
+    font-size:25px;
+    line-height:1;
+}
+.employee-portal .account-help-dialog__close:hover { background:#edf1f5; filter:none; }
+.account-help-dialog__content {
+    display:grid;
+    gap:16px;
+    min-height:0;
+    flex:1;
+    padding:24px 32px 30px;
+    overflow-y:auto;
+}
+.account-help-section {
+    display:grid;
+    grid-template-columns:42px minmax(0,1fr);
+    gap:15px;
+    padding:20px;
+    border:1px solid #e8e4da;
+    border-radius:16px;
+    background:#fff;
+}
+.account-help-section__number {
+    display:grid;
+    width:38px;
+    height:38px;
+    place-items:center;
+    border-radius:12px;
+    background:#fff3ca;
+    color:#896700;
+    font-size:12px;
+    font-weight:800;
+}
+.account-help-section h3,
+.account-help-support h3 { margin:0 0 8px; color:#172a3a; font-size:17px; }
+.account-help-section p,
+.account-help-section li,
+.account-help-support p { color:#566477; font-size:13px; line-height:1.65; }
+.account-help-section p { margin:0 0 10px; }
+.account-help-section ul { display:grid; gap:7px; margin:0; padding-left:19px; }
+.account-help-section li strong { color:#263548; }
+.account-help-section .account-help-section__note {
+    margin:14px 0 0;
+    padding:10px 12px;
+    border-left:3px solid #d4ad3a;
+    border-radius:0 8px 8px 0;
+    background:#fff9e8;
+    color:#66531e;
+    font-size:12px;
+}
+.account-help-support {
+    display:grid;
+    grid-template-columns:42px minmax(0,1fr);
+    gap:15px;
+    padding:20px;
+    border:1px solid #d9e3eb;
+    border-radius:16px;
+    background:#f3f7fa;
+}
+.account-help-support__icon {
+    display:grid;
+    width:38px;
+    height:38px;
+    place-items:center;
+    border-radius:50%;
+    background:#173952;
+    color:#fff;
+    font-size:20px;
+    font-weight:700;
+}
+.account-help-support p { margin:0 0 9px; }
+.account-help-support .account-help-support__note { margin:12px 0 0; color:#788596; font-size:11px; }
+@media(max-width:600px) {
+    .employee-portal dialog.account-help-dialog { width:calc(100vw - 20px); max-height:90vh; border-radius:16px; }
+    .account-help-dialog__header { padding:21px 19px 17px; }
+    .account-help-dialog__content { gap:11px; padding:16px 14px 20px; }
+    .account-help-section,.account-help-support { grid-template-columns:32px minmax(0,1fr); gap:11px; padding:15px 12px; }
+    .account-help-section__number,.account-help-support__icon { width:30px; height:30px; border-radius:9px; font-size:11px; }
+    .account-help-section h3,.account-help-support h3 { font-size:15px; }
+    .account-help-section p,.account-help-section li,.account-help-support p { font-size:12px; }
 }

@@ -18,12 +18,95 @@
         </details>
     </nav>
     <div class="sidebar-bottom">
-        <details class="sidebar-account" th:open="${active == 'perfil'}">
-            <summary>Más sobre tu cuenta</summary>
-            <div class="sidebar-subnav"><a th:href="@{/empleado/perfil}">Mi perfil</a><a th:href="@{/empleado/perfil#calendario}">Mi calendario</a><a th:href="@{/empleado/perfil#horarios}">Mis horarios</a><a th:href="@{/empleado/agenda#notificaciones}">Notificaciones</a></div>
-        </details>
+        <button type="button" class="sidebar-account-trigger"
+                aria-haspopup="dialog" aria-controls="account-help-dialog">
+            Ver más sobre tu cuenta
+        </button>
         <form th:action="@{/logout}" method="post"><button type="submit" class="logout">Cerrar sesión</button></form>
     </div>
+    <dialog id="account-help-dialog" class="account-help-dialog"
+        aria-labelledby="account-help-title" aria-describedby="account-help-intro">
+    <div class="account-help-dialog__header">
+        <div>
+            <p class="account-help-dialog__eyebrow">CENTRO DE AYUDA · HOTEL ECLIPSE</p>
+            <h2 id="account-help-title">Guía de trabajo</h2>
+            <p id="account-help-intro">Instrucciones para usar las herramientas de tu rol y resolver incidencias.</p>
+        </div>
+        <button type="button" class="account-help-dialog__close"
+                aria-label="Cerrar guía de trabajo">×</button>
+    </div>
+    <div class="account-help-dialog__content">
+        <section sec:authorize="hasRole('ADMIN')" class="account-help-section">
+            <span class="account-help-section__number">01</span>
+            <div>
+                <h3>Administración del sistema</h3>
+                <p>Supervisa la operación diaria y deriva cada tarea al equipo responsable:</p>
+                <ul>
+                    <li><strong>Rack y recepción:</strong> revisa disponibilidad, estado de suites y reservas; verifica que el check-in corresponda a la reserva correcta.</li>
+                    <li><strong>Check-out:</strong> confirma la salida del huésped. La suite pasará a limpieza y no debe ofrecerse hasta quedar lista.</li>
+                    <li><strong>Limpieza y averías:</strong> consulta órdenes pendientes y reportes abiertos; verifica que se resuelvan antes de habilitar una suite.</li>
+                    <li><strong>Reportes:</strong> revisa actividad e indicadores para detectar pendientes o inconsistencias.</li>
+                    <li><strong>Room Service:</strong> supervisa comandas y stock; coordina con recepción cualquier incidencia con un pedido.</li>
+                </ul>
+                <p class="account-help-section__note">Administra usuarios y accesos con cuidado. Usa cuentas individuales y nunca compartas contraseñas.</p>
+            </div>
+        </section>
+        <section sec:authorize="hasRole('RECEPCION')" class="account-help-section">
+            <span class="account-help-section__number">01</span>
+            <div>
+                <h3>Recepción de huéspedes</h3>
+                <p>Usa el rack como referencia antes de asignar o liberar una habitación:</p>
+                <ul>
+                    <li><strong>Antes de confirmar:</strong> revisa fecha, horario, duración, suite y disponibilidad para evitar solapamientos.</li>
+                    <li><strong>Check-in:</strong> localiza la reserva y valida el QR o los datos antes de registrar la llegada.</li>
+                    <li><strong>Durante la estadía:</strong> verifica el estado de la habitación en el rack y deriva solicitudes al módulo correspondiente.</li>
+                    <li><strong>Check-out:</strong> procesa la salida cuando corresponda; luego la suite queda pendiente de limpieza.</li>
+                    <li><strong>Incidencias:</strong> informa a limpieza o administración si hay diferencias en la reserva, el pago o el estado de una suite.</li>
+                </ul>
+                <p class="account-help-section__note">No marques una suite como disponible si aparece en limpieza o tiene una avería abierta.</p>
+            </div>
+        </section>
+        <section sec:authorize="hasRole('LIMPIEZA')" class="account-help-section">
+            <span class="account-help-section__number">01</span>
+            <div>
+                <h3>Operación de limpieza</h3>
+                <p>Actualiza cada orden en el momento en que cambia su estado:</p>
+                <ul>
+                    <li>Abre «Limpieza móvil» y revisa las órdenes pendientes y las que están en curso.</li>
+                    <li>Selecciona «Iniciar limpieza» al comenzar el trabajo; la suite permanece bloqueada durante el proceso.</li>
+                    <li>Verifica la habitación antes de finalizar: orden, mobiliario, ropa de cama y suministros.</li>
+                    <li>Finaliza la orden únicamente cuando esté lista para recepción.</li>
+                    <li>Si detectas un desperfecto, registra la avería antes de cerrar la tarea y avisa al responsable.</li>
+                </ul>
+                <p class="account-help-section__note">Una avería abierta puede mantener la suite fuera de servicio incluso después de la limpieza.</p>
+            </div>
+        </section>
+        <section sec:authorize="hasRole('ROOMSERVICE')" class="account-help-section">
+            <span class="account-help-section__number">01</span>
+            <div>
+                <h3>Atención de Room Service</h3>
+                <p>Da seguimiento a cada pedido hasta que llegue a la suite:</p>
+                <ul>
+                    <li>Revisa la comanda, habitación, productos y cantidades antes de iniciar la preparación.</li>
+                    <li>Actualiza el estado del pedido conforme avanza la preparación y la entrega.</li>
+                    <li>Comprueba el stock y comunica cualquier faltante antes de confirmar un producto.</li>
+                    <li>Verifica la suite de destino y confirma la entrega en el sistema.</li>
+                    <li>Escala a recepción cualquier demora o inconveniente que deba conocer el huésped.</li>
+                </ul>
+                <p class="account-help-section__note">No registres como entregado un pedido que aún no llegó a la habitación.</p>
+            </div>
+        </section>
+        <section class="account-help-support">
+            <div class="account-help-support__icon" aria-hidden="true">?</div>
+            <div>
+                <h3>¿Necesitas soporte?</h3>
+                <p>Llama al soporte del sistema al <a href="tel:+51995795381">+51 995 795 381</a>. Si no puedes comunicarte, consulta al administrador o supervisor de turno.</p>
+                <p>Para ayudar a resolver el problema, indica tu usuario y rol, la pantalla o acción, la hora aproximada y el mensaje de error. No envíes contraseñas, códigos QR ni datos de pago por chat.</p>
+                <p class="account-help-support__note">Comparte únicamente la información necesaria para diagnosticar el inconveniente.</p>
+            </div>
+        </section>
+    </div>
+</dialog>
 </aside>
 <th:block th:fragment="roleName">
     <span sec:authorize="hasRole('ADMIN')">Admin</span><span sec:authorize="hasRole('RECEPCION')">Recepción</span><span sec:authorize="hasRole('LIMPIEZA')">Limpieza</span><span sec:authorize="hasRole('ROOMSERVICE')">Room Service</span>
