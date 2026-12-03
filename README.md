@@ -15,7 +15,8 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Sesiones HTTP para los accesos de cliente y empleado.
 - Catálogo de siete suites y flujo de reserva por habitación física, con disponibilidad por intervalo, duración de 4, 6 o 12 horas y vista previa.
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
-- Checkout disponible en todos los perfiles: valida localmente formato y longitud de tarjeta según la marca, y vencimiento `MM/AA`; permite guardar hasta tres tarjetas en el navegador usando el nombre del titular, marca y últimos cuatro dígitos, sin conservar el número completo, vencimiento ni CVV. No admite duplicados por combinación de marca y últimos cuatro dígitos. Yape solicita celular peruano y código de aprobación de seis dígitos, mostrado a recepción como referencia para verificar manualmente (no es PIN ni OTP). No hay integración con una pasarela ni se realiza un cobro. Los datos completos de tarjeta y el celular no se envían ni guardan; el nombre del titular solo se conserva localmente si se guarda la tarjeta. Recepción recibe el método, monto y referencia Yape reportada. La reserva queda pendiente hasta esa verificación. El efectivo registra que el cliente irá a recepción. La habitación se retiene cinco minutos y se renueva una sola vez al enviar la solicitud. `APP_RESERVA_PAGO_DIRECTO=true` omite el checkout y confirma al crear.
+- La reserva se confirma de inmediato por defecto mientras no haya pasarela integrada (`app.reserva.pago-directo=true`), sin retención ni pantalla de cobro. Con `APP_RESERVA_PAGO_DIRECTO=false`, se retiene la habitación cinco minutos y queda pendiente de validación manual en recepción.
+- En el flujo de validación manual, el formulario valida localmente formato y longitud de tarjeta según la marca y vencimiento `MM/AA`; permite guardar hasta tres tarjetas en el navegador con titular, marca y últimos cuatro dígitos, sin almacenar el número completo, vencimiento ni CVV. Yape solicita celular peruano y código de aprobación de seis dígitos (no PIN/OTP). No hay integración con pasarela ni se realiza un cobro; datos completos de tarjeta y celular no se envían al servidor. Recepción revisa el método, monto y referencia Yape reportada antes de confirmar. El pago en efectivo se completa en recepción.
 - Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
 - Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático y botón «Ver» que abre el detalle.
 - Catálogo de las siete categorías publicadas por Hotel Eclipse, con imágenes locales, tarifas
@@ -217,7 +218,7 @@ Los tres modos posibles de `modo`:
 5. Para una cuenta de cliente existente, abre `/login?tipo=cliente` y usa el correo y la contraseña elegidos al registrarse.
 6. Para empleados, abre `/login?tipo=empleado` y usa username y contraseña de desarrollo o las credenciales de la base configurada.
 7. El cliente elige una suite, una habitación libre, la fecha, la hora y una duración de 4, 6 o 12 horas.
-8. La reserva queda retenida cinco minutos y se muestra el checkout. El formulario valida localmente marca, longitud y vencimiento `MM/AA`; para Yape solicita un celular peruano y una referencia de aprobación de seis dígitos. No ingreses PIN/OTP: no se realizan cobros ni se envían datos de tarjeta, nombre, CVV o celular.
+8. Por defecto, la reserva queda confirmada al instante y el QR aparece en el detalle. Si `APP_RESERVA_PAGO_DIRECTO=false`, la habitación se retiene cinco minutos y se muestra el checkout para reportar el pago; recepción lo valida manualmente en `/recepcion/reservas`. No se realizan cobros ni se envían datos completos de tarjeta, nombre, CVV o celular.
 9. Al llegar, el cliente presenta el QR de la reserva y recepción registra el check-in desde el detalle de la habitación en `/empleado/recepcion` (o desde la bandeja de recepción). La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
 10. La emisión de boletas PDF y el envío por correo quedan fuera de esta demo.
 
@@ -364,7 +365,7 @@ Al ejecutar `SiwebEclipseApplication` desde VS Code, la configuración carga `.e
 .\mvnw.cmd spring-boot:run
 ```
 
-El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. El checkout con validación manual está disponible sin cambiar de perfil. Para probar funciones internas de simulación sin cambiar de base de datos, puedes activar el perfil adicional `pagos-simulacion` junto con Neon:
+El `.env` debe definir `NEON_DATASOURCE_URL`, `NEON_DATASOURCE_USERNAME` y `NEON_DATASOURCE_PASSWORD`. El perfil Neon mantiene `spring.jpa.hibernate.ddl-auto=none`: no crea ni modifica tablas automáticamente. Para usar otro perfil, actívalo explícitamente, por ejemplo `SPRING_PROFILES_ACTIVE=demo`. El checkout con validación manual está disponible sin cambiar de perfil. Para probar funciones internas de simulación sin cambiar de base de datos, activa el perfil adicional `pagos-simulacion` junto con Neon:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "neon,pagos-simulacion"

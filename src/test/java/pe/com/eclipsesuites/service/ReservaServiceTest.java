@@ -151,6 +151,46 @@ class ReservaServiceTest {
     }
 
     @Test
+    void crearReservaPersonalizadaCalculaPrecioYSalidaDesdeLasCuatroHoras() {
+        Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        ReservaRequestDTO solicitud = request(3, 27, null, FECHA_FUTURA, 2);
+        solicitud.setDuracionPersonalizada(true);
+        solicitud.setHorasPersonalizadas(5);
+        when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
+                .thenReturn(Optional.of(cliente));
+        when(tipoHabitacionRepository.findById(3)).thenReturn(Optional.of(tipo));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+        when(reservaEstadiaRepository.save(any(ReservaEstadia.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ReservaEstadia reserva = reservaService.crearReserva("ana@example.com", solicitud);
+
+        assertEquals(new BigDecimal("5"), reserva.getDuracionHoras());
+        assertEquals(FECHA_FUTURA.atTime(23, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("100.00"), reserva.getMontoTotal());
+    }
+
+    @Test
     void crearReservaPersonalizadaDeDosHorasConservaDuracionPrecioYSalida() {
         Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
         TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
