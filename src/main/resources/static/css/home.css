@@ -1549,7 +1549,9 @@ html {
 }
 
 .landing-button span,
-.experience-link span {
+.landing-button .bi,
+.experience-link span,
+.experience-link .bi {
     color: #617e79;
     font-size: 18px;
 }
@@ -1623,7 +1625,8 @@ html {
     background: #263d38;
 }
 
-.experience-link span {
+.experience-link span,
+.experience-link .bi {
     color: var(--gold);
 }
 
@@ -1758,9 +1761,13 @@ html {
     border: 1px solid rgb(156 129 82 / 55%);
     border-radius: 50%;
     color: #9c8152;
-    font-family: "Cormorant Garamond", Georgia, serif;
-    font-size: 22px;
+    font-size: 20px;
     place-items: center;
+}
+
+.promise-item__icon .bi {
+    font-size: 1.15rem;
+    line-height: 1;
 }
 
 .promise-item h2 {
@@ -1832,7 +1839,8 @@ html {
     background: var(--cream-hover);
 }
 
-.suites-showcase .experience-link span {
+.suites-showcase .experience-link span,
+.suites-showcase .experience-link .bi {
     color: #9c8152;
 }
 

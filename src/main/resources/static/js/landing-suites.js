@@ -75,7 +75,7 @@
                             '<span class="suite-tile__index">' +
                                 String(indice + 1).padStart(2, '0') + ' / ' + codTipo +
                             '</span>' +
-                            '<span class="suite-tile__arrow" aria-hidden="true">↗</span>' +
+                            '<span class="suite-tile__arrow" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>' +
                         '</a>' +
                         '<div class="suite-tile__details">' +
                             '<div>' +
@@ -88,7 +88,7 @@
                                 : '') +
                         '</div>' +
                         '<a class="suite-tile__cta" href="' + href + '">' +
-                            'Ver suite y reservar <span aria-hidden="true">→</span>' +
+                            'Ver suite y reservar <i class="bi bi-arrow-right" aria-hidden="true"></i>' +
                         '</a>' +
                     '</article>';
             }).join('');
@@ -96,7 +96,7 @@
             if (cta) {
                 cta.hidden = false;
                 cta.innerHTML = 'Ver las ' + suites.length + ' suites y reservar ' +
-                    '<span aria-hidden="true">↗</span>';
+                    '<i class="bi bi-arrow-up-right" aria-hidden="true"></i>';
                 cta.setAttribute('href', '/catalogo');
             }
         })
