@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
+
 <div id="aviso-global" class="aviso-global" role="alert" hidden></div>
 <section id="acceso-roomservice" class="roomservice-acceso" role="status" hidden>
     <h1>Room service no disponible</h1>
@@ -29,20 +31,6 @@
             <h1 class="carta__titulo">Room service</h1>
             <p class="carta__subtitulo">Pide desde tu habitación</p>
         </div>
-        <nav class="carta__nav" aria-label="Navegación principal">
-            <a th:href="${logueado} ? @{/inicio} : @{/}">Inicio</a>
-            <a th:href="@{/catalogo}">Reserva</a>
-            <a class="activa" th:href="@{/menu-suite}" aria-current="page">Servicio</a>
-            <a th:href="@{/asistente}">Ayuda</a>
-            <a class="carta__sesion" th:if="${logueado}" th:href="@{/cliente/perfil}"
-               title="Mi cuenta" aria-label="Mi cuenta">
-                <i class="bi bi-person-circle" aria-hidden="true"></i>
-            </a>
-            <a class="carta__sesion" th:unless="${logueado}" th:href="@{/login}"
-               title="Iniciar sesión" aria-label="Iniciar sesión">
-                <i class="bi bi-person-circle" aria-hidden="true"></i>
-            </a>
-        </nav>
         <span class="badge-suite" id="badge-suite" hidden></span>
     </header>
 
@@ -151,5 +139,6 @@
 </main>
 
 <script th:src="@{/js/room-service.js}" defer></script>
+<script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

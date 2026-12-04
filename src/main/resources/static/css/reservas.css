@@ -30,38 +30,26 @@ body.reserva-page {
     line-height: 1.6;
 }
 
-.reserva-header {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 1.25rem clamp(1rem, 5vw, 2rem);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-bottom: 1px solid var(--reserva-border);
-}
-
-.reserva-brand {
-    color: var(--reserva-gold);
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 1.8rem;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.reserva-brand span {
-    color: var(--reserva-text);
-}
-
-.reserva-header__link,
 .text-link {
     color: var(--reserva-aqua);
     font-weight: 600;
     text-decoration: none;
 }
 
-.reserva-header__link:hover,
 .text-link:hover {
+    text-decoration: underline;
+}
+
+.reserva-back {
+    display: inline-block;
+    margin-bottom: 0.75rem;
+    color: var(--reserva-gold);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.reserva-back:hover {
     text-decoration: underline;
 }
 

@@ -14,23 +14,7 @@
 </head>
 <body class="perfil-page">
 
-<header class="perfil-topbar">
-    <a class="perfil-brand" th:href="@{/}" aria-label="Eclipse Suites Hotel, inicio">
-        <span class="brand__seal" aria-hidden="true"><span>E</span><i></i></span>
-        <span class="perfil-brand__text">
-            <span class="brand__name">ECLIPSE</span>
-            <span class="brand__descriptor">SUITES HOTEL</span>
-        </span>
-    </a>
-    <nav class="perfil-topbar__nav">
-        <a th:href="@{/}"><i class="bi bi-house-door"></i> Inicio</a>
-        <a th:href="@{/cliente/reservas}"><i class="bi bi-calendar-check"></i> Mis reservas</a>
-        <form class="perfil-topbar__logout" method="post" th:action="@{/logout}">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <button type="submit"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
-        </form>
-    </nav>
-</header>
+<th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
 
 <main class="perfil-shell">
 

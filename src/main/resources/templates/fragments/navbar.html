@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="utf-8">
+</head>
+<body>
+<th:block th:fragment="navbar">
+    <link rel="stylesheet" th:href="@{/css/navbar.css}">
+    <header class="site-navbar">
+        <div class="site-navbar__inner">
+            <a class="site-navbar__brand" th:href="@{/}" aria-label="Eclipse Suites Hotel, inicio">
+                <span class="site-navbar__seal" aria-hidden="true">E</span>
+                <span class="site-navbar__brand-text">
+                    <span class="site-navbar__brand-name">ECLIPSE</span>
+                    <span class="site-navbar__brand-sub">SUITES HOTEL</span>
+                </span>
+            </a>
+
+            <button class="site-navbar__toggle" type="button"
+                    aria-expanded="false" aria-controls="site-navbar-menu"
+                    aria-label="Abrir menú de navegación">
+                <span></span><span></span><span></span>
+            </button>
+
+            <nav class="site-navbar__menu" id="site-navbar-menu"
+                 aria-label="Navegación principal">
+                <a class="site-navbar__link"
+                   th:href="@{/catalogo}">Suites</a>
+                <a class="site-navbar__link" sec:authorize="isAuthenticated()"
+                   th:href="@{/inicio}">Habitaciones</a>
+                <a class="site-navbar__link"
+                   th:href="@{/menu-suite}">Room service</a>
+                <a class="site-navbar__link"
+                   th:href="@{/asistente}">Ayuda</a>
+                <a class="site-navbar__link" sec:authorize="hasRole('CLIENTE')"
+                   th:href="@{/cliente/reservas}">Mis reservas</a>
+                <a class="site-navbar__link" sec:authorize="hasRole('CLIENTE')"
+                   th:href="@{/cliente/perfil}">Perfil</a>
+                <a class="site-navbar__link" sec:authorize="hasAnyRole('RECEPCION', 'ADMIN')"
+                   th:href="@{/recepcion/reservas}">Validar reservas</a>
+
+                <span class="site-navbar__acciones" sec:authorize="!isAuthenticated()">
+                    <a class="site-navbar__link" th:href="@{/registro}">Registrarse</a>
+                    <a class="site-navbar__btn" th:href="@{/login}">Iniciar sesión</a>
+                </span>
+
+                <span class="site-navbar__acciones" sec:authorize="hasRole('CLIENTE')">
+                    <form class="site-navbar__logout" method="post" th:action="@{/logout}">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button class="site-navbar__link site-navbar__link--btn" type="submit">Cerrar sesión</button>
+                    </form>
+                </span>
+
+                <span class="site-navbar__acciones" sec:authorize="isAuthenticated() and !hasRole('CLIENTE')">
+                    <a class="site-navbar__link" th:href="@{/empleado}">Portal</a>
+                    <form class="site-navbar__logout" method="post" th:action="@{/logout}">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button class="site-navbar__link site-navbar__link--btn" type="submit">Cerrar sesión</button>
+                    </form>
+                </span>
+            </nav>
+        </div>
+    </header>
+    <script th:src="@{/js/navbar.js}" defer></script>
+</th:block>
+</body>
+</html>

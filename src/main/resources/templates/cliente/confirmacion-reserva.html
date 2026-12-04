@@ -12,10 +12,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Suites</span></a>
-        <a class="reserva-header__link" th:href="@{/cliente/reservas}">Mis reservas</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <main class="reserva-shell reserva-shell--narrow">
         <section class="confirmation-card" id="reservation-confirmation"
                  th:attr="data-reserva-id=${reserva.id},data-estado=${reserva.estadoReserva.name()},data-esperando-validacion=${reserva.estadoReserva.name() == 'PENDIENTE_PAGO' and reserva.metodoPago != null}">

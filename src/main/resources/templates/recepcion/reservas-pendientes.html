@@ -13,12 +13,10 @@
     <script th:src="@{/js/checkin-qr.js}" defer></script>
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Recepcion</span></a>
-        <a class="reserva-header__link" th:href="@{/empleado}">Volver</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <main class="reserva-shell">
         <section class="reserva-intro">
+            <a class="reserva-back" th:href="@{/empleado}">&larr; Volver al portal</a>
             <p class="reserva-eyebrow">Gestion de reservas</p>
             <h1>Solicitudes por validar</h1>
             <p>Confirma solo después de verificar el pago por el método indicado. La disponibilidad se comprueba de nuevo antes de confirmar.</p>

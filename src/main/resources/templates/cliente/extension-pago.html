@@ -12,12 +12,12 @@
     <script th:src="@{/js/hold-countdown.js}" defer></script>
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Suites</span></a>
-        <a class="reserva-header__link" th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">Volver a la reserva</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <main class="reserva-shell reserva-shell--narrow">
         <section class="reserva-intro">
+            <a class="reserva-back" th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">
+                &larr; Volver a la reserva
+            </a>
             <p class="reserva-eyebrow">Ampliación de estadía</p>
             <h1>Confirma el tiempo extra</h1>
             <p>La habitación está retenida para ti durante cinco minutos.</p>
