@@ -9,6 +9,7 @@
         <a sec:authorize="hasAnyRole('ADMIN','LIMPIEZA')" th:href="@{/empleado/limpieza}" th:classappend="${active == 'limpieza'} ? 'active' : ''" th:attr="aria-current=${active == 'limpieza' ? 'page' : null}">Limpieza móvil</a>
         <a sec:authorize="hasAnyRole('ADMIN','LIMPIEZA')" th:href="@{/empleado/averias}" th:classappend="${active == 'averias'} ? 'active' : ''" th:attr="aria-current=${active == 'averias' ? 'page' : null}">Reportar Averías</a>
         <a sec:authorize="hasRole('ROOMSERVICE')" th:href="@{/empleado/roomservice}" th:classappend="${active == 'roomservice'} ? 'active' : ''" th:attr="aria-current=${active == 'roomservice' ? 'page' : null}">Room Service</a>
+        <a sec:authorize="hasAnyRole('ADMIN','RECEPCION')" th:href="@{/recepcion/reservas}" th:classappend="${active == 'reservas'} ? 'active' : ''" th:attr="aria-current=${active == 'reservas' ? 'page' : null}">Validar reservas</a>
         <details sec:authorize="hasAnyRole('ADMIN','RECEPCION')" class="sidebar-more" th:open="${active == 'checkout' or active == 'reportes' or active == 'roomservice'}">
             <summary>Más operaciones</summary>
             <div class="sidebar-subnav">

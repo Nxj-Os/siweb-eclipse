@@ -9,6 +9,9 @@
     // Le avisa al demo del rack que este bloque ya no es contenido de prueba.
     aside.dataset.realtime = '1';
 
+    const CLAVE_OCULTAS = 'portal-notificaciones-ocultas';
+    const MAX_OCULTAS = 80;
+
     const ICONOS = {
         RESERVA: '<path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/>',
         CHECK_IN: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.3 2.3 4.8-5"/>',
@@ -35,6 +38,32 @@
     function enlaceSeguro(valor) {
         return typeof valor === 'string' && valor.startsWith('/') && !valor.startsWith('//')
             ? valor : null;
+    }
+
+    function leerOcultas() {
+        try {
+            const crudo = sessionStorage.getItem(CLAVE_OCULTAS);
+            const lista = crudo ? JSON.parse(crudo) : [];
+            return Array.isArray(lista) ? lista.filter((id) => typeof id === 'string' && id) : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function guardarOcultas(lista) {
+        try {
+            sessionStorage.setItem(CLAVE_OCULTAS, JSON.stringify(lista.slice(-MAX_OCULTAS)));
+        } catch (error) {
+            /* sin storage: solo se oculta en esta pintada */
+        }
+    }
+
+    function ocultarNotificacion(id) {
+        const lista = leerOcultas();
+        if (!lista.includes(id)) {
+            lista.push(id);
+            guardarOcultas(lista);
+        }
     }
 
     function parseFecha(valor) {
@@ -73,21 +102,30 @@
             + 'aria-hidden="true" focusable="false">' + dibujo + '</svg>';
     }
 
+    function tarjetaAviso(aviso) {
+        const tipo = Object.prototype.hasOwnProperty.call(ICONOS, aviso.tipo)
+            ? aviso.tipo.toLowerCase().replace('_', '-') : 'info';
+        const enlace = enlaceSeguro(aviso.enlace);
+        const id = typeof aviso.id === 'string' && aviso.id ? aviso.id : '';
+        return '<article class="notice notice--' + tipo + '" data-id="' + esc(id) + '">'
+            + '<div class="notice__heading"><span class="notice-icon">'
+            + icono(aviso.tipo) + '</span><b>' + esc(aviso.titulo) + '</b>'
+            + (id ? '<button type="button" class="notice-dismiss" data-dismiss="' + esc(id)
+                + '" title="Ocultar notificación" aria-label="Ocultar notificación: '
+                + esc(aviso.titulo) + '">&times;</button>' : '')
+            + '</div>'
+            + '<p class="notice__detail">' + esc(aviso.detalle) + '</p>'
+            + '<div class="notice__footer"><small>' + esc(relativa(aviso.fecha)) + '</small>'
+            + (enlace ? '<a class="notice-link" href="' + esc(enlace) + '">Revisar</a>' : '')
+            + '</div></article>';
+    }
+
     function pintar(datos) {
         const avisos = Array.isArray(datos.notificaciones) ? datos.notificaciones : [];
-        const cuerpo = avisos.length
-            ? avisos.map((aviso) => {
-                const tipo = Object.prototype.hasOwnProperty.call(ICONOS, aviso.tipo)
-                    ? aviso.tipo.toLowerCase().replace('_', '-') : 'info';
-                const enlace = enlaceSeguro(aviso.enlace);
-                return '<article class="notice notice--' + tipo + '">'
-                    + '<div class="notice__heading"><span class="notice-icon">'
-                    + icono(aviso.tipo) + '</span><b>' + esc(aviso.titulo) + '</b></div>'
-                    + '<p class="notice__detail">' + esc(aviso.detalle) + '</p>'
-                    + '<div class="notice__footer"><small>' + esc(relativa(aviso.fecha)) + '</small>'
-                    + (enlace ? '<a class="notice-link" href="' + esc(enlace) + '">Revisar</a>' : '')
-                    + '</div></article>';
-            }).join('')
+        const ocultas = new Set(leerOcultas());
+        const visibles = avisos.filter((aviso) => !(aviso.id && ocultas.has(aviso.id)));
+        const cuerpo = visibles.length
+            ? visibles.map(tarjetaAviso).join('')
             : '<div class="notice notice--empty"><span class="notice-icon">'
                 + icono('INFO') + '</span><div><b>Sin novedades</b>'
                 + '<p class="notice__detail">No hay tareas pendientes por ahora.</p>'
@@ -97,6 +135,75 @@
             + '<div class="notification-heading"><span class="notification-kicker">ACTIVIDAD EN VIVO</span>'
             + '<h2>Notificaciones</h2><p>' + esc(resumenTexto(datos.resumen)) + '</p></div>'
             + '<div class="notification-list">' + cuerpo + '</div></div>';
+
+        aside.querySelectorAll('button.notice-dismiss').forEach((boton) => {
+            boton.addEventListener('click', () => {
+                const id = boton.getAttribute('data-dismiss');
+                if (!id) return;
+                pedirConfirmacion(avisoDeBoton(boton), () => {
+                    ocultarNotificacion(id);
+                    const tarjeta = boton.closest('.notice');
+                    if (tarjeta) tarjeta.remove();
+                    const lista = aside.querySelector('.notification-list');
+                    if (lista && !lista.querySelector('.notice')) {
+                        lista.innerHTML = '<div class="notice notice--empty"><span class="notice-icon">'
+                            + icono('INFO') + '</span><div><b>Sin novedades</b>'
+                            + '<p class="notice__detail">No hay tareas pendientes por ahora.</p>'
+                            + '</div></div>';
+                    }
+                });
+            });
+        });
+    }
+
+    function avisoDeBoton(boton) {
+        const tarjeta = boton.closest('.notice');
+        return tarjeta ? (tarjeta.querySelector('b')?.textContent || '') : '';
+    }
+
+    function pedirConfirmacion(titulo, onConfirmar) {
+        document.querySelector('.notice-confirm')?.remove();
+        const capa = document.createElement('div');
+        capa.className = 'notice-confirm';
+        capa.setAttribute('role', 'alertdialog');
+        capa.setAttribute('aria-modal', 'true');
+        capa.setAttribute('aria-labelledby', 'notice-confirm-titulo');
+        capa.innerHTML =
+            '<div class="notice-confirm__panel">'
+            + '<span class="notice-confirm__icon" aria-hidden="true">!</span>'
+            + '<h3 id="notice-confirm-titulo">¿Ya ejecutaste este aviso?</h3>'
+            + (titulo ? '<p class="notice-confirm__aviso"></p>' : '')
+            + '<p class="notice-confirm__texto">Se ocultará de la lista para no acumular notificaciones. '
+            + 'Si vuelve a haber novedad con el mismo aviso, puede reaparecer.</p>'
+            + '<div class="notice-confirm__acciones">'
+            + '<button type="button" class="notice-confirm__cancelar">Cancelar</button>'
+            + '<button type="button" class="notice-confirm__aceptar">Sí, ocultar</button>'
+            + "</div></div>";
+        if (titulo) {
+            capa.querySelector('.notice-confirm__aviso').textContent = titulo;
+        }
+        document.body.appendChild(capa);
+        const cerrar = () => {
+            capa.classList.add('notice-confirm--leaving');
+            window.setTimeout(() => capa.remove(), 160);
+            document.removeEventListener('keydown', alTeclear);
+        };
+        const alTeclear = (evento) => {
+            if (evento.key === 'Escape') {
+                evento.preventDefault();
+                cerrar();
+            }
+        };
+        capa.querySelector('.notice-confirm__cancelar').addEventListener('click', cerrar);
+        capa.querySelector('.notice-confirm__aceptar').addEventListener('click', () => {
+            cerrar();
+            onConfirmar();
+        });
+        capa.addEventListener('click', (evento) => {
+            if (evento.target === capa) cerrar();
+        });
+        document.addEventListener('keydown', alTeclear);
+        capa.querySelector('.notice-confirm__aceptar').focus();
     }
 
     function pintarError(mensaje) {

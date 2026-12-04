@@ -448,8 +448,13 @@ class ClienteReservaControllerTest {
                         .with(user("recepcion").roles("RECEPCION")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("recepcion/reservas-pendientes"))
+                .andExpect(content().string(containsString("employee-portal")))
                 .andExpect(content().string(containsString("Solicitudes por validar")))
-                .andExpect(content().string(containsString("Validar QR de check-in")));
+                .andExpect(content().string(containsString("Validar QR de check-in")))
+                .andExpect(content().string(containsString("Escanear con cámara")))
+                .andExpect(content().string(containsString("Validar reservas")))
+                .andExpect(content().string(containsString("reservas-toasts")))
+                .andExpect(content().string(containsString("aria-current=\"page\"")));
     }
 
     @Test

@@ -1,111 +1,187 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="utf-8">
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#071514">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <title>Validar reservas | Hotel Eclipse</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/empleado-eclipse.css">
+    <link rel="stylesheet" th:href="@{/css/empleado-portal-demo.css}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" th:href="@{/css/reservas.css}">
     <script th:src="@{/js/checkin-qr.js}" defer></script>
 </head>
-<body class="reserva-page">
-    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
-    <main class="reserva-shell">
-        <section class="reserva-intro">
-            <a class="reserva-back" th:href="@{/empleado}">&larr; Volver al portal</a>
-            <p class="reserva-eyebrow">Gestion de reservas</p>
-            <h1>Solicitudes por validar</h1>
-            <p>Confirma solo después de verificar el pago por el método indicado. La disponibilidad se comprueba de nuevo antes de confirmar.</p>
-        </section>
-        <div class="reserva-alert reserva-alert--success" th:if="${mensaje}" th:text="${mensaje}"></div>
-        <div class="reserva-alert reserva-alert--error" th:if="${errorReserva}" th:text="${errorReserva}"></div>
-        <div class="empty-state" th:if="${#lists.isEmpty(reservas)}">
-            <h2>No hay pagos pendientes</h2>
-            <p>Las nuevas solicitudes de clientes apareceran aqui.</p>
-        </div>
-        <section class="reservation-list" th:if="${not #lists.isEmpty(reservas)}" aria-label="Reservas pendientes">
-            <article class="reservation-card" th:each="reserva : ${reservas}"
-                     th:id="${'reserva-' + reserva.id}">
-                <div class="reservation-card__top">
-                    <div>
-                        <p class="reservation-code" th:text="${'Reserva #' + reserva.id}">Reserva #1</p>
-                        <h2 th:text="${reserva.tipoHabitacion.nombreTematico}">Suite</h2>
-                    </div>
-                    <span class="status-pill status-pill--pendiente_pago">Pendiente de validación</span>
-                </div>
-                <dl class="reservation-summary">
-                    <div><dt>Cliente</dt><dd th:text="${reserva.cliente.nombre + ' ' + reserva.cliente.apellido}">Cliente</dd></div>
-                    <div><dt>Correo</dt><dd th:text="${reserva.cliente.correoElectronico}">correo</dd></div>
-                    <div><dt>Fecha y turno</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                    <div><dt>Personas</dt><dd th:text="${reserva.cantidadPersonas}">2</dd></div>
-                    <div><dt>Metodo de pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Metodo</dd></div>
-                    <div><dt>Total a validar</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(reserva.montoTotal, 1, 2)}">S/ 0.00</dd></div>
-                </dl>
-                <div class="reservation-card__actions">
-                    <form th:action="@{/recepcion/reservas/{id}/confirmar(id=${reserva.id})}" method="post">
-                        <button class="button button--primary" type="submit">Validar pago y confirmar</button>
-                    </form>
-                    <form th:action="@{/recepcion/reservas/{id}/cancelar(id=${reserva.id})}" method="post">
-                        <button class="button button--secondary" type="submit">Cancelar solicitud</button>
-                    </form>
-                </div>
-            </article>
-        </section>
-
-        <section class="reserva-panel checkin-panel" aria-labelledby="checkin-title">
-            <div class="reserva-panel__heading">
-                <span class="reserva-panel__step"><i class="bi bi-qr-code-scan" aria-hidden="true"></i></span>
+<body class="employee-portal employee-reservas">
+    <div class="layout">
+        <aside th:replace="~{fragments/empleado-sidebar :: sidebar('reservas')}"></aside>
+        <main class="main">
+            <header class="top">
                 <div>
-                    <h2 id="checkin-title">Validar QR de check-in</h2>
-                    <p>Escanea el código del cliente o escribe el token para confirmar su ingreso.</p>
+                    <p class="eyebrow">HOTEL ECLIPSE · RECEPCIÓN</p>
+                    <h1>Validar reservas</h1>
+                    <p class="subtitle">Pagos pendientes y check-in con QR · se opera sin salir del panel</p>
                 </div>
-            </div>
-            <form id="checkin-form" th:action="@{/recepcion/reservas/check-in}" method="post">
-                <label class="reserva-field" for="token-qr">
-                    <span>Token del QR</span>
-                    <input id="token-qr" name="tokenQr" type="text" autocomplete="off"
-                           placeholder="Pega o escanea el código QR" required>
-                </label>
-                <div class="reservation-card__actions">
-                    <button class="button button--secondary" id="start-qr-scan" type="button">
-                        Escanear con cámara
-                    </button>
-                    <button class="button button--primary" type="submit">Validar check-in</button>
-                </div>
-                <p id="qr-scan-status" class="field-hint" role="status" aria-live="polite"></p>
-                <video id="qr-camera" class="qr-camera" playsinline hidden></video>
-            </form>
-        </section>
+                <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
+            </header>
+            <div class="content">
+                <div class="reservas-toasts" id="bandeja-toasts" aria-live="polite" aria-atomic="true"></div>
 
-        <section class="checkin-list" th:if="${not #lists.isEmpty(reservasCheckIn)}"
-                 aria-labelledby="checkin-reservas-title">
-            <div class="reserva-panel__heading">
-                <span class="reserva-panel__step">QR</span>
-                <div>
-                    <h2 id="checkin-reservas-title">Reservas confirmadas</h2>
-                    <p>Reservas pagadas que aún esperan el check-in.</p>
+                <div class="metrics">
+                    <article>
+                        <small>Pagos por validar</small>
+                        <strong th:text="${#lists.size(reservas)}">0</strong>
+                        <span>Solicitudes pendientes</span>
+                    </article>
+                    <article>
+                        <small>Esperando check-in</small>
+                        <strong th:text="${#lists.size(reservasCheckIn)}">0</strong>
+                        <span>Pago confirmado</span>
+                    </article>
+                    <article>
+                        <small>Operación</small>
+                        <strong class="metric-live"><i class="bi bi-qr-code-scan"
+                            aria-hidden="true"></i></strong>
+                        <span>Escáner QR activo</span>
+                    </article>
                 </div>
-            </div>
-            <article class="reservation-card" th:each="reserva : ${reservasCheckIn}">
-                <div class="reservation-card__top">
-                    <div>
-                        <p class="reservation-code" th:text="${'Reserva #' + reserva.id}">Reserva #1</p>
-                        <h2 th:text="${reserva.tipoHabitacion.nombreTematico}">Suite</h2>
+
+                <section class="panel" aria-labelledby="pagos-title">
+                    <div class="panel-head">
+                        <div>
+                            <h2 id="pagos-title">Solicitudes por validar</h2>
+                            <p class="muted">Confirma solo después de verificar el pago. La disponibilidad se comprueba de nuevo antes de confirmar.</p>
+                        </div>
                     </div>
-                    <span class="status-pill status-pill--confirmada">Pago confirmado</span>
-                </div>
-                <dl class="reservation-summary">
-                    <div><dt>Habitación</dt><dd th:text="${reserva.habitacion.numHabitacion}">509</dd></div>
-                    <div><dt>Cliente</dt><dd th:text="${reserva.cliente.nombre + ' ' + reserva.cliente.apellido}">Cliente</dd></div>
-                    <div><dt>Horario</dt><dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                    <div><dt>Fin</dt><dd th:text="${#temporals.format(reserva.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                </dl>
-            </article>
-        </section>
-    </main>
+                    <div class="empty-state" th:if="${#lists.isEmpty(reservas)}">
+                        <h3>No hay pagos pendientes</h3>
+                        <p>Las nuevas solicitudes de clientes aparecerán aquí.</p>
+                    </div>
+                    <div class="task-list" th:if="${not #lists.isEmpty(reservas)}"
+                         id="lista-pagos" aria-label="Reservas pendientes">
+                        <article class="reserva-op" th:each="reserva : ${reservas}"
+                                 th:id="${'reserva-' + reserva.id}">
+                            <div class="reserva-op__body">
+                                <div class="reserva-op__head">
+                                    <div>
+                                        <p class="reserva-op__code"
+                                           th:text="${'Reserva #' + reserva.id}">Reserva #1</p>
+                                        <h3 th:text="${reserva.tipoHabitacion.nombreTematico}">Suite</h3>
+                                    </div>
+                                    <span class="status warn">Pendiente de validación</span>
+                                </div>
+                                <dl class="reserva-op__grid">
+                                    <div><dt>Cliente</dt>
+                                        <dd th:text="${reserva.cliente.nombre + ' ' + reserva.cliente.apellido}">Cliente</dd></div>
+                                    <div><dt>Correo</dt>
+                                        <dd th:text="${reserva.cliente.correoElectronico}">correo</dd></div>
+                                    <div><dt>Fecha y turno</dt>
+                                        <dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                                    <div><dt>Personas</dt>
+                                        <dd th:text="${reserva.cantidadPersonas}">2</dd></div>
+                                    <div><dt>Método de pago</dt>
+                                        <dd th:text="${reserva.metodoPago.etiqueta}">Método</dd></div>
+                                    <div><dt>Total a validar</dt>
+                                        <dd th:text="${'S/ ' + #numbers.formatDecimal(reserva.montoTotal, 1, 2)}">S/ 0.00</dd></div>
+                                </dl>
+                            </div>
+                            <div class="reserva-op__actions">
+                                <form class="accion-form"
+                                      th:action="@{/recepcion/reservas/{id}/confirmar(id=${reserva.id})}"
+                                      method="post" data-tipo="confirmar">
+                                    <button type="submit">Validar pago y confirmar</button>
+                                </form>
+                                <form class="accion-form"
+                                      th:action="@{/recepcion/reservas/{id}/cancelar(id=${reserva.id})}"
+                                      method="post" data-tipo="cancelar">
+                                    <button type="submit" class="btn-ghost">Cancelar solicitud</button>
+                                </form>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel checkin-panel" aria-labelledby="checkin-title">
+                    <div class="panel-head">
+                        <div class="checkin-panel__title">
+                            <span class="checkin-panel__icon" aria-hidden="true">
+                                <i class="bi bi-qr-code-scan"></i>
+                            </span>
+                            <div>
+                                <h2 id="checkin-title">Validar QR de check-in</h2>
+                                <p class="muted">Pide permiso de cámara, escanea el código del cliente o escribe el token. El check-in se registra aquí sin salir del panel.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <form id="checkin-form" class="checkin-form"
+                          th:action="@{/recepcion/reservas/check-in}" method="post">
+                        <label class="checkin-form__label" for="token-qr">
+                            <span>Token del QR</span>
+                            <input id="token-qr" name="tokenQr" type="text" autocomplete="off"
+                                   placeholder="Pega o escanea el código QR" required>
+                        </label>
+                        <div class="checkin-form__actions">
+                            <button class="btn-ghost" id="start-qr-scan" type="button">
+                                <i class="bi bi-camera-video" aria-hidden="true"></i>
+                                Escanear con cámara
+                            </button>
+                            <button id="stop-qr-scan" type="button" hidden>
+                                <i class="bi bi-camera-video-off" aria-hidden="true"></i>
+                                Detener cámara
+                            </button>
+                            <button type="submit">
+                                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                                Validar check-in
+                            </button>
+                        </div>
+                        <p id="qr-scan-status" class="field-hint" role="status" aria-live="polite"></p>
+                        <video id="qr-camera" class="qr-camera" playsinline muted hidden></video>
+                    </form>
+                </section>
+
+                <section class="panel" th:if="${not #lists.isEmpty(reservasCheckIn)}"
+                         aria-labelledby="checkin-reservas-title">
+                    <div class="panel-head">
+                        <div>
+                            <h2 id="checkin-reservas-title">Reservas confirmadas</h2>
+                            <p class="muted">Pagos confirmados que aún esperan el check-in del huésped.</p>
+                        </div>
+                    </div>
+                    <div class="task-list" id="lista-checkin">
+                        <article class="reserva-op" th:each="reserva : ${reservasCheckIn}">
+                            <div class="reserva-op__body">
+                                <div class="reserva-op__head">
+                                    <div>
+                                        <p class="reserva-op__code"
+                                           th:text="${'Reserva #' + reserva.id}">Reserva #1</p>
+                                        <h3 th:text="${reserva.tipoHabitacion.nombreTematico}">Suite</h3>
+                                    </div>
+                                    <span class="status ok">Pago confirmado</span>
+                                </div>
+                                <dl class="reserva-op__grid">
+                                    <div><dt>Habitación</dt>
+                                        <dd th:text="${reserva.habitacion != null ? reserva.habitacion.numHabitacion : '—'}">—</dd></div>
+                                    <div><dt>Cliente</dt>
+                                        <dd th:text="${reserva.cliente.nombre + ' ' + reserva.cliente.apellido}">Cliente</dd></div>
+                                    <div><dt>Entrada</dt>
+                                        <dd th:text="${#temporals.format(reserva.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                                    <div><dt>Fin</dt>
+                                        <dd th:text="${#temporals.format(reserva.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                                </dl>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </div>
+            <footer>Hotel Eclipse · Bandeja de recepción dentro del portal del empleado</footer>
+        </main>
+        <aside class="notifications">
+            <div class="notification-feed">
+                <h2>Notificaciones</h2>
+                <p>Reservas y novedades en vivo</p>
+                <div class="notice notice--loading"><b>Cargando novedades</b><span>Consultando actividad del equipo</span></div>
+            </div>
+        </aside>
+    </div>
+    <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 </body>
 </html>

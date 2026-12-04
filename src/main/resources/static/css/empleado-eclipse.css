@@ -1173,8 +1173,159 @@ dialog h2 {
 .employee-portal .notice--alerta,
 .employee-portal .notice--error { border-left-color:#bd5757; }
 .employee-portal .notice--pago { border-left-color:#7868a5; }
-.employee-portal .notice__heading { display:flex; align-items:flex-start; gap:9px; }
-.employee-portal .notice__heading b { padding-top:1px; color:#1e3044; font-size:12px; line-height:1.45; }
+.employee-portal .notice__heading {
+    display:flex;
+    align-items:flex-start;
+    gap:9px;
+    position:relative;
+}
+.employee-portal .notice__heading b {
+    padding-top:1px;
+    color:#1e3044;
+    font-size:12px;
+    line-height:1.45;
+    flex:1;
+    min-width:0;
+    padding-right:22px;
+}
+.employee-portal .notice-dismiss {
+    position:absolute;
+    top:-4px;
+    right:-4px;
+    width:24px;
+    height:24px;
+    border:0;
+    border-radius:50%;
+    background:transparent;
+    color:#7b8998;
+    font-size:17px;
+    line-height:1;
+    cursor:pointer;
+    display:grid;
+    place-items:center;
+    padding:0;
+}
+.employee-portal .notice-dismiss:hover,
+.employee-portal .notice-dismiss:focus-visible {
+    background:#f0e4e4;
+    color:#8a2c1c;
+    outline:none;
+}
+
+/* Confirmación flotante en rojo al ocultar una notificación */
+.notice-confirm {
+    position:fixed;
+    inset:0;
+    z-index:1400;
+    display:grid;
+    place-items:center;
+    padding:20px;
+    background:rgba(18, 8, 8, .48);
+    animation:notice-confirm-fade .16s ease-out;
+}
+
+.notice-confirm__panel {
+    width:min(420px, 100%);
+    background:#fff;
+    border:1px solid #e8b4ad;
+    border-top:4px solid #c0392b;
+    border-radius:16px;
+    box-shadow:0 18px 48px rgba(80, 12, 12, .28);
+    padding:22px 22px 18px;
+    text-align:center;
+    color:#4a1a14;
+    animation:notice-confirm-pop .18s ease-out;
+}
+
+.notice-confirm__icon {
+    display:grid;
+    place-items:center;
+    width:44px;
+    height:44px;
+    margin:0 auto 12px;
+    border-radius:50%;
+    background:#fde8e4;
+    border:2px solid #e89084;
+    color:#a5281c;
+    font-weight:800;
+    font-size:22px;
+    line-height:1;
+}
+
+.notice-confirm__panel h3 {
+    margin:0 0 8px;
+    color:#8a1f14;
+    font-size:18px;
+    line-height:1.3;
+}
+
+.notice-confirm__aviso {
+    margin:0 0 6px;
+    color:#6b241a;
+    font-size:13px;
+    font-weight:700;
+    overflow-wrap:anywhere;
+}
+
+.notice-confirm__texto {
+    margin:0;
+    color:#7a4a42;
+    font-size:13px;
+    line-height:1.5;
+}
+
+.notice-confirm__acciones {
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:center;
+    margin-top:18px;
+}
+
+.notice-confirm__acciones button {
+    min-width:132px;
+    min-height:40px;
+    padding:8px 16px;
+    border-radius:10px;
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+    border:1px solid transparent;
+}
+
+.notice-confirm__cancelar {
+    background:#fff;
+    border-color:#d5c4c1;
+    color:#5a3a36;
+}
+
+.notice-confirm__cancelar:hover {
+    background:#f7f1f0;
+}
+
+.notice-confirm__aceptar {
+    background:#c0392b;
+    border-color:#a93226;
+    color:#fff;
+}
+
+.notice-confirm__aceptar:hover {
+    background:#a93226;
+}
+
+.notice-confirm--leaving {
+    animation:notice-confirm-fade .16s ease-in reverse forwards;
+}
+
+@keyframes notice-confirm-fade {
+    from { opacity:0; }
+    to { opacity:1; }
+}
+
+@keyframes notice-confirm-pop {
+    from { opacity:0; transform:translateY(10px) scale(.97); }
+    to { opacity:1; transform:translateY(0) scale(1); }
+}
 .employee-portal .notice-icon {
     display:grid;
     flex:none;
@@ -1427,4 +1578,335 @@ dialog h2 {
     .employee-roomservice .rs-stock input { min-height:42px; }
     .employee-roomservice .rs-stock .status { white-space:normal; }
     .employee-roomservice #stock-aviso { overflow-wrap:anywhere; }
+}
+
+/* Bandeja de validar reservas dentro del dashboard */
+.reservas-toasts {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(380px, calc(100vw - 36px));
+    pointer-events: none;
+}
+
+.reservas-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    box-shadow: 0 12px 28px rgba(16, 28, 44, .16);
+    background: #fff;
+    color: #1b2c40;
+    font-size: 14px;
+    line-height: 1.45;
+    animation: reservas-toast-in .22s ease-out;
+}
+
+.reservas-toast__icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 14px;
+}
+
+.reservas-toast__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.reservas-toast__title {
+    margin: 0 0 2px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .02em;
+}
+
+.reservas-toast__text {
+    margin: 0;
+    color: #4a5a6d;
+    font-size: 13px;
+}
+
+.reservas-toast__close {
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    color: #697684;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 6px;
+}
+
+.reservas-toast__close:hover {
+    background: rgba(0, 0, 0, .06);
+    color: #1b2c40;
+}
+
+.reservas-toast--success {
+    background: #f3fff8;
+    border-color: #8fd9b5;
+    color: #145c38;
+}
+
+.reservas-toast--success .reservas-toast__icon {
+    background: #d9f6e7;
+    color: #145c38;
+}
+
+.reservas-toast--success .reservas-toast__text {
+    color: #1f6b4a;
+}
+
+.reservas-toast--error {
+    background: #fff7f5;
+    border-color: #f0b3a8;
+    color: #8a2c1c;
+}
+
+.reservas-toast--error .reservas-toast__icon {
+    background: #fde8e4;
+    color: #8a2c1c;
+}
+
+.reservas-toast--error .reservas-toast__text {
+    color: #9a3d2c;
+}
+
+.reservas-toast--leaving {
+    animation: reservas-toast-out .18s ease-in forwards;
+}
+
+@keyframes reservas-toast-in {
+    from { opacity: 0; transform: translateY(-8px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes reservas-toast-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-6px); }
+}
+
+@media(max-width:560px) {
+    .reservas-toasts {
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+    }
+}
+
+.employee-reservas .muted {
+    margin:6px 0 0;
+    max-width:62ch;
+}
+
+.employee-reservas .metric-live {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    color:#0d6b5c;
+}
+
+.employee-reservas .metric-live .bi {
+    font-size:28px;
+}
+
+.employee-reservas .empty-state {
+    padding:22px 8px;
+    text-align:center;
+    color:#687482;
+}
+
+.employee-reservas .empty-state h3 {
+    margin:0 0 6px;
+    color:#1b2c40;
+    font-size:17px;
+}
+
+.employee-reservas .empty-state p {
+    margin:0;
+    font-size:13px;
+}
+
+.employee-reservas .reserva-op {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) auto;
+    gap:16px;
+    align-items:start;
+}
+
+.employee-reservas .reserva-op__code {
+    margin:0 0 4px;
+    color:#0d6b5c;
+    font-size:12px;
+    font-weight:800;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+}
+
+.employee-reservas .reserva-op__head {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    margin-bottom:12px;
+}
+
+.employee-reservas .reserva-op__head h3 {
+    margin:0;
+    font-size:18px;
+    color:#1b2c40;
+}
+
+.employee-reservas .reserva-op__grid {
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:12px 16px;
+    margin:0;
+}
+
+.employee-reservas .reserva-op__grid dt {
+    margin:0 0 3px;
+    color:#697684;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+}
+
+.employee-reservas .reserva-op__grid dd {
+    margin:0;
+    color:#1b2c40;
+    font-size:14px;
+    font-weight:600;
+    overflow-wrap:anywhere;
+}
+
+.employee-reservas .reserva-op__actions {
+    display:grid;
+    gap:8px;
+    min-width:200px;
+}
+
+.employee-reservas .reserva-op__actions form {
+    margin:0;
+}
+
+.employee-reservas .reserva-op__actions button,
+.employee-reservas .checkin-form__actions button {
+    width:100%;
+    min-height:42px;
+}
+
+.employee-reservas button.btn-ghost {
+    background:#fff;
+    border:1px solid #cfd6df;
+    color:#1b2c40;
+}
+
+.employee-reservas button.btn-ghost:hover {
+    background:#f3f6f9;
+    filter:none;
+}
+
+.employee-reservas button:disabled {
+    opacity:.55;
+    cursor:wait;
+}
+
+.employee-reservas .checkin-panel__title {
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+}
+
+.employee-reservas .checkin-panel__icon {
+    display:grid;
+    place-items:center;
+    width:42px;
+    height:42px;
+    border-radius:50%;
+    background:#e8f7f4;
+    border:1px solid #9ad9d7;
+    color:#0d6b5c;
+    font-size:18px;
+    flex-shrink:0;
+}
+
+.employee-reservas .checkin-form {
+    display:grid;
+    gap:14px;
+}
+
+.employee-reservas .checkin-form__label {
+    display:grid;
+    gap:7px;
+    font-weight:700;
+    font-size:13px;
+    color:#1b2c40;
+    max-width:520px;
+}
+
+.employee-reservas .checkin-form__actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.employee-reservas .checkin-form__actions button {
+    width:auto;
+    min-width:170px;
+}
+
+.employee-reservas .field-hint {
+    margin:0;
+    min-height:1.2em;
+    color:#65758a;
+    font-size:13px;
+}
+
+.employee-reservas .qr-camera {
+    display:block;
+    width:min(100%, 420px);
+    max-height:320px;
+    border:1px solid #cfd6df;
+    border-radius:12px;
+    background:#000;
+    object-fit:cover;
+}
+
+@media(max-width:900px) {
+    .employee-reservas .reserva-op {
+        grid-template-columns:1fr;
+    }
+    .employee-reservas .reserva-op__grid {
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+    .employee-reservas .reserva-op__actions,
+    .employee-reservas .checkin-form__actions {
+        min-width:0;
+        width:100%;
+    }
+    .employee-reservas .checkin-form__actions button {
+        width:100%;
+    }
+}
+
+@media(max-width:560px) {
+    .employee-reservas .reserva-op__grid {
+        grid-template-columns:1fr;
+    }
 }
