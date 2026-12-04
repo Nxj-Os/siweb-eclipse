@@ -81,7 +81,7 @@ public class ReservaEstadia {
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
 
-    @Column(name = "reserva_temporal_hasta", columnDefinition = "timestamptz")
+    @Column(name = "reserva_temporal_hasta")
     private OffsetDateTime reservaTemporalHasta;
 
     @Column(name = "token_qr", unique = true, length = 64)

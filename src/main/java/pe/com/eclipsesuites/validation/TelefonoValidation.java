@@ -43,4 +43,19 @@ public final class TelefonoValidation {
             return false;
         }
     }
+
+    public static String inferirRegion(String telefono) {
+        if (StringUtils.isBlank(telefono)) {
+            return "PE";
+        }
+
+        try {
+            PhoneNumber numero = PHONE_NUMBER_UTIL.parse(telefono, "ZZ");
+            String region = PHONE_NUMBER_UTIL.getRegionCodeForNumber(numero);
+            return region != null && PHONE_NUMBER_UTIL.getSupportedRegions().contains(region)
+                    ? region : "PE";
+        } catch (NumberParseException ex) {
+            return "PE";
+        }
+    }
 }

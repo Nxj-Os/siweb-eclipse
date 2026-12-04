@@ -2,28 +2,30 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#071514">
-    <title>Pagar tiempo extra | Hotel Eclipse</title>
+    <title>Confirma el pago del tiempo extra | Hotel Eclipse</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/reservas.css}">
     <script th:src="@{/js/hold-countdown.js}" defer></script>
+    <script th:src="@{/js/pago-simulacion.js}" defer></script>
 </head>
 <body class="reserva-page">
     <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
-    <main class="reserva-shell reserva-shell--narrow">
+    <main class="reserva-shell reserva-shell--narrow payment-shell">
         <section class="reserva-intro">
-            <a class="reserva-back" th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">
+            <a class="reserva-back"
+               th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">
                 &larr; Volver a la reserva
             </a>
-            <p class="reserva-eyebrow">Ampliación de estadía</p>
-            <h1>Confirma el tiempo extra</h1>
-            <p>La habitación está retenida para ti durante cinco minutos.</p>
+            <p class="reserva-eyebrow">Ampliación de estadía · Reserva #<span th:text="${extension.reserva.id}">1</span></p>
+            <h1>Confirma el pago del tiempo extra</h1>
+            <p>Indica cómo realizarás el pago. Recepción debe verificarlo antes de ampliar tu estadía.
+                El horario adicional queda retenido durante cinco minutos.</p>
         </section>
-        <p class="reserva-demo-notice" th:if="${demoMode}" role="status">
-            Pago de demostración: no se realizará ningún cobro ni se solicitarán datos bancarios.
+        <p class="reserva-alert reserva-alert--error" th:if="${extensionExpirada}" role="alert">
+            El tiempo para completar el reporte venció. La ampliación no se aplicó; vuelve a consultar disponibilidad.
         </p>
         <div class="reserva-alert reserva-alert--error" role="alert"
              th:if="${errorReserva}" th:text="${errorReserva}"></div>
@@ -31,42 +33,157 @@
                  th:attr="data-expira=${extension.reservaTemporalHasta}">
             <div class="reservation-card__top">
                 <div>
-                    <p class="reserva-eyebrow">Tiempo para pagar</p>
+                    <p class="reserva-eyebrow">Tiempo para completar</p>
                     <h2 class="hold-countdown" id="hold-countdown" aria-live="polite">05:00</h2>
                 </div>
-                <span class="status-pill">Ampliación retenida</span>
+                <span class="status-pill">Horario retenido</span>
             </div>
             <p class="hold-message" id="hold-message">
-                Si el tiempo termina antes de completar el pago, la ampliación se liberará.
+                Si el tiempo termina antes de enviar el reporte, la retención se liberará.
             </p>
-            <dl class="reservation-summary">
+            <dl class="reservation-summary payment-summary">
                 <div><dt>Suite</dt><dd th:text="${extension.reserva.tipoHabitacion.nombreTematico}">Suite</dd></div>
                 <div><dt>Habitación</dt><dd th:text="${extension.reserva.habitacion.numHabitacion}">509</dd></div>
-                <div><dt>Desde</dt><dd th:text="${#temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                <div><dt>Hasta</dt><dd th:text="${#temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
-                <div><dt>Duración extra</dt><dd
-                    th:text="${extension.duracionHoras != null ? #numbers.formatDecimal(extension.duracionHoras, 1, 0) + ' horas' : extension.modalidadTurno.nombreTurno}">4 horas</dd></div>
-                <div><dt>Total adicional</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">S/ 0.00</dd></div>
+                <div><dt>Salida actual</dt><dd th:text="${#temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                <div><dt>Nueva salida</dt><dd th:text="${#temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                <div><dt>Duración adicional</dt><dd
+                    th:text="${extension.duracionHoras != null
+                        ? #numbers.formatDecimal(extension.duracionHoras, 1, 0) + ' horas'
+                        : extension.modalidadTurno.nombreTurno}">4 horas</dd></div>
+                <div class="payment-summary__total">
+                    <dt>Total adicional</dt>
+                    <dd th:text="${'S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">S/ 0.00</dd>
+                </div>
             </dl>
-            <form class="hold-payment-form"
+            <form class="hold-payment-form" id="hold-payment-form"
                   th:action="@{/cliente/reservas/extensiones/{id}/pagar(id=${extension.id})}"
-                  th:object="${pago}" method="post">
-                <fieldset class="duration-selection">
-                    <legend>Elige un método de pago</legend>
-                    <div class="payment-options">
-                        <label class="payment-option" th:each="metodo : ${metodosPago}">
+                  th:object="${pago}" method="post"
+                  th:attr="data-expira=${extension.reservaTemporalHasta}">
+                <fieldset class="duration-selection" th:disabled="${extensionExpirada}">
+                    <legend>1. Selecciona un método</legend>
+                    <div class="payment-method-grid">
+                        <label class="payment-option" th:each="metodo : ${metodosPago}"
+                               th:attr="data-metodo-opcion=${metodo.name()}">
                             <input type="radio" th:field="*{metodoPago}" th:value="${metodo}" required>
                             <span class="payment-option__mark" aria-hidden="true"></span>
-                            <span><strong th:text="${metodo.etiqueta}">Yape</strong></span>
+                            <span class="payment-method-icon" aria-hidden="true"
+                                  th:text="${metodo.name() == 'TARJETA' ? 'CARD' : (metodo.name() == 'YAPE' ? 'Y' : 'S/')}">CARD</span>
+                            <span>
+                                <strong th:text="${metodo.etiqueta}">Tarjeta</strong>
+                                <small th:text="${metodo.name() == 'TARJETA' ? 'Validación manual en recepción' : (metodo.name() == 'YAPE' ? 'Reporta tu transferencia para verificar' : 'Paga en recepción')}">
+                                    Método de pago
+                                </small>
+                            </span>
                         </label>
                     </div>
                 </fieldset>
+
+                <fieldset class="payment-detail-panel" id="card-details" disabled hidden>
+                    <legend>2. Datos de tarjeta</legend>
+                    <section class="saved-cards-area" id="saved-cards-area" hidden>
+                        <p class="field-hint">Historial de tarjetas guardadas · máximo 3</p>
+                        <div class="saved-cards-list" id="saved-cards-list"></div>
+                        <p class="field-hint" id="saved-card-selection" hidden></p>
+                        <button class="button button--secondary" id="new-card-button" type="button">
+                            Ingresar otra tarjeta
+                        </button>
+                    </section>
+                    <small class="field-error" id="saved-cards-error" hidden></small>
+                    <div class="card-entry-fields" id="card-entry-fields">
+                        <label class="reserva-field">
+                            <span>Nombre del titular</span>
+                            <input id="cardholder" type="text" inputmode="text"
+                                   minlength="3" maxlength="60"
+                                   pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ '-]{3,60}"
+                                   autocomplete="off" placeholder="Nombre y apellido"
+                                   aria-describedby="cardholder-error">
+                            <small class="field-error" id="cardholder-error" hidden></small>
+                        </label>
+                        <label class="reserva-field">
+                            <span>Número de tarjeta</span>
+                            <input id="card-number" type="text" inputmode="numeric" maxlength="23"
+                                   autocomplete="off" placeholder="0000 0000 0000 0000"
+                                   aria-describedby="card-number-error">
+                            <small class="payment-brand" id="card-brand" aria-live="polite">
+                                Visa, Mastercard, American Express y más
+                            </small>
+                            <small class="field-error" id="card-number-error" hidden></small>
+                        </label>
+                        <div class="payment-fields-row">
+                            <label class="reserva-field">
+                                <span>Vencimiento</span>
+                                <input id="card-expiry" type="text" inputmode="numeric"
+                                       maxlength="5" autocomplete="cc-exp" placeholder="MM/AA"
+                                       aria-describedby="card-expiry-error">
+                                <small class="field-error" id="card-expiry-error" hidden></small>
+                            </label>
+                            <label class="reserva-field">
+                                <span>CVV</span>
+                                <span class="cvv-control">
+                                    <input id="card-cvv" type="password" inputmode="numeric"
+                                           minlength="3" maxlength="4" pattern="[0-9]{3,4}"
+                                           autocomplete="off" placeholder="CVV"
+                                           aria-describedby="card-cvv-error">
+                                    <button class="cvv-toggle" id="toggle-cvv" type="button"
+                                            aria-controls="card-cvv" aria-pressed="false">Mostrar</button>
+                                </span>
+                                <small class="field-error" id="card-cvv-error" hidden></small>
+                            </label>
+                        </div>
+                        <label class="remember-card-option">
+                            <input id="remember-card" type="checkbox"
+                                   aria-describedby="remember-card-error">
+                            <span>Guardar esta tarjeta en este dispositivo</span>
+                        </label>
+                        <small class="field-hint">
+                            Se guardarán el nombre del titular, la marca y los últimos 4 dígitos; nunca el número completo ni el CVV.
+                        </small>
+                        <small class="field-error" id="remember-card-error" hidden></small>
+                    </div>
+                </fieldset>
+
+                <fieldset class="payment-detail-panel" id="yape-details" disabled hidden>
+                    <legend>2. Datos de Yape</legend>
+                    <label class="reserva-field">
+                        <span>Celular asociado a Yape</span>
+                        <span class="phone-input">
+                            <span aria-hidden="true">+51</span>
+                            <input id="yape-phone" type="tel" inputmode="numeric" maxlength="9"
+                                   autocomplete="tel-national" placeholder="987654321"
+                                   aria-describedby="yape-phone-error">
+                        </span>
+                        <small class="field-error" id="yape-phone-error" hidden></small>
+                    </label>
+                    <label class="reserva-field">
+                        <span>Código de aprobación</span>
+                        <input id="yape-reference" type="text" inputmode="numeric"
+                               minlength="6" maxlength="6" pattern="[0-9]{6}"
+                               autocomplete="off" placeholder="6 dígitos"
+                               name="referenciaOperacion" aria-describedby="yape-reference-error">
+                        <small class="field-error" id="yape-reference-error" hidden></small>
+                    </label>
+                </fieldset>
+
+                <fieldset class="payment-detail-panel" id="cash-details" disabled hidden>
+                    <legend>2. Pago en efectivo</legend>
+                    <ol class="cash-instructions">
+                        <li>Acércate a la caja de recepción del establecimiento.</li>
+                        <li>Indica la reserva y el total adicional mostrado arriba.</li>
+                    </ol>
+                    <label class="cash-confirmation">
+                        <input id="cash-confirmed" type="checkbox" aria-describedby="cash-confirmed-error">
+                        <span>Confirmo que me acercaré a recepción para pagar.</span>
+                    </label>
+                    <small class="field-error" id="cash-confirmed-error" hidden></small>
+                </fieldset>
+
+                <p class="payment-form-error" id="payment-form-error" role="alert" aria-live="polite" hidden></p>
                 <div class="reservation-card__actions">
                     <a class="button button--secondary"
-                       th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">Cancelar</a>
-                    <button class="button button--primary" type="submit"
-                            th:text="${demoMode ? 'Simular pago y ampliar' : 'Enviar pago a validar'}">
-                        Simular pago y ampliar
+                       th:href="@{/cliente/reservas/{id}(id=${extension.reserva.id})}">Volver a la reserva</a>
+                    <button class="button button--primary" id="submit-payment" type="submit"
+                            th:disabled="${extensionExpirada}">
+                        Elige un método
                     </button>
                 </div>
             </form>

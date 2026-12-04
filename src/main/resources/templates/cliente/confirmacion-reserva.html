@@ -47,7 +47,7 @@
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CHECKED_IN' and not demoMode and not pagoDirecto}"
                id="reservation-status-copy">
-                Recepción validó tu código QR. Ya puedes pedir room service.
+                Recepción validó tu código QR. Ya puedes pedir room service y solicitar tiempo extra.
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CANCELADA'}">
                 Esta reserva fue cancelada. Puedes elegir otra suite cuando quieras.
@@ -58,6 +58,7 @@
             <div class="reserva-alert reserva-alert--success" th:if="${pagoSimulado}" role="status">
                 Simulación completada: la reserva quedó confirmada, pero no se realizó ningún cobro.
             </div>
+            <div class="reserva-alert reserva-alert--success" th:if="${mensaje}" th:text="${mensaje}" role="status"></div>
             <div class="status-pill"
                  id="reservation-status-pill"
                  th:classappend="${' status-pill--' + #strings.toLowerCase(reserva.estadoReserva.name())}"
@@ -75,6 +76,29 @@
                 <div><dt>Método de pago</dt><dd th:text="${reserva.metodoPago.etiqueta}">Yape</dd></div>
                 <div><dt>Total</dt><dd th:text="${'S/ ' + #numbers.formatDecimal(reserva.montoTotal, 1, 2)}">S/ 0.00</dd></div>
             </dl>
+            <section class="reservation-summary" th:if="${not #lists.isEmpty(extensiones)}">
+                <h2>Tiempo adicional</h2>
+                <article th:each="extension : ${extensiones}"
+                         th:id="${'extension-' + extension.id}">
+                    <p><strong th:text="${'Extensión #' + extension.id}">Extensión</strong></p>
+                    <p th:text="${(extension.duracionHoras != null
+                            ? #numbers.formatDecimal(extension.duracionHoras, 1, 0) + ' horas'
+                            : extension.modalidadTurno.nombreTurno)
+                            + ' · ' + #temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm')
+                            + ' – ' + #temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')
+                            + ' · S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">4 horas adicionales</p>
+                    <p th:if="${extension.estado.name() == 'PENDIENTE_PAGO'}">
+                        El pago está pendiente. La habitación se retiene durante cinco minutos.
+                        <a th:href="@{/cliente/reservas/extensiones/{id}/pago(id=${extension.id})}">Continuar pago</a>
+                    </p>
+                    <p th:if="${extension.estado.name() == 'PENDIENTE_VALIDACION'}">
+                        Recepción está validando el pago. La hora de salida se actualizará cuando apruebe la ampliación.
+                    </p>
+                    <p th:if="${extension.estado.name() == 'CONFIRMADA'}">Ampliación aprobada por recepción.</p>
+                    <p th:if="${extension.estado.name() == 'CANCELADA'}">Solicitud de ampliación cancelada.</p>
+                    <p th:if="${extension.estado.name() == 'EXPIRADA'}">La retención venció y la ampliación no se aplicó.</p>
+                </article>
+            </section>
             <section class="qr-confirmation" id="reservation-qr"
                      th:hidden="${reserva.tokenQr == null or reserva.estadoReserva.name() == 'PENDIENTE_PAGO'}">
                 <h2>Código QR para check-in</h2>
@@ -99,7 +123,7 @@
                    th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
                 <a class="button button--primary"
                    id="extension-action"
-                   th:if="${demoMode or pagoDirecto}"
+                   th:if="${not extensionPendiente}"
                    th:hidden="${reserva.estadoReserva.name() != 'CHECKED_IN'}"
                    th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">Solicitar tiempo extra</a>
                 <a class="button button--secondary" th:href="@{/cliente/reservas}">Ver mis reservas</a>

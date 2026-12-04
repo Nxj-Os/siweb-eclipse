@@ -96,13 +96,16 @@
             try {
                 const resultado = await enviarAccion(formulario.action, new FormData(formulario));
                 const tipo = formulario.dataset.tipo;
+                const esExtension = formulario.dataset.extension === "true";
                 const tarjeta = formulario.closest(".reserva-op");
                 if (tarjeta) tarjeta.remove();
-                const lista = document.querySelector("#lista-pagos");
+                const lista = document.querySelector(esExtension ? "#lista-extensiones" : "#lista-pagos");
                 if (lista && !lista.querySelector(".reserva-op")) {
-                    lista.innerHTML =
-                        '<div class="empty-state"><h3>No hay pagos pendientes</h3>' +
-                        "<p>Las nuevas solicitudes de clientes aparecerán aquí.</p></div>";
+                    lista.innerHTML = esExtension
+                        ? '<div class="empty-state"><h3>No hay ampliaciones pendientes</h3>' +
+                            '<p>Los reportes de tiempo extra aparecerán aquí.</p></div>'
+                        : '<div class="empty-state"><h3>No hay pagos pendientes</h3>' +
+                            '<p>Las nuevas solicitudes de clientes aparecerán aquí.</p></div>';
                 }
                 mostrarAviso(
                     resultado.mensaje
@@ -111,7 +114,8 @@
                         : "Pago validado y reserva confirmada. Se actualizó la bandeja."),
                     "ok"
                 );
-                const metricaPagos = document.querySelector(".metrics article:first-child strong");
+                const metricaPagos = esExtension
+                    ? null : document.querySelector(".metrics article:first-child strong");
                 if (metricaPagos) {
                     const actual = Number(metricaPagos.textContent) || 0;
                     metricaPagos.textContent = String(Math.max(0, actual - 1));

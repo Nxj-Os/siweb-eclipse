@@ -22,6 +22,7 @@ import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionPendienteRecepcionDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.entity.AgendaNotificacion;
@@ -62,6 +63,9 @@ public class ReservaServiceImpl implements IReservaService {
 
     private static final List<EstadoReserva> ESTADOS_QUE_OCUPAN_HABITACION =
             List.of(EstadoReserva.CONFIRMADA, EstadoReserva.CHECKED_IN);
+    private static final List<EstadoExtensionReserva> ESTADOS_EXTENSION_PENDIENTES =
+            List.of(EstadoExtensionReserva.PENDIENTE_PAGO,
+                    EstadoExtensionReserva.PENDIENTE_VALIDACION);
     private static final List<EstadoAveria> ESTADOS_AVERIA_ABIERTOS =
             List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO);
     private static final int MINUTOS_PARA_PAGAR = 5;
@@ -155,7 +159,7 @@ public class ReservaServiceImpl implements IReservaService {
                         inicioDia, finDia, ahora);
         List<ExtensionEstadia> extensiones = extensionEstadiaRepository
                 .buscarExtensionesPendientesDeHabitacion(habitacionId, inicioDia, finDia,
-                        EstadoExtensionReserva.PENDIENTE_PAGO, ahora);
+                        ESTADOS_EXTENSION_PENDIENTES, ahora);
         boolean averiaAbierta = tieneAveriaAbierta(habitacionId);
         boolean estadoRackBloqueado = !estadoRackPermiteReserva(habitacion)
                 || averiaAbierta;
@@ -407,6 +411,10 @@ public class ReservaServiceImpl implements IReservaService {
         List<ReservaEstadia> vencidas = reservaEstadiaRepository.buscarEnCursoVencidas(
                 EstadoReserva.CHECKED_IN, LocalDateTime.now());
         for (ReservaEstadia reserva : vencidas) {
+            if (extensionEstadiaRepository.existeExtensionPendienteVigente(
+                    reserva.getId(), ESTADOS_EXTENSION_PENDIENTES, OffsetDateTime.now())) {
+                continue;
+            }
             ejecutarCheckOut(reserva, "sistema");
         }
         return vencidas.size();
@@ -557,7 +565,6 @@ public class ReservaServiceImpl implements IReservaService {
     public ExtensionDisponibilidadResponseDTO consultarDisponibilidadExtension(
             String correoCliente, Long reservaId, Integer modalidadId,
             Integer horasPersonalizadas) {
-        validarExtensionHabilitada();
         ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
         ExtensionCalculo calculo = calcularExtension(reserva, modalidadId, horasPersonalizadas);
         boolean disponible = habitacionDisponibleParaExtension(reserva.getHabitacion(), reserva,
@@ -570,7 +577,6 @@ public class ReservaServiceImpl implements IReservaService {
 
     private ExtensionEstadia crearExtension(String correoCliente, Long reservaId,
                                              Integer modalidadId, Integer horasPersonalizadas) {
-        validarExtensionHabilitada();
         ReservaEstadia reserva = buscarReservaPropia(reservaId, correoCliente);
         ExtensionCalculo calculo = calcularExtension(reserva, modalidadId, horasPersonalizadas);
         Habitacion habitacion = habitacionRepository.findByIdForUpdate(reserva.getHabitacion().getId())
@@ -592,10 +598,8 @@ public class ReservaServiceImpl implements IReservaService {
                 .reservaTemporalHasta(OffsetDateTime.now().plusMinutes(MINUTOS_PARA_PAGAR))
                 .fechaCreacion(LocalDateTime.now())
                 .build();
-        if (!demoMode && pagoDirecto) {
-            MetodoPagoReserva metodoPago = reserva.getMetodoPago() == null
-                    ? MetodoPagoReserva.EFECTIVO : reserva.getMetodoPago();
-            aplicarExtension(extension, reserva, habitacion, metodoPago);
+        if (pagoDirecto) {
+            aplicarExtension(extension, reserva, habitacion, MetodoPagoReserva.EFECTIVO);
         }
         return extensionEstadiaRepository.save(extension);
     }
@@ -639,13 +643,6 @@ public class ReservaServiceImpl implements IReservaService {
         }
         LocalDateTime fin = calcularFin(inicio, duracionHoras);
         return new ExtensionCalculo(modalidad, duracionHoras, montoTotal, inicio, fin);
-    }
-
-    private void validarExtensionHabilitada() {
-        if (!demoMode && !pagoDirecto) {
-            throw new IllegalStateException(
-                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
-        }
     }
 
     private void validarHorasPersonalizadas(Integer horas) {
@@ -693,20 +690,39 @@ public class ReservaServiceImpl implements IReservaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<ExtensionEstadia> listarExtensionesCliente(Long reservaId, String correoCliente) {
+        return extensionEstadiaRepository.buscarPorReservaYCliente(reservaId, correoCliente);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExtensionPendienteRecepcionDTO> listarExtensionesPendientesRecepcion() {
+        return extensionEstadiaRepository
+                .buscarPendientesParaRecepcion(EstadoExtensionReserva.PENDIENTE_VALIDACION)
+                .stream()
+                .map(extension -> {
+                    String detalle = agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
+                                    extension.getId(), "RECEPCION", tituloPagoExtension(extension))
+                            .map(aviso -> aviso.detalle)
+                            .orElseGet(() -> detallePagoExtension(extension, null));
+                    return new ExtensionPendienteRecepcionDTO(extension, detalle);
+                })
+                .toList();
+    }
+
+    @Override
     @Transactional
-    public ExtensionEstadia simularPagoExtension(String correoCliente, Long extensionId,
-                                                  MetodoPagoReserva metodoPago) {
-        if (!demoMode) {
-            throw new IllegalStateException("El pago simulado solo está disponible en modo demo.");
-        }
+    public ExtensionEstadia registrarMetodoPagoExtension(String correoCliente, Long extensionId,
+                                                        MetodoPagoReserva metodoPago,
+                                                        String referenciaOperacion) {
+        validarMetodoPagoExtension(metodoPago, referenciaOperacion);
         ExtensionEstadia extension = extensionEstadiaRepository
                 .findByIdAndReservaClienteCorreoElectronicoIgnoreCase(extensionId, correoCliente)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró la ampliación."));
         validarExtensionPendienteDePago(extension);
         ReservaEstadia reserva = extension.getReserva();
-        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN) {
-            throw new IllegalStateException("La estadía ya no está habilitada para ampliaciones.");
-        }
+        validarReservaEnCursoParaExtension(reserva);
         Habitacion habitacion = habitacionRepository.findByIdForUpdate(reserva.getHabitacion().getId())
                 .orElseThrow(() -> new IllegalStateException("La habitación de la reserva ya no existe."));
         if (!habitacionDisponibleParaExtension(habitacion, reserva,
@@ -714,8 +730,116 @@ public class ReservaServiceImpl implements IReservaService {
             throw new IllegalStateException("La habitación ya está reservada después de tu horario.");
         }
 
-        aplicarExtension(extension, reserva, habitacion, metodoPago);
-        return extensionEstadiaRepository.save(extension);
+        extension.setMetodoPago(metodoPago);
+        extension.setEstado(EstadoExtensionReserva.PENDIENTE_VALIDACION);
+        extension.setReservaTemporalHasta(OffsetDateTime.now().plusMinutes(MINUTOS_PARA_PAGAR));
+        ExtensionEstadia guardada = extensionEstadiaRepository.save(extension);
+
+        AgendaNotificacion aviso = agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
+                        extensionId, "RECEPCION", tituloPagoExtension(extension))
+                .orElseGet(AgendaNotificacion::new);
+        aviso.titulo = tituloPagoExtension(extension);
+        aviso.detalle = detallePagoExtension(extension, referenciaOperacion);
+        aviso.eventoId = extensionId;
+        aviso.destinatario = "RECEPCION";
+        aviso.fecha = LocalDateTime.now();
+        aviso.leida = false;
+        agendaNotificacionRepository.save(aviso);
+        return guardada;
+    }
+
+    @Override
+    @Transactional
+    public ExtensionEstadia actualizarEstadoExtensionRecepcion(Long reservaId, Long extensionId,
+                                                               EstadoExtensionReserva nuevoEstado) {
+        if (nuevoEstado != EstadoExtensionReserva.CONFIRMADA
+                && nuevoEstado != EstadoExtensionReserva.CANCELADA) {
+            throw new IllegalArgumentException("El estado solicitado para la ampliación no es válido.");
+        }
+        ExtensionEstadia extension = extensionEstadiaRepository.findById(extensionId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró la ampliación."));
+        if (!Objects.equals(extension.getReserva().getId(), reservaId)) {
+            throw new IllegalArgumentException("La ampliación no corresponde a esa reserva.");
+        }
+        if (extension.getEstado() != EstadoExtensionReserva.PENDIENTE_VALIDACION) {
+            throw new IllegalStateException("La ampliación ya no está pendiente de validación.");
+        }
+
+        if (nuevoEstado == EstadoExtensionReserva.CANCELADA) {
+            extension.setEstado(EstadoExtensionReserva.CANCELADA);
+            extension.setReservaTemporalHasta(OffsetDateTime.now().minusSeconds(1));
+            ExtensionEstadia cancelada = extensionEstadiaRepository.save(extension);
+            cerrarAvisoPagoExtension(extension);
+            return cancelada;
+        }
+
+        validarExtensionPendienteDeValidacion(extension);
+        ReservaEstadia reserva = extension.getReserva();
+        validarReservaEnCursoParaExtension(reserva);
+        Habitacion habitacion = habitacionRepository.findByIdForUpdate(reserva.getHabitacion().getId())
+                .orElseThrow(() -> new IllegalStateException("La habitación de la reserva ya no existe."));
+        if (!habitacionDisponibleParaExtension(habitacion, reserva,
+                extension.getFechaInicio(), extension.getFechaFin(), extension.getId())) {
+            throw new IllegalStateException("La habitación ya está reservada después de tu horario.");
+        }
+
+        aplicarExtension(extension, reserva, habitacion, extension.getMetodoPago());
+        ExtensionEstadia confirmada = extensionEstadiaRepository.save(extension);
+        cerrarAvisoPagoExtension(extension);
+        return confirmada;
+    }
+
+    private void validarMetodoPagoExtension(MetodoPagoReserva metodoPago, String referenciaOperacion) {
+        if (metodoPago == null || !Set.of(MetodoPagoReserva.TARJETA, MetodoPagoReserva.YAPE,
+                MetodoPagoReserva.EFECTIVO).contains(metodoPago)) {
+            throw new IllegalArgumentException("El método de pago no es válido.");
+        }
+        if (metodoPago == MetodoPagoReserva.YAPE
+                && (referenciaOperacion == null || !referenciaOperacion.matches("\\d{6}"))) {
+            throw new IllegalArgumentException(
+                    "El código de aprobación de Yape debe tener exactamente 6 dígitos.");
+        }
+    }
+
+    private void validarReservaEnCursoParaExtension(ReservaEstadia reserva) {
+        if (reserva.getEstadoReserva() != EstadoReserva.CHECKED_IN) {
+            throw new IllegalStateException("La estadía ya no está habilitada para ampliaciones.");
+        }
+    }
+
+    private String tituloPagoExtension(ExtensionEstadia extension) {
+        return "Extensión por validar · Reserva #" + extension.getReserva().getId()
+                + " · Extensión #" + extension.getId();
+    }
+
+    private String detallePagoExtension(ExtensionEstadia extension, String referenciaOperacion) {
+        ReservaEstadia reserva = extension.getReserva();
+        String cliente = nombreCompleto(reserva.getCliente());
+        String habitacion = reserva.getHabitacion() == null ? "sin habitación"
+                : "habitación " + reserva.getHabitacion().getNumHabitacion();
+        String metodo = switch (extension.getMetodoPago()) {
+            case TARJETA -> "solicita pagar con tarjeta; validar en recepción";
+            case YAPE -> "reporta un pago por Yape; verificar antes de ampliar";
+            case EFECTIVO -> "se acercará a recepción para pagar en efectivo";
+            default -> "método de pago no válido";
+        };
+        String detalle = String.format(java.util.Locale.ROOT,
+                "%s · Reserva #%d · %s · %s horas adicionales · %s · S/ %.2f",
+                cliente, reserva.getId(), habitacion,
+                extension.getDuracionHoras().stripTrailingZeros().toPlainString(),
+                metodo, extension.getMontoTotal());
+        return extension.getMetodoPago() == MetodoPagoReserva.YAPE
+                && referenciaOperacion != null
+                ? detalle + " · Código de aprobación reportado: " + referenciaOperacion
+                : detalle;
+    }
+
+    private void cerrarAvisoPagoExtension(ExtensionEstadia extension) {
+        agendaNotificacionRepository.findFirstByEventoIdAndDestinatarioAndTitulo(
+                extension.getId(), "RECEPCION", tituloPagoExtension(extension)).ifPresent(aviso -> {
+                    aviso.destinatario = "ARCHIVADO";
+                    agendaNotificacionRepository.save(aviso);
+                });
     }
 
     private void aplicarExtension(ExtensionEstadia extension, ReservaEstadia reserva,
@@ -739,8 +863,11 @@ public class ReservaServiceImpl implements IReservaService {
         OffsetDateTime ahora = OffsetDateTime.now();
         reservaEstadiaRepository.expirarReservasPendientes(
                 EstadoReserva.PENDIENTE_PAGO, EstadoReserva.EXPIRADA, ahora);
+        extensionEstadiaRepository.buscarExtensionesVencidas(
+                        EstadoExtensionReserva.PENDIENTE_VALIDACION, ahora)
+                .forEach(this::cerrarAvisoPagoExtension);
         extensionEstadiaRepository.expirarExtensionesPendientes(
-                EstadoExtensionReserva.PENDIENTE_PAGO, EstadoExtensionReserva.EXPIRADA, ahora);
+                ESTADOS_EXTENSION_PENDIENTES, EstadoExtensionReserva.EXPIRADA, ahora);
     }
 
     /**
@@ -840,6 +967,17 @@ public class ReservaServiceImpl implements IReservaService {
         if (extension.getEstado() != EstadoExtensionReserva.PENDIENTE_PAGO) {
             throw new IllegalStateException("La ampliación ya no está pendiente de pago.");
         }
+        validarVigenciaExtension(extension);
+    }
+
+    private void validarExtensionPendienteDeValidacion(ExtensionEstadia extension) {
+        if (extension.getEstado() != EstadoExtensionReserva.PENDIENTE_VALIDACION) {
+            throw new IllegalStateException("La ampliación ya no está pendiente de validación.");
+        }
+        validarVigenciaExtension(extension);
+    }
+
+    private void validarVigenciaExtension(ExtensionEstadia extension) {
         if (!extension.getReservaTemporalHasta().isAfter(OffsetDateTime.now())) {
             throw new IllegalStateException("El tiempo para pagar la ampliación venció.");
         }
@@ -898,12 +1036,12 @@ public class ReservaServiceImpl implements IReservaService {
         }
         if (extensionExcluir == null) {
             return !extensionEstadiaRepository.existeCrucePendiente(
-                    habitacion.getId(), inicio, fin, EstadoExtensionReserva.PENDIENTE_PAGO,
+                    habitacion.getId(), inicio, fin, ESTADOS_EXTENSION_PENDIENTES,
                     OffsetDateTime.now());
         }
         return !extensionEstadiaRepository.existeOtroCrucePendiente(
                 extensionExcluir, habitacion.getId(), inicio, fin,
-                EstadoExtensionReserva.PENDIENTE_PAGO, OffsetDateTime.now());
+                ESTADOS_EXTENSION_PENDIENTES, OffsetDateTime.now());
     }
 
     private boolean tieneCruceActivo(Integer habitacionId, LocalDateTime inicio, LocalDateTime fin) {
@@ -911,7 +1049,7 @@ public class ReservaServiceImpl implements IReservaService {
                 ESTADOS_QUE_OCUPAN_HABITACION, EstadoReserva.PENDIENTE_PAGO,
                 OffsetDateTime.now())
                 || extensionEstadiaRepository.existeCrucePendiente(
-                habitacionId, inicio, fin, EstadoExtensionReserva.PENDIENTE_PAGO,
+                habitacionId, inicio, fin, ESTADOS_EXTENSION_PENDIENTES,
                 OffsetDateTime.now());
     }
 

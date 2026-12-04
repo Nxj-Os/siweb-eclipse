@@ -19,6 +19,7 @@
         COMANDA: '<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 12v4M15 12v4"/>',
         LIMPIEZA: '<path d="m4 18 9-9M10 6l3 3M3.5 19.5l2 1 3-3-3-3-3 3 1 2ZM14 5l2-2 5 5-2 2"/>',
         AVERIA: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3l-5.7 5.7a2 2 0 0 0 2.8 2.8l5.7-5.7a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.8-2.8 2.5-2.5Z"/>',
+        EXTENSION: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M7 12h10"/>',
         PAGO: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M3.5 9.5h17M7 14.5h3"/>',
         ALERTA: '<path d="M12 3.5 2.8 20h18.4L12 3.5Z"/><path d="M12 9v5M12 17.2v.1"/>',
         INFO: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>'

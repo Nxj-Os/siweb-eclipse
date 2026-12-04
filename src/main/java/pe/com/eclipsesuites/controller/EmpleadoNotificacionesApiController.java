@@ -226,15 +226,18 @@ public class EmpleadoNotificacionesApiController {
     }
 
     private NotificacionEmpleadoDTO avisoDePago(AgendaNotificacion aviso) {
+        boolean esExtension = aviso.titulo != null
+                && aviso.titulo.startsWith("Extensión por validar");
         return NotificacionEmpleadoDTO.builder()
-                .id("pago-" + aviso.id)
-                .tipo("PAGO")
+                .id((esExtension ? "extension-" : "pago-") + aviso.id)
+                .tipo(esExtension ? "EXTENSION" : "PAGO")
                 .titulo(aviso.titulo)
                 .detalle(aviso.detalle)
                 .estado("PENDIENTE_VALIDACION")
                 .fecha(aviso.fecha)
                 .enlace(aviso.eventoId == null ? "/recepcion/reservas"
-                        : "/recepcion/reservas#reserva-" + aviso.eventoId)
+                        : "/recepcion/reservas#"
+                        + (esExtension ? "extension-" : "reserva-") + aviso.eventoId)
                 .build();
     }
 

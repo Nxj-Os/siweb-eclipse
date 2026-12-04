@@ -312,6 +312,11 @@ if (registerForm) {
     let ultimoDniConsultado = "";
     let dniLookupTimeout;
 
+    function establecerNombresSoloLectura(bloquear) {
+        registerForm.elements.nombre.readOnly = bloquear;
+        registerForm.elements.apellido.readOnly = bloquear;
+    }
+
     function fieldFeedback(input) {
         return document.getElementById(`${input.id}-feedback`);
     }
@@ -547,11 +552,12 @@ if (registerForm) {
             }
             fields.nombre.value = resultado.nombre;
             fields.apellido.value = resultado.apellido;
+            establecerNombresSoloLectura(true);
             validateName(fields.nombre, "El nombre");
             validateName(fields.apellido, "El apellido");
             if (fields.password.value) validatePassword();
             mostrarMensaje(dniLookupMessage,
-                "Nombres y apellidos completados. Revísalos antes de continuar.", "success");
+                "Nombres y apellidos completados y bloqueados según la consulta del DNI.", "success");
         } catch (error) {
             if (secuencia === dniLookupSequence) {
                 mostrarMensaje(dniLookupMessage,
@@ -881,6 +887,7 @@ if (registerForm) {
     registerForm.elements.numDocumento.addEventListener("input", () => {
         clearTimeout(pendingChecks.get("documento"));
         actualizarEstadoDisponible("documento");
+        establecerNombresSoloLectura(false);
         ultimoDniConsultado = "";
         dniLookupSequence++;
         dniLookupPending = false;
@@ -901,6 +908,7 @@ if (registerForm) {
     registerForm.elements.tipoDocumento.addEventListener("change", () => {
         clearTimeout(pendingChecks.get("documento"));
         actualizarEstadoDisponible("documento");
+        establecerNombresSoloLectura(false);
         ultimoDniConsultado = "";
         dniLookupSequence++;
         dniLookupPending = false;
@@ -908,6 +916,7 @@ if (registerForm) {
         if (validateDocument()) programarConsultaDni();
     });
     registerForm.elements.paisEmisionDoc.addEventListener("change", () => {
+        establecerNombresSoloLectura(false);
         ultimoDniConsultado = "";
         dniLookupSequence++;
         dniLookupPending = false;

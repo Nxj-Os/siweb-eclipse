@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.service.IReservaService;
 
@@ -29,6 +30,7 @@ public class RecepcionReservaController {
     public String pendientes(Model model) {
         model.addAttribute("reservas", reservaService.listarReservasPendientes());
         model.addAttribute("reservasCheckIn", reservaService.listarReservasPendientesCheckIn());
+        model.addAttribute("extensionesPendientes", reservaService.listarExtensionesPendientesRecepcion());
         return "recepcion/reservas-pendientes";
     }
 
@@ -79,6 +81,50 @@ public class RecepcionReservaController {
         try {
             reservaService.actualizarEstadoPendiente(id, EstadoReserva.CANCELADA);
             String mensaje = "Solicitud de reserva cancelada.";
+            if (esAjax(request)) {
+                return ResponseEntity.ok(exito(mensaje));
+            }
+            redirectAttributes.addFlashAttribute("mensaje", mensaje);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            if (esAjax(request)) {
+                return ResponseEntity.badRequest().body(error(ex.getMessage()));
+            }
+            redirectAttributes.addFlashAttribute("errorReserva", ex.getMessage());
+        }
+        return "redirect:/recepcion/reservas";
+    }
+
+    @PostMapping("/{reservaId}/extensiones/{extensionId}/confirmar")
+    public Object confirmarExtension(@PathVariable Long reservaId,
+                                     @PathVariable Long extensionId,
+                                     RedirectAttributes redirectAttributes,
+                                     HttpServletRequest request) {
+        try {
+            reservaService.actualizarEstadoExtensionRecepcion(
+                    reservaId, extensionId, EstadoExtensionReserva.CONFIRMADA);
+            String mensaje = "Pago validado y ampliación aplicada a la reserva #" + reservaId + ".";
+            if (esAjax(request)) {
+                return ResponseEntity.ok(exito(mensaje));
+            }
+            redirectAttributes.addFlashAttribute("mensaje", mensaje);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            if (esAjax(request)) {
+                return ResponseEntity.badRequest().body(error(ex.getMessage()));
+            }
+            redirectAttributes.addFlashAttribute("errorReserva", ex.getMessage());
+        }
+        return "redirect:/recepcion/reservas";
+    }
+
+    @PostMapping("/{reservaId}/extensiones/{extensionId}/cancelar")
+    public Object cancelarExtension(@PathVariable Long reservaId,
+                                    @PathVariable Long extensionId,
+                                    RedirectAttributes redirectAttributes,
+                                    HttpServletRequest request) {
+        try {
+            reservaService.actualizarEstadoExtensionRecepcion(
+                    reservaId, extensionId, EstadoExtensionReserva.CANCELADA);
+            String mensaje = "Solicitud de ampliación cancelada para la reserva #" + reservaId + ".";
             if (esAjax(request)) {
                 return ResponseEntity.ok(exito(mensaje));
             }

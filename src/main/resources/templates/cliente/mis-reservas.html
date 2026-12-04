@@ -55,7 +55,7 @@
                     <a class="text-link" th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
                        th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
                     <a class="text-link"
-                       th:if="${(demoMode or pagoDirecto) and reserva.estadoReserva.name() == 'CHECKED_IN'}"
+                       th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
                        th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">
                         Solicitar tiempo extra
                     </a>

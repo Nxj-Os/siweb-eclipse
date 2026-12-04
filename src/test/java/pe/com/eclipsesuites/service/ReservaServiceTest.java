@@ -257,7 +257,9 @@ class ReservaServiceTest {
         when(extensionEstadiaRepository.buscarExtensionesPendientesDeHabitacion(
                 eq(27), eq(FECHA_FUTURA.atStartOfDay()),
                 eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
-                eq(EstadoExtensionReserva.PENDIENTE_PAGO), any(OffsetDateTime.class)))
+                eq(List.of(EstadoExtensionReserva.PENDIENTE_PAGO,
+                        EstadoExtensionReserva.PENDIENTE_VALIDACION)),
+                any(OffsetDateTime.class)))
                 .thenReturn(List.of(extension));
 
         HorarioHabitacionResponseDTO calendario = reservaService.consultarHorarioHabitacion(
@@ -311,7 +313,9 @@ class ReservaServiceTest {
         when(extensionEstadiaRepository.buscarExtensionesPendientesDeHabitacion(
                 eq(27), eq(FECHA_FUTURA.atStartOfDay()),
                 eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
-                eq(EstadoExtensionReserva.PENDIENTE_PAGO), any(OffsetDateTime.class)))
+                eq(List.of(EstadoExtensionReserva.PENDIENTE_PAGO,
+                        EstadoExtensionReserva.PENDIENTE_VALIDACION)),
+                any(OffsetDateTime.class)))
                 .thenReturn(List.of());
 
         HorarioHabitacionResponseDTO calendario = reservaService.consultarHorarioHabitacion(
@@ -746,13 +750,22 @@ class ReservaServiceTest {
         when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
         when(extensionEstadiaRepository.save(extension)).thenReturn(extension);
 
-        ExtensionEstadia pagada = reservaService.simularPagoExtension(
-                "ana@example.com", 31L, MetodoPagoReserva.YAPE);
+        ExtensionEstadia reportada = reservaService.registrarMetodoPagoExtension(
+                "ana@example.com", 31L, MetodoPagoReserva.YAPE, "123456");
 
-        assertEquals(EstadoExtensionReserva.CONFIRMADA, pagada.getEstado());
+        assertEquals(EstadoExtensionReserva.PENDIENTE_VALIDACION, reportada.getEstado());
+        assertEquals(MetodoPagoReserva.YAPE, reportada.getMetodoPago());
+        assertEquals(FECHA_FUTURA.atTime(22, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("125.00"), reserva.getMontoTotal());
+
+        when(extensionEstadiaRepository.findById(31L)).thenReturn(Optional.of(extension));
+        ExtensionEstadia confirmada = reservaService.actualizarEstadoExtensionRecepcion(
+                11L, 31L, EstadoExtensionReserva.CONFIRMADA);
+
+        assertEquals(EstadoExtensionReserva.CONFIRMADA, confirmada.getEstado());
         assertEquals(FECHA_FUTURA.plusDays(1).atTime(2, 0), reserva.getFechaFin());
         assertEquals(new BigDecimal("205.00"), reserva.getMontoTotal());
-        assertTrue(pagada.getReservaTemporalHasta().isBefore(OffsetDateTime.now()));
+        assertTrue(confirmada.getReservaTemporalHasta().isBefore(OffsetDateTime.now()));
         assertEquals(FECHA_FUTURA.plusDays(1).atTime(2, 0),
                 habitacion.getFechaExpiracionToken().toLocalDateTime());
     }

@@ -21,11 +21,8 @@
             <h1>¿Quieres más tiempo?</h1>
             <p>Elige una duración y revisa en vivo si la misma habitación sigue libre para ese horario.</p>
         </section>
-        <p class="reserva-demo-notice" th:if="${demoMode}" role="status">
-            Modo demo: se simulará el pago y se actualizará la hora de salida de tu reserva.
-        </p>
-        <p class="reserva-demo-notice" th:if="${not demoMode and pagoDirecto}" role="status">
-            No hay cobro en línea integrado. Al confirmar, el aumento se aplicará y su monto se sumará al total de la reserva.
+        <p class="reserva-demo-notice" role="status">
+            Elige una duración disponible y reporta el método de pago. Recepción validará el pago antes de actualizar tu hora de salida.
         </p>
         <div class="reserva-alert reserva-alert--error" role="alert"
              th:if="${errorReserva}" th:text="${errorReserva}"></div>
@@ -70,8 +67,7 @@
                 <div class="reservation-card__actions">
                     <a class="button button--secondary"
                        th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">Volver</a>
-                    <button class="button button--primary" type="submit"
-                            th:text="${not demoMode and pagoDirecto ? 'Confirmar aumento de horas' : 'Continuar y pagar'}">
+                    <button class="button button--primary" type="submit">
                         Continuar y pagar
                     </button>
                 </div>

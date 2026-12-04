@@ -66,7 +66,7 @@ public class ExtensionEstadia {
     @Builder.Default
     private EstadoExtensionReserva estado = EstadoExtensionReserva.PENDIENTE_PAGO;
 
-    @Column(name = "reserva_temporal_hasta", nullable = false, columnDefinition = "timestamptz")
+    @Column(name = "reserva_temporal_hasta", nullable = false)
     private OffsetDateTime reservaTemporalHasta;
 
     @Column(name = "fecha_creacion", nullable = false)

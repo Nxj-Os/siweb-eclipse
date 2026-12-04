@@ -1256,6 +1256,7 @@ dialog h2 {
 .employee-portal .notice--alerta,
 .employee-portal .notice--error { border-left-color:#bd5757; }
 .employee-portal .notice--pago { border-left-color:#7868a5; }
+.employee-portal .notice--extension { border-left-color:#188b78; }
 .employee-portal .notice__heading {
     display:flex;
     align-items:flex-start;
@@ -1427,6 +1428,7 @@ dialog h2 {
 .employee-portal .notice--averia .notice-icon,
 .employee-portal .notice--alerta .notice-icon,
 .employee-portal .notice--error .notice-icon { background:#faeaea; color:#a54343; }
+.employee-portal .notice--extension .notice-icon { background:#e4f5f0; color:#137866; }
 .employee-portal .notifications .notice__detail {
     margin:0;
     color:#56677a;

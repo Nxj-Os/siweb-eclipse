@@ -17,7 +17,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Catálogo público `/catalogo` con disponibilidad operativa y por fecha/hora, filtros por texto, disponibilidad, duración y orden, ficha de detalle por suite, amenidades y API JSON reutilizable.
 - La reserva se confirma de inmediato por defecto mientras no haya pasarela integrada (`app.reserva.pago-directo=true`), sin retención ni pantalla de cobro. Con `APP_RESERVA_PAGO_DIRECTO=false`, se retiene la habitación cinco minutos y queda pendiente de validación manual en recepción.
 - En el flujo de validación manual, el formulario valida localmente formato y longitud de tarjeta según la marca y vencimiento `MM/AA`; permite guardar hasta tres tarjetas en el navegador con titular, marca y últimos cuatro dígitos, sin almacenar el número completo, vencimiento ni CVV. Yape solicita celular peruano y código de aprobación de seis dígitos (no PIN/OTP). No hay integración con pasarela ni se realiza un cobro; datos completos de tarjeta y celular no se envían al servidor. Recepción revisa el método, monto y referencia Yape reportada antes de confirmar. El pago en efectivo se completa en recepción.
-- Código QR desde el alta de la reserva para presentarlo a recepción; ampliaciones de estadía disponibles en el flujo demo después del check-in.
+- Código QR desde el alta de la reserva para presentarlo a recepción; después del check-in, el cliente puede pedir tiempo extra con las modalidades configuradas o una duración personalizada de 1 a 72 horas. El reporte de pago queda pendiente de validación manual por recepción y aparece en su bandeja/notificaciones.
 - Tablero de novedades del portal del empleado: reservas, comandas, check-outs, limpiezas y averías en un solo panel, con conteos, refresco automático, botón «Ver» que abre el detalle y **×** para ocultar un aviso ya atendido (modal flotante en rojo con confirmación, sin acumular). Las confirmaciones del portal (notificaciones y check-out) usan `static/js/confirmar-flotante.js` en lugar del `confirm` nativo.
 - Catálogo de las siete categorías publicadas por Hotel Eclipse, con imágenes locales, tarifas
   basadas en los precios L-J del sitio y los 39 números de habitación. Las duraciones 4/6/12 horas
@@ -122,8 +122,8 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/cliente/reservas/{id}/qr` | Entrega el QR privado de una reserva confirmada. |
 | `GET` | `/cliente/reservas` | Lista las reservas del cliente autenticado. |
 | `GET` | `/cliente/reservas/{id}` | Muestra el estado, habitación, horario y QR de una reserva propia. |
-| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | En demo, consulta en vivo si el intervalo seleccionado sigue libre y devuelve su precio estimado. |
-| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | En demo, permite al huésped ampliar después del check-in de recepción; las horas personalizadas (1–72) se cotizan proporcionalmente a la tarifa vigente de 4 horas. |
+| `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | Consulta en vivo si el intervalo seleccionado sigue libre y devuelve su precio estimado. |
+| `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Permite al huésped solicitar tiempo extra después del check-in; reporta tarjeta, Yape o efectivo para validación manual de recepción. Las horas personalizadas (1–72) se cotizan proporcionalmente a la tarifa vigente de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Cancela una reserva propia aún pendiente de pago. |
 | `GET` | `/recepcion/reservas` | Bandeja dentro del portal del empleado (sidebar) para validar pagos y check-in con cámara/QR sin salir del panel. |
 | `POST` | `/recepcion/reservas/check-in` | Valida el token QR y registra el check-in. Con `Accept: application/json` responde JSON `{ok,mensaje}` para la bandeja AJAX; sin ese header conserva el redirect clásico. |

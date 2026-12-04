@@ -101,6 +101,65 @@
                     </div>
                 </section>
 
+                <section class="panel" aria-labelledby="extensiones-title">
+                    <div class="panel-head">
+                        <div>
+                            <h2 id="extensiones-title">Ampliaciones por validar</h2>
+                            <p class="muted">Revisa el reporte de pago y confirma la nueva hora de salida para actualizar la reserva.</p>
+                        </div>
+                    </div>
+                    <div class="task-list" id="lista-extensiones" aria-label="Ampliaciones pendientes de validación">
+                        <div class="empty-state" th:if="${#lists.isEmpty(extensionesPendientes)}">
+                            <h3>No hay ampliaciones pendientes</h3>
+                            <p>Los reportes de tiempo extra aparecerán aquí.</p>
+                        </div>
+                        <article class="reserva-op" th:each="solicitud : ${extensionesPendientes}"
+                                 th:with="extension=${solicitud.extension}"
+                                 th:id="${'extension-' + extension.id}">
+                            <div class="reserva-op__body">
+                                <div class="reserva-op__head">
+                                    <div>
+                                        <p class="reserva-op__code"
+                                           th:text="${'Extensión #' + extension.id + ' · Reserva #' + extension.reserva.id}">Extensión #1</p>
+                                        <h3 th:text="${extension.reserva.tipoHabitacion.nombreTematico}">Suite</h3>
+                                    </div>
+                                    <span class="status warn">Pago por validar</span>
+                                </div>
+                                <dl class="reserva-op__grid">
+                                    <div><dt>Cliente</dt>
+                                        <dd th:text="${extension.reserva.cliente.nombre + ' ' + extension.reserva.cliente.apellido}">Cliente</dd></div>
+                                    <div><dt>Correo</dt>
+                                        <dd th:text="${extension.reserva.cliente.correoElectronico}">correo</dd></div>
+                                    <div><dt>Habitación</dt>
+                                        <dd th:text="${extension.reserva.habitacion.numHabitacion}">509</dd></div>
+                                    <div><dt>Horario adicional</dt>
+                                        <dd th:text="${#temporals.format(extension.fechaInicio, 'dd/MM/yyyy HH:mm') + ' – ' + #temporals.format(extension.fechaFin, 'dd/MM/yyyy HH:mm')}">Fecha</dd></div>
+                                    <div><dt>Duración</dt>
+                                        <dd th:text="${#numbers.formatDecimal(extension.duracionHoras, 1, 0) + ' horas'}">4 horas</dd></div>
+                                    <div><dt>Método de pago</dt>
+                                        <dd th:text="${extension.metodoPago.etiqueta}">Método</dd></div>
+                                    <div><dt>Total adicional</dt>
+                                        <dd th:text="${'S/ ' + #numbers.formatDecimal(extension.montoTotal, 1, 2)}">S/ 0.00</dd></div>
+                                    <div><dt>Reporte del cliente</dt>
+                                        <dd th:text="${solicitud.detallePago}">Detalle del pago</dd></div>
+                                </dl>
+                            </div>
+                            <div class="reserva-op__actions">
+                                <form class="accion-form" data-extension="true" data-tipo="confirmar"
+                                      th:action="@{/recepcion/reservas/{reservaId}/extensiones/{extensionId}/confirmar(reservaId=${extension.reserva.id},extensionId=${extension.id})}"
+                                      method="post">
+                                    <button type="submit">Validar pago y ampliar</button>
+                                </form>
+                                <form class="accion-form" data-extension="true" data-tipo="cancelar"
+                                      th:action="@{/recepcion/reservas/{reservaId}/extensiones/{extensionId}/cancelar(reservaId=${extension.reserva.id},extensionId=${extension.id})}"
+                                      method="post">
+                                    <button type="submit" class="btn-ghost">Rechazar solicitud</button>
+                                </form>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
                 <section class="panel checkin-panel" aria-labelledby="checkin-title">
                     <div class="panel-head">
                         <div class="checkin-panel__title">

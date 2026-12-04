@@ -14,6 +14,7 @@ import pe.com.eclipsesuites.dto.request.ClienteRegistroRequestDTO;
 import pe.com.eclipsesuites.dto.request.PerfilClienteUpdateDTO;
 import pe.com.eclipsesuites.entity.Cliente;
 import pe.com.eclipsesuites.service.IClienteAuthService;
+import pe.com.eclipsesuites.validation.TelefonoValidation;
 
 import java.time.Instant;
 import java.util.Locale;
@@ -82,13 +83,16 @@ public class ClienteAuthServiceImpl implements IClienteAuthService {
 
         String telefono = StringUtils.trim(request.getTelefono());
         if (!telefono.equals(cliente.getTelefono())) {
+            String regionTelefono = StringUtils.defaultIfBlank(request.getPaisTelefono(),
+                    TelefonoValidation.inferirRegion(telefono));
+            if (!TelefonoValidation.esValidoParaPais(telefono, regionTelefono)) {
+                throw new IllegalArgumentException("Ingresa un teléfono válido para el país seleccionado.");
+            }
             exigirLibre(clienteRepository.findByTelefono(telefono), cliente,
                     "Ya existe una cuenta con ese teléfono");
             cliente.setTelefono(telefono);
         }
 
-        cliente.setNombre(StringUtils.trim(request.getNombre()));
-        cliente.setApellido(StringUtils.trim(request.getApellido()));
         cliente.setEdad(request.getEdad());
         return clienteRepository.save(cliente);
     }

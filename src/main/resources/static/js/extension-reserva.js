@@ -23,10 +23,18 @@
     }
 
     function fechaLegible(fecha) {
+        const fechaJS = Array.isArray(fecha)
+            ? new Date(fecha[0], (fecha[1] || 1) - 1, fecha[2] || 1,
+                fecha[3] || 0, fecha[4] || 0, fecha[5] || 0,
+                Math.floor((fecha[6] || 0) / 1000000))
+            : new Date(fecha);
+        if (Number.isNaN(fechaJS.getTime())) {
+            throw new Error('El servidor devolvió una fecha que no se pudo interpretar.');
+        }
         return new Intl.DateTimeFormat('es-PE', {
             dateStyle: 'short',
             timeStyle: 'short'
-        }).format(new Date(fecha));
+        }).format(fechaJS);
     }
 
     async function consultarDisponibilidad() {
@@ -56,8 +64,17 @@
                 `${form.dataset.disponibilidadUrl}?${parametros.toString()}`,
                 { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } }
             );
-            if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-            const datos = await respuesta.json();
+            let datos;
+            try {
+                datos = await respuesta.json();
+            } catch (error) {
+                if (!respuesta.ok) throw new Error(`El servidor respondió con error HTTP ${respuesta.status}.`);
+                throw new Error('El servidor no devolvió una respuesta JSON válida.');
+            }
+            if (!respuesta.ok) {
+                throw new Error(datos.detail || datos.message || datos.mensaje
+                    || `El servidor respondió con error HTTP ${respuesta.status}.`);
+            }
             if (consultaId !== consultaActual) return;
             const rango = `${fechaLegible(datos.fechaInicio)} – ${fechaLegible(datos.fechaFin)}`;
             const precio = new Intl.NumberFormat('es-PE', {
@@ -72,7 +89,7 @@
         } catch (error) {
             if (consultaId !== consultaActual) return;
             console.error('Disponibilidad de extensión:', error);
-            mostrarEstado('No se pudo actualizar la disponibilidad. Inténtalo nuevamente.',
+            mostrarEstado(`No se pudo actualizar la disponibilidad. ${error.message || 'Inténtalo nuevamente.'}`,
                 'reserva-alert--error');
         }
     }

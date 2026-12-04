@@ -137,7 +137,7 @@ class ClienteAuthServiceImplTest {
     }
 
     @Test
-    void actualizarPerfil_cambiaSoloLosCamposEditables() {
+    void actualizarPerfil_conservaDatosPersonalesYActualizaCamposEditables() {
         Cliente cliente = clienteRegistrado();
         when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
                 .thenReturn(Optional.of(cliente));
@@ -146,8 +146,8 @@ class ClienteAuthServiceImplTest {
 
         Cliente resultado = servicio.actualizarPerfil("ana@example.com", datosEditables());
 
-        assertEquals("Ana Maria", resultado.getNombre());
-        assertEquals("Rojas Quispe", resultado.getApellido());
+        assertEquals("Ana", resultado.getNombre());
+        assertEquals("Rojas", resultado.getApellido());
         assertEquals("+51999123456", resultado.getTelefono());
         assertEquals(31, resultado.getEdad());
         assertEquals("ana@example.com", resultado.getCorreoElectronico());
