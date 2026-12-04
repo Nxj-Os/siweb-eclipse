@@ -52,6 +52,16 @@
         if (toasts) toasts.replaceChildren();
     }
 
+    /* Deep-link ?reserva= resalta la tarjeta de esa reserva en la bandeja. */
+    const reservaFoco = new URLSearchParams(window.location.search).get("reserva");
+    if (reservaFoco) {
+        const tarjeta = document.getElementById("reserva-" + reservaFoco);
+        if (tarjeta) {
+            tarjeta.classList.add("is-focus");
+            tarjeta.scrollIntoView({ block: "center" });
+        }
+    }
+
     async function enviarAccion(url, formData) {
         const { header, token } = csrf();
         const respuesta = await fetch(url, {

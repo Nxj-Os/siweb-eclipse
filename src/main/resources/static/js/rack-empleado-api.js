@@ -72,20 +72,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
             grid.append(tarjeta);
         }
-        document.addEventListener("habitacion:checkin", evento => {
-            const tarjetaHabitacion = tarjetasPorHabitacion.get(texto(evento.detail?.id));
-            if (!tarjetaHabitacion) return;
-            tarjetaHabitacion.habitacion.estado = "OCUPADA";
-            tarjetaHabitacion.tarjeta.dataset.search =
-                [tarjetaHabitacion.habitacion.numero, tarjetaHabitacion.habitacion.tipo, "OCUPADA"]
-                    .map(texto).join(" ").toLowerCase();
-            tarjetaHabitacion.estado.className = "rack-state state-ocupada";
-            tarjetaHabitacion.estado.textContent = "Ocupada";
-            document.getElementById("metric-disponibles").textContent =
-                contar(habitaciones, e => e.includes("DISPON") || e.includes("LIBRE"));
-            document.getElementById("metric-ocupadas").textContent =
-                contar(habitaciones, e => e.includes("OCUP"));
-        });
         const filtro = document.querySelector('[data-filter="rooms"]');
         if (filtro) {
             const aplicar = () => {

@@ -53,6 +53,14 @@ public class PedidoRoomService {
     @Column(name = "estado_pedido", nullable = false, length = 30)
     private EstadoPedido estadoPedido;
 
+    /**
+     * Método de pago indicado por el huésped al crear el pedido.
+     * Solo es una indicación: el cobro es contraentrega, fuera del sistema.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "metodo_pago", nullable = false, length = 20)
+    private MetodoPagoReserva metodoPago;
+
     @Column(name = "monto_total", nullable = false, precision = 10, scale = 2)
     private BigDecimal montoTotal;
 

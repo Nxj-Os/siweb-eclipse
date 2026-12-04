@@ -59,8 +59,6 @@ public interface IReservaService {
 
     ReservaEstadia registrarCheckIn(String tokenQr);
 
-    ReservaEstadia registrarCheckInRecepcion(Long reservaId, Integer habitacionId);
-
     List<ReservaEstadia> listarReservasPendientesCheckIn();
 
     List<ReservaEstadia> listarReservasEnCurso();

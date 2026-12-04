@@ -17,6 +17,13 @@
         CONTROLADO: 'Controlado',
         ENTREGADO: 'Entregado'
     };
+    const METODO_PAGO = {
+        EFECTIVO: 'Efectivo',
+        TARJETA: 'Tarjeta',
+        YAPE: 'Yape',
+        PLIN: 'Plin',
+        PRESENCIAL: 'Presencial'
+    };
 
     let pedidos = [];
     let filtro = '';
@@ -45,6 +52,13 @@
         return pedido.items.map((i) => i.cantidad + '× ' + i.nombre).join(', ');
     }
 
+    function metodoPago(pedido) {
+        const clave = pedido.metodoPago;
+        if (!clave) return '—';
+        const etiqueta = pedido.metodoPagoEtiqueta || METODO_PAGO[clave] || clave;
+        return etiqueta + ' · contraentrega';
+    }
+
     function pintarMetricas() {
         const total = pedidos.length;
         const enCurso = pedidos.filter((p) => p.estado === 'RECIBIDO' || p.estado === 'EN_PREPARACION').length;
@@ -59,12 +73,13 @@
         const vacias = $('#comandas-vacias');
         const visibles = pedidos.filter((p) => {
             if (!filtro) return true;
-            const texto = (p.codigo + ' ' + (p.numHabitacion || '') + ' ' + contenido(p)).toLowerCase();
+            const texto = (p.codigo + ' ' + (p.numHabitacion || '') + ' ' + contenido(p)
+            + ' ' + (p.metodoPagoEtiqueta || p.metodoPago || '')).toLowerCase();
             return texto.indexOf(filtro) !== -1;
         });
 
         if (!visibles.length) {
-            tbody.innerHTML = '<tr><td colspan="7">' + (pedidos.length ? 'Sin resultados para la búsqueda.' : 'Aún no hay comandas.') + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8">' + (pedidos.length ? 'Sin resultados para la búsqueda.' : 'Aún no hay comandas.') + '</td></tr>';
             vacias.hidden = pedidos.length > 0;
             return;
         }
@@ -81,6 +96,7 @@
                 + '<td data-label="Suite">' + esc(p.numHabitacion || '—') + '</td>'
                 + '<td data-label="Contenido" class="rs-contenido">' + esc(contenido(p)) + '</td>'
                 + '<td data-label="Monto">S/ ' + esc(Number(p.montoTotal).toFixed(2)) + '</td>'
+                + '<td data-label="Pago" class="rs-contenido">' + esc(metodoPago(p)) + '</td>'
                 + '<td data-label="Hora">' + esc(hora(p.fHPedido)) + '</td>'
                 + '<td data-label="Estado"><span class="status rs-estado--' + esc(p.estado) + '">' + esc(ETIQUETA[p.estado] || p.estado) + '</span></td>'
                 + '<td data-label="Acción"><div class="rs-acciones">' + accion + '</div></td>'
@@ -98,7 +114,7 @@
     async function cargar() {
         const respuesta = await fetch('/api/roomservice/pedidos', { headers: { Accept: 'application/json' } });
         if (!respuesta.ok) {
-            $('#comandas-tbody').innerHTML = '<tr><td colspan="7">No se pudieron cargar las comandas ('
+            $('#comandas-tbody').innerHTML = '<tr><td colspan="8">No se pudieron cargar las comandas ('
                 + respuesta.status + ').</td></tr>';
             return;
         }

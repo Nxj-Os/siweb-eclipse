@@ -865,48 +865,6 @@ class ReservaServiceTest {
     }
 
     @Test
-    void recepcionSoloPuedeRegistrarCheckInDeLaHabitacionDeLaReserva() {
-        Habitacion habitacion = Habitacion.builder().id(27).build();
-        ReservaEstadia pendiente = ReservaEstadia.builder()
-                .id(11L)
-                .habitacion(habitacion)
-                .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
-                .build();
-        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(pendiente));
-
-        assertThrows(IllegalStateException.class,
-                () -> reservaService.registrarCheckInRecepcion(11L, 27));
-        assertThrows(IllegalArgumentException.class,
-                () -> reservaService.registrarCheckInRecepcion(11L, 28));
-    }
-
-    @Test
-    void recepcionRegistraCheckInYActivaLaSuiteCorrecta() {
-        Habitacion habitacion = Habitacion.builder()
-                .id(27)
-                .numHabitacion("401")
-                .estadoRack("LIBRE")
-                .build();
-        ReservaEstadia reserva = ReservaEstadia.builder()
-                .id(11L)
-                .habitacion(habitacion)
-                .estadoReserva(EstadoReserva.CONFIRMADA)
-                .tokenQr("qr-11")
-                .fechaFin(LocalDateTime.now().plusHours(3))
-                .build();
-        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.findByTokenQr("qr-11")).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
-
-        ReservaEstadia resultado = reservaService.registrarCheckInRecepcion(11L, 27);
-
-        assertSame(reserva, resultado);
-        assertEquals(EstadoReserva.CHECKED_IN, reserva.getEstadoReserva());
-        assertEquals("OCUPADA", habitacion.getEstadoRack());
-        assertEquals("qr-11", habitacion.getTokenQrDinamico());
-    }
-
-    @Test
     void checkOutDejaLaSuiteEnLimpiezaYGeneraLaOrden() {
         Habitacion habitacion = Habitacion.builder()
                 .id(27)

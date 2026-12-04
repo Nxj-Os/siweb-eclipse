@@ -33,7 +33,7 @@
             <p th:if="${reserva.estadoReserva.name() == 'CONFIRMADA' and pagoDirecto}">
                 <span id="reservation-status-copy">
                 Tu suite quedó reservada al instante. Al llegar, presenta este código QR a recepción;
-                el personal registrará tu check-in desde el rack.
+                el personal validará tu check-in en la bandeja de recepción.
                 </span>
             </p>
             <p th:if="${reserva.estadoReserva.name() == 'CONFIRMADA' and not pagoDirecto}">

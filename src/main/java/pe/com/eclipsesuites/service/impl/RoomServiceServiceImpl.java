@@ -24,6 +24,7 @@ import pe.com.eclipsesuites.entity.DetallePedidoRS;
 import pe.com.eclipsesuites.entity.EstadoPedido;
 import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.Habitacion;
+import pe.com.eclipsesuites.entity.MetodoPagoReserva;
 import pe.com.eclipsesuites.entity.PedidoRoomService;
 import pe.com.eclipsesuites.entity.Producto;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
@@ -54,6 +55,10 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
     /** Sin I/O para que el código sea fácil de leer en pantalla. */
     private static final String LETRAS_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final int MAX_INTENTOS_CODIGO = 10;
+    /** Pagos contraentrega admisibles en room service (sin cobro en línea). */
+    private static final List<MetodoPagoReserva> METODOS_PAGO_PEDIDO =
+            List.of(MetodoPagoReserva.EFECTIVO, MetodoPagoReserva.TARJETA,
+                    MetodoPagoReserva.YAPE);
 
     private final HabitacionRepository habitacionRepository;
     private final CategoriaProductoRepository categoriaProductoRepository;
@@ -130,6 +135,7 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
         if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
             throw new IllegalArgumentException("El pedido debe incluir al menos un producto");
         }
+        MetodoPagoReserva metodoPago = parsearMetodoPago(request.getMetodoPago());
         Habitacion habitacion = resolverSuiteAutorizada(
                 request.getToken(), correoCliente, request.getNumHabitacion());
 
@@ -168,6 +174,7 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
                 .habitacion(habitacion)
                 .codigoPedido(generarCodigoPedido())
                 .estadoPedido(EstadoPedido.RECIBIDO)
+                .metodoPago(metodoPago)
                 .montoTotal(montoTotal)
                 .fHPedido(ahora)
                 .fHUltimaTransicion(ahora)
@@ -399,16 +406,37 @@ public class RoomServiceServiceImpl implements IRoomServiceService {
                     .toList();
         }
         EstadoPedido efectivo = estadoEfectivo(pedido, OffsetDateTime.now());
+        MetodoPagoReserva metodo = pedido.getMetodoPago();
         return PedidoResponseDTO.builder()
                 .codigo(pedido.getCodigoPedido())
                 .estado(efectivo.name())
                 .estadoEtiqueta(etiqueta(efectivo))
+                .metodoPago(metodo == null ? null : metodo.name())
+                .metodoPagoEtiqueta(metodo == null ? null : metodo.getEtiqueta())
                 .montoTotal(pedido.getMontoTotal())
                 .fHPedido(pedido.getFHPedido())
                 .numHabitacion(pedido.getHabitacion() == null ? null
                         : pedido.getHabitacion().getNumHabitacion())
                 .items(items)
                 .build();
+    }
+
+    private MetodoPagoReserva parsearMetodoPago(String metodo) {
+        if (StringUtils.isBlank(metodo)) {
+            throw new IllegalArgumentException(
+                    "Debes indicar el método de pago contraentrega");
+        }
+        MetodoPagoReserva parseado;
+        try {
+            parseado = MetodoPagoReserva.valueOf(metodo.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Método de pago no válido: " + metodo);
+        }
+        if (!METODOS_PAGO_PEDIDO.contains(parseado)) {
+            throw new IllegalArgumentException(
+                    "En room service solo puedes indicar Efectivo, Tarjeta o Yape para el pago al recibir");
+        }
+        return parseado;
     }
 
     static String etiqueta(EstadoPedido estado) {

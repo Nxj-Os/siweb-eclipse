@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,7 +13,6 @@ import pe.com.eclipsesuites.entity.EstadoReserva;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.ReservaEstadia;
 import pe.com.eclipsesuites.entity.TipoHabitacion;
-import pe.com.eclipsesuites.service.IReservaService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,7 +28,6 @@ import java.util.stream.Collectors;
 public class EmpleadoHabitacionesApiController {
     private final HabitacionRepository habitacionRepository;
     private final ReservaEstadiaRepository reservaEstadiaRepository;
-    private final IReservaService reservaService;
 
     /** Estados que ocupan una suite en el calendario. */
     private static final List<EstadoReserva> ESTADOS_OCUPADOS =
@@ -56,8 +53,6 @@ public class EmpleadoHabitacionesApiController {
     public record OcupacionHabitacionVista(Integer id, String numero, int anio, int mes,
                                             int dias, String hoy, String estadoRack,
                                             List<ReservaOcupacion> reservas) {}
-
-    public record CheckInRecepcionVista(Long reservaId, String estado) {}
 
     @GetMapping
     public ResponseEntity<List<HabitacionVista>> listar() {
@@ -128,14 +123,6 @@ public class EmpleadoHabitacionesApiController {
         return ResponseEntity.ok(new OcupacionHabitacionVista(id, habitacion.getNumHabitacion(),
                 anio, mes, primerDia.lengthOfMonth(), LocalDate.now().toString(),
                 habitacion.getEstadoRack(), reservas));
-    }
-
-    @PostMapping("/{id}/reservas/{reservaId}/check-in")
-    public ResponseEntity<CheckInRecepcionVista> registrarCheckIn(
-            @PathVariable("id") Integer habitacionId, @PathVariable Long reservaId) {
-        ReservaEstadia reserva = reservaService.registrarCheckInRecepcion(reservaId, habitacionId);
-            return ResponseEntity.ok(new CheckInRecepcionVista(
-                    reserva.getId(), reserva.getEstadoReserva().name()));
     }
 
     private List<DiaCalendario> construirDias(Habitacion habitacion,

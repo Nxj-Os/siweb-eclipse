@@ -540,6 +540,224 @@ button {
     line-height: 1.45;
 }
 
+/* -------------------------------------------------- método de pago */
+
+.metodo-pago {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.metodo-pago__leyenda {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 4px;
+    color: var(--crema-suave);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.metodo-pago__opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--panel-alt);
+    color: var(--crema);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.metodo-pago__opcion:hover {
+    border-color: rgba(229, 207, 131, 0.45);
+}
+
+.metodo-pago__opcion:has(input:checked) {
+    border-color: var(--oro);
+    background: rgba(229, 207, 131, 0.1);
+    font-weight: 600;
+}
+
+.metodo-pago__opcion input {
+    accent-color: var(--oro);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.estado-pago {
+    margin: 8px 0 0;
+    color: var(--crema-suave);
+    font-size: 0.88rem;
+}
+
+.estado-pago strong {
+    color: var(--oro);
+}
+
+/* ------------------------------------------------------------ boleta */
+
+.boleta-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(4, 10, 10, 0.72);
+    backdrop-filter: blur(3px);
+}
+
+.boleta-overlay[hidden] {
+    display: none;
+}
+
+.boleta {
+    width: min(100%, 440px);
+    max-height: min(92vh, 720px);
+    overflow: auto;
+    padding: 22px;
+    border: 1px solid var(--borde);
+    border-radius: 16px;
+    background: var(--panel);
+    color: var(--crema);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.boleta__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px dashed rgba(246, 240, 223, 0.28);
+}
+
+.boleta__hotel {
+    margin: 0;
+    color: var(--oro);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.boleta__head h2 {
+    margin: 4px 0 0;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.55rem;
+}
+
+.boleta__cerrar {
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--panel-alt);
+    color: var(--crema);
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+}
+
+.boleta__cerrar:hover {
+    border-color: rgba(229, 207, 131, 0.5);
+}
+
+.boleta__datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+    margin: 0 0 14px;
+}
+
+.boleta__datos dt {
+    color: var(--crema-tenue);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.boleta__datos dd {
+    margin: 2px 0 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.boleta__items {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.boleta__items th {
+    padding: 6px 0;
+    color: var(--crema-tenue);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--borde);
+}
+
+.boleta__items th:nth-child(2),
+.boleta__items td:nth-child(2) {
+    text-align: center;
+}
+
+.boleta__items th:last-child,
+.boleta__items td:last-child {
+    text-align: right;
+}
+
+.boleta__items td {
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(246, 240, 223, 0.08);
+}
+
+.boleta__totales {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+.boleta__totales td {
+    padding: 8px 0;
+    font-size: 1rem;
+}
+
+.boleta__totales td:last-child {
+    text-align: right;
+    color: var(--oro);
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.boleta__totales .is-total td {
+    border-top: 1px dashed rgba(246, 240, 223, 0.28);
+    font-weight: 600;
+}
+
+.boleta__nota {
+    display: flex;
+    gap: 8px;
+    margin: 14px 0 18px;
+    padding: 12px;
+    border: 1px solid rgba(229, 207, 131, 0.3);
+    border-radius: 10px;
+    background: rgba(229, 207, 131, 0.08);
+    color: var(--crema-suave);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
 /* ------------------------------------------------------- estados */
 
 .checklist {

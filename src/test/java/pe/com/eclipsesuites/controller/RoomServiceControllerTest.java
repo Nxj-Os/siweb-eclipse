@@ -20,6 +20,7 @@ import pe.com.eclipsesuites.service.impl.AccesoRoomServiceNoPermitidoException;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -70,6 +71,8 @@ class RoomServiceControllerTest {
                 .codigo("A1488")
                 .estado("RECIBIDO")
                 .estadoEtiqueta("Recibido")
+                .metodoPago("YAPE")
+                .metodoPagoEtiqueta("Yape")
                 .montoTotal(new BigDecimal("15.00"))
                 .numHabitacion("101")
                 .items(List.of(PedidoItemResponseDTO.builder()
@@ -125,11 +128,14 @@ class RoomServiceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"token":"demo-suite-101",
+                                 "metodoPago":"YAPE",
                                  "items":[{"idProducto":10,"cantidad":1}]}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigo").value("A1488"))
                 .andExpect(jsonPath("$.estado").value("RECIBIDO"))
+                .andExpect(jsonPath("$.metodoPago").value("YAPE"))
+                .andExpect(jsonPath("$.metodoPagoEtiqueta").value("Yape"))
                 .andExpect(jsonPath("$.montoTotal").value(15.00));
     }
 
@@ -139,6 +145,7 @@ class RoomServiceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"token":"demo-suite-101",
+                                 "metodoPago":"YAPE",
                                  "items":[{"idProducto":10,"cantidad":1}]}
                                 """))
                 .andExpect(status().isForbidden());
@@ -150,11 +157,45 @@ class RoomServiceControllerTest {
     void crearPedido_itemsVaciosRetorna400() throws Exception {
         mockMvc.perform(post("/api/roomservice/pedidos").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"token\":\"demo-suite-101\",\"items\":[]}"))
+                        .content("{\"token\":\"demo-suite-101\",\"metodoPago\":\"YAPE\",\"items\":[]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detalles.items").exists());
 
         verifyNoInteractions(roomServiceService);
+    }
+
+    @Test
+    void crearPedido_sinMetodoPagoRetorna400() throws Exception {
+        mockMvc.perform(post("/api/roomservice/pedidos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"demo-suite-101",
+                                 "items":[{"idProducto":10,"cantidad":1}]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalles.metodoPago").exists());
+
+        verifyNoInteractions(roomServiceService);
+    }
+
+    @Test
+    void crearPedido_metodoPagoObligatorioDelContraentrega() throws Exception {
+        org.mockito.ArgumentCaptor<pe.com.eclipsesuites.dto.request.CrearPedidoRequestDTO> captor =
+                org.mockito.ArgumentCaptor.forClass(
+                        pe.com.eclipsesuites.dto.request.CrearPedidoRequestDTO.class);
+        when(roomServiceService.crearPedido(captor.capture(), isNull())).thenReturn(pedido());
+
+        mockMvc.perform(post("/api/roomservice/pedidos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"demo-suite-101",
+                                 "metodoPago":"EFECTIVO",
+                                 "items":[{"idProducto":10,"cantidad":1}]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.metodoPago").value("YAPE"));
+
+        assertEquals("EFECTIVO", captor.getValue().getMetodoPago());
     }
 
     @Test
@@ -178,6 +219,7 @@ class RoomServiceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"numHabitacion":"101",
+                                 "metodoPago":"YAPE",
                                  "items":[{"idProducto":10,"cantidad":1}]}
                                 """))
                 .andExpect(status().isForbidden());
@@ -193,6 +235,7 @@ class RoomServiceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"numHabitacion":"101",
+                                 "metodoPago":"TARJETA",
                                  "items":[{"idProducto":10,"cantidad":1}]}
                                 """))
                 .andExpect(status().isCreated())
@@ -207,7 +250,8 @@ class RoomServiceControllerTest {
 
         mockMvc.perform(get("/api/roomservice/pedidos/A1488"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.codigo").value("A1488"));
+                .andExpect(jsonPath("$.codigo").value("A1488"))
+                .andExpect(jsonPath("$.metodoPago").value("YAPE"));
     }
 
     @Test

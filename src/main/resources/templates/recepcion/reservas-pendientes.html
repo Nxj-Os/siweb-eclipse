@@ -148,7 +148,8 @@
                         </div>
                     </div>
                     <div class="task-list" id="lista-checkin">
-                        <article class="reserva-op" th:each="reserva : ${reservasCheckIn}">
+                        <article class="reserva-op" th:each="reserva : ${reservasCheckIn}"
+                                 th:id="${'reserva-' + reserva.id}">
                             <div class="reserva-op__body">
                                 <div class="reserva-op__head">
                                     <div>

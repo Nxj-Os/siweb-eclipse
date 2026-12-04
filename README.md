@@ -144,12 +144,12 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/api/auth/client/reservas/{id}/boleta` | Requiere rol `CLIENTE`; boleta con subtotal, IGV y total de una reserva propia. |
 | `DELETE` | `/api/auth/client/cuenta` | Requiere rol `CLIENTE` y `X-XSRF-TOKEN`; desactiva la cuenta y cierra la sesión. |
 | `POST` | `/api/auth/logout` | Cierra la sesión API actual (filtro de logout de Spring Security). |
-| `POST` | `/logout` | Cierra sesión mediante la cadena web de Spring Security. |
+| `POST` | `/logout` | Cierra sesión mediante la cadena web de Spring Security y redirige a la portada `/` (no al login de cliente). |
 | `GET` | `/menu-suite?token=...` | Página de room service; la carta solo se muestra durante un check-in vigente del cliente o con un QR activo. Barra superior estilo C-09: Inicio, Reserva, Servicio y Ayuda. |
 | `GET` | `/empleado/roomservice` | Panel del empleado (rol `ROOMSERVICE` o `ADMIN`) con las comandas reales: métricas, tabla, filtro y avance de estado. |
 | `GET` | `/api/roomservice/menu?token=...` | Carta JSON con categorías y productos solo para la suite autorizada por check-in vigente o QR activo. En clientes autenticados, `suitesDisponibles` solo contiene su habitación. Acepta `q` e `idCategoria`; sin acceso responde `403`. |
 | `GET` | `/api/roomservice/acceso?token=...` | Revalida el acceso durante la visita a la carta; sin check-in vigente o QR activo responde `403`. |
-| `POST` | `/api/roomservice/pedidos` | Crea una comanda solo para la suite autorizada del huésped; ignora la selección arbitraria y rechaza con `403` los pedidos sin estadía activa o QR vigente. Congela precios, descuenta stock y devuelve el código. |
+| `POST` | `/api/roomservice/pedidos` | Crea una comanda solo para la suite autorizada del huésped; ignora la selección arbitraria y rechaza con `403` los pedidos sin estadía activa o QR vigente. Exige `metodoPago` (`EFECTIVO`, `TARJETA` o `YAPE`) solo como indicación de pago contraentrega (sin cobro en línea). Congela precios, descuenta stock y devuelve el código. |
 | `GET` | `/api/roomservice/pedidos` | Listado de comandas para el panel del empleado; requiere rol `ROOMSERVICE` o `ADMIN`. |
 | `GET` | `/api/roomservice/pedidos/{codigo}?token=...` | Estado de la comanda del huésped con avance automático; sin token se consulta solo por código. |
 | `PATCH` | `/api/roomservice/pedidos/{codigo}/estado` | Fuerza el estado desde el sistema de empleado (rol ROOMSERVICE o ADMIN); solo permite avances. |
@@ -159,8 +159,7 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/empleado/limpieza` | Tablero de turnaround (ADMIN/LIMPIEZA): órdenes pendientes/en curso, iniciar y finalizar limpieza. Acepta `?orden=` para resaltar una orden. |
 | `GET` | `/empleado/averias` | Reporte de incidencias (ADMIN/LIMPIEZA): crear, atender y resolver averías. Acepta `?inc=` para resaltar una incidencia. |
 | `GET` | `/empleado/api/habitaciones` | Suites con estado de rack y la foto `imagen` de la suite (foto genérica `/img/habitaciones/suite-basica.webp` si no hay galería) para recepción. |
-| `GET` | `/empleado/api/habitaciones/{id}/ocupacion?anio=&mes=` | Reservas de una habitación con sus horas exactas para el detalle mensual del rack. |
-| `POST` | `/empleado/api/habitaciones/{id}/reservas/{reservaId}/check-in` | Registra el check-in desde el rack; solo ADMIN/RECEPCION y solo para una reserva de esa habitación. |
+| `GET` | `/empleado/api/habitaciones/{id}/ocupacion?anio=&mes=` | Reservas de una habitación con sus horas exactas para el detalle mensual del rack. El check-in no se registra desde el rack: el detalle enlaza a `/recepcion/reservas` para validar el QR. |
 | `GET` | `/empleado/api/checkout` | Resumen y lista de estadías en curso listas para salida. |
 | `POST` | `/empleado/api/checkout/{id}` | Procesa la salida: deja la reserva `CHECKED_OUT`, bloquea la suite para limpieza (o avería activa) y crea la orden. |
 | `GET` | `/empleado/api/limpieza` | Resumen y órdenes de limpieza abiertas. |
@@ -183,9 +182,11 @@ Las rutas API usan sesión HTTP y responden JSON. CSRF también está activo par
 
 Las habitaciones bloqueadas por limpieza o con averías abiertas no se ofrecen para reservas, check-in ni extensiones. Si coinciden ambas tareas, el bloqueo continúa hasta que las dos estén resueltas.
 
-El room service solo está disponible para un cliente con reserva `CHECKED_IN`, check-out pendiente y estadía no vencida, o mediante el QR vigente ligado a la habitación; el acceso por QR es válido hasta su expiración en check-out. La carta limita `suitesDisponibles` a la única habitación autorizada y el servidor vuelve a validar el acceso al crear pedidos, por lo que no se puede elegir otra suite enviando un número manipulado. La página consulta `GET /api/roomservice/acceso` periódicamente y oculta la carta cuando el check-in deja de ser vigente. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos` y avanza estados con el mismo `PATCH`.
+El room service solo está disponible para un cliente con reserva `CHECKED_IN`, check-out pendiente y estadía no vencida, o mediante el QR vigente ligado a la habitación; el acceso por QR es válido hasta su expiración en check-out. La carta limita `suitesDisponibles` a la única habitación autorizada y el servidor vuelve a validar el acceso al crear pedidos, por lo que no se puede elegir otra suite enviando un número manipulado. La página consulta `GET /api/roomservice/acceso` periódicamente y oculta la carta cuando el check-in deja de ser vigente. Con token, `GET /api/roomservice/pedidos/{codigo}` solo devuelve los pedidos de la suite dueña (`404` en caso contrario). La comanda guarda el precio congelado al momento del pedido y descuenta el stock de forma atómica (si otra comanda se adelantó, revierte con `409 Stock insuficiente`). Al crear el pedido el huésped debe elegir método de pago (`EFECTIVO`, `TARJETA` o `YAPE`) y recibe una boleta con el total y la leyenda de pago contraentrega; no hay pago online: el empleado cobra en persona al entregar y solo marca `ENTREGADO`. El estado `RECIBIDO → EN_PREPARACION → CONTROLADO → ENTREGADO` avanza solo con el tiempo según `app.roomservice.estados.minutos-*` en `application.properties`; el `PATCH` autenticado solo permite avanzar, nunca retroceder. El panel del empleado (`/empleado/roomservice`, template propio `roomservice/comandas.html`) consulta `GET /api/roomservice/pedidos`, muestra el método de pago en la columna «Pago» y avanza estados con el mismo `PATCH`.
 
-La reserva y el room service están unidos: recepción valida el QR desde el rack o `/recepcion/reservas/check-in`; ese check-in deja la suite en `OCUPADA` y liga `token_qr_dinamico` de la habitación al token de la reserva. El detalle de la reserva del huésped consulta el estado y muestra **Pedir room service** tras el check-in; el enlace lleva el token para preseleccionar su suite. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
+> **Neon (ddl-auto=none):** antes de usar este flujo en la base existente hay que agregar la columna `metodo_pago` a `pedido_room_service`, por ejemplo `ALTER TABLE pedido_room_service ADD COLUMN metodo_pago varchar(20);` (y rellenar o hacer nullable las filas antiguas según convenga). En perfiles `demo`/`default` local el esquema se regenera solo.
+
+La reserva y el room service están unidos: recepción valida el QR en `/recepcion/reservas/check-in` (la bandeja «Validar reservas»; el detalle del rack solo enlaza allí); ese check-in deja la suite en `OCUPADA` y liga `token_qr_dinamico` de la habitación al token de la reserva. El detalle de la reserva del huésped consulta el estado y muestra **Pedir room service** tras el check-in; el enlace lleva el token para preseleccionar su suite. Cancelar una reserva pendiente devuelve la suite a `LIBRE`. En el perfil `demo` la suite 101 se siembra con el token `demo-suite-101`, por lo que puedes abrir `http://localhost:8080/menu-suite` (o con `?token=demo-suite-101`) para recorrer el flujo completo. La carta usa fotos de stock de Pexels guardadas como URL directa en `producto.imagen`, sin archivos locales.
 
 El portal del empleado comparte el tablero de novedades en todas las pantallas: `static/js/empleado-notificaciones.js` consulta `GET /api/empleado/novedades`, que mezcla reservas, comandas, check-outs, limpiezas y averías, las ordena por fecha y resume reservas pendientes/confirmadas/en curso, comandas activas, limpiezas activas y averías abiertas. Cada aviso incluye `id`, `tipo` (`RESERVA`, `CHECK_IN`, `CHECKOUT`, `COMANDA`, `LIMPIEZA` o `AVERIA`), `titulo`, `detalle`, `estado`, `fecha` y `enlace`. El botón «Ver» de check-in abre el detalle de la habitación y enfoca la reserva en el calendario; el de check-out abre la vista rápida con la opción de procesar la salida si sigue pendiente o el detalle histórico si ya se procesó. Los demás deep-links (`?comanda=`, `?orden=`, `?inc=`) conservan sus destinos. Cada aviso tiene una **×** que abre un modal flotante en rojo («¿Ya ejecutaste este aviso?») y lo oculta en `sessionStorage` para no reaparecer en el refresco de 20 s ni acumular la lista; el tope es de 80 ids. El bloque se actualiza solo cada 20 segundos. `GET /api/empleado/notificaciones` sigue siendo el feed del módulo de agenda y no cambió de formato.
 
@@ -220,7 +221,7 @@ Los tres modos posibles de `modo`:
 6. Para empleados, abre `/login?tipo=empleado` y usa username y contraseña de desarrollo o las credenciales de la base configurada.
 7. El cliente elige una suite, una habitación libre, la fecha, la hora y una duración de 4, 6 o 12 horas.
 8. Por defecto, la reserva queda confirmada al instante y el QR aparece en el detalle. Si `APP_RESERVA_PAGO_DIRECTO=false`, la habitación se retiene cinco minutos y se muestra el checkout para reportar el pago; recepción lo valida manualmente en `/recepcion/reservas`. No se realizan cobros ni se envían datos completos de tarjeta, nombre, CVV o celular.
-9. Al llegar, el cliente presenta el QR de la reserva y recepción registra el check-in desde el detalle de la habitación en `/empleado/recepcion` (o desde la bandeja de recepción). La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
+9. Al llegar, el cliente presenta el QR de la reserva y recepción lo valida en la bandeja «Validar reservas» (`/recepcion/reservas`); desde el detalle de la habitación en `/empleado/recepcion` solo hay un enlace a esa bandeja, sin check-in directo. La suite pasa a `OCUPADA`; la página del cliente se actualiza y habilita **Pedir room service** con su suite ya seleccionada. En demo también puede solicitar tiempo extra.
 10. La emisión de boletas PDF y el envío por correo quedan fuera de esta demo.
 
 ### Contratos JSON
@@ -306,13 +307,14 @@ Crear pedido de room service, `POST /api/roomservice/pedidos`:
 ```json
 {
   "numHabitacion": "101",
+  "metodoPago": "YAPE",
   "items": [
     { "idProducto": 4, "cantidad": 2 }
   ]
 }
 ```
 
-La respuesta (`201`) incluye `codigo` (formato `A1488`), `estado`, `estadoEtiqueta`, `montoTotal`, `numHabitacion` e `items` con `nombre`, `cantidad` y `subtotal`. El mismo cuerpo de `items` sirve para consultar el seguimiento en `GET /api/roomservice/pedidos/{codigo}`.
+`metodoPago` es obligatorio y admite solo `EFECTIVO`, `TARJETA` o `YAPE`: indica cómo pagará el huésped **al recibir el pedido** (contraentrega). No se procesa ningún cobro en línea; la boleta del pedido muestra el método elegido y el total. La respuesta (`201`) incluye `codigo` (formato `A1488`), `estado`, `estadoEtiqueta`, `metodoPago`, `metodoPagoEtiqueta`, `montoTotal`, `numHabitacion` e `items` con `nombre`, `cantidad` y `subtotal`. El mismo cuerpo sirve para consultar el seguimiento en `GET /api/roomservice/pedidos/{codigo}`. El panel del empleado muestra la columna «Pago» con el método y la marca «contraentrega»; el empleado cobra en persona al entregar y solo registra el avance de estado con el `PATCH` habitual.
 
 Los logins y el registro devuelven datos básicos del usuario y guardan la autenticación en la sesión HTTP. En JavaScript las solicitudes usan `credentials: same-origin`, por lo que el navegador conserva la cookie de sesión. No se devuelve el hash de contraseña.
 
@@ -551,7 +553,7 @@ Los clientes que ya existían antes de añadir contraseña pueden tener `passwor
 - Los logins y registro crean sesiones HTTP; el navegador conserva la cookie de sesión.
 - Las contraseñas se guardan con BCrypt. Nunca guardes contraseñas en texto plano ni subas secretos a Git.
 - El cliente debe usar el endpoint `/api/auth/client/me` y el empleado `/api/auth/me` para consultar su sesión.
-- El endpoint de logout API es `POST /api/auth/logout`. La cadena web también reconoce `POST /logout`.
+- El endpoint de logout API es `POST /api/auth/logout`. La cadena web también reconoce `POST /logout` y al cerrar sesión lleva a la página principal `/`.
 - El perfil `demo` es solo local: H2 usa memoria y se pierde al apagar la JVM.
 - El asistente no exige sesión: los límites por IP y por conversación evitan el abuso, pero los contadores viven en memoria y no son un control distribuido.
 - `GEMINI_API_KEY` se guarda en `.env` (ignorado por git) o en una variable de entorno; sin clave la aplicación funciona igual con respuestas predefinidas.

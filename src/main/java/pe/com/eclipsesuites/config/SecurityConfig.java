@@ -248,7 +248,9 @@ public class SecurityConfig {
 
             .logout(logout -> logout
                 .logoutUrl("/logout")
-                .logoutSuccessUrl("/login?logout")
+                // Tras cerrar sesión (empleado o cliente) se vuelve a la portada,
+                // no al login que por defecto muestra el modo cliente.
+                .logoutSuccessUrl("/")
             )
 
             .userDetailsService(empleadoAuthService);

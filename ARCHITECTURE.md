@@ -123,7 +123,7 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/api/auth/client/reservas` | Requiere rol `CLIENTE`; historial de reservas en JSON. |
 | `GET` | `/api/auth/client/reservas/{id}/boleta` | Requiere rol `CLIENTE`; boleta de una reserva propia con subtotal, IGV 18 % y total. |
 | `DELETE` | `/api/auth/client/cuenta` | Requiere rol `CLIENTE` y CSRF; desactiva la cuenta y invalida la sesión. |
-| `POST` | `/api/auth/logout` y `/logout` | Filtros de logout de Spring Security; CSRF requerido. |
+| `POST` | `/api/auth/logout` y `/logout` | Filtros de logout de Spring Security; CSRF requerido. El logout web redirige a la portada `/`. |
 | `GET` | `/asistente` | Público; guía de uso a pantalla completa; el chat solo está en la burbuja flotante. |
 | `GET` | `/api/chatbot/catalogo` | Público; suites, tarifas y disponibilidad desde la base. |
 | `GET` | `/api/chatbot/estado` | Público; estado de cola, modo, uso y bandera de derivación. |
@@ -134,7 +134,7 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/empleado/limpieza`, `/empleado/averias` | Requieren ADMIN/LIMPIEZA; tablero de turnaround y reporte de incidencias. |
 | `GET` | `/empleado/roomservice` | Requiere ADMIN/ROOMSERVICE; comandas y panel de stock. |
 | `GET` | `/empleado/api/habitaciones` | Estado del rack y foto de cada suite para recepción. |
-| `GET/POST` | `/empleado/api/habitaciones/{id}/ocupacion` y `/{id}/reservas/{reservaId}/check-in` | Ocupación por horas y check-in desde el detalle del rack (ADMIN/RECEPCION). |
+| `GET` | `/empleado/api/habitaciones/{id}/ocupacion` | Ocupación por horas del detalle del rack (ADMIN/RECEPCION). El check-in se valida con QR en `/recepcion/reservas`, no desde el rack. |
 | `GET/POST` | `/empleado/api/checkout` y `/checkout/{id}` | Salidas en curso y check-out manual con orden de limpieza. La página pide confirmación con el modal flotante rojo de `static/js/confirmar-flotante.js`. |
 | `GET/POST` | `/empleado/api/limpieza`, `/limpieza/{id}/iniciar` y `/finalizar` | Órdenes abiertas y transiciones de limpieza. |
 | `GET/POST` | `/empleado/api/averias`, `/{id}/atender` y `/{id}/resolver` | Alta y transiciones de averías, con sincronización del rack. |
@@ -226,7 +226,7 @@ Clases JPA con `@Entity` y sus tablas actuales:
 | `ReporteAveria` | `reporte_averia` | Incidencia por suite y estado de atención. |
 | `CategoriaProducto` | `categoria_producto` | Categorías de la carta de room service. |
 | `Producto` | `producto` | Productos, precio e inventario. |
-| `PedidoRoomService` | `pedido_room_service` | Cabecera de comanda y estado. |
+| `PedidoRoomService` | `pedido_room_service` | Cabecera de comanda, estado y método de pago contraentrega (`metodoPago`). |
 | `DetallePedidoRS` | `detalle_pedido_rs` | Ítems y precios congelados de la comanda. |
 | `AgendaEvento` | `agenda_evento` | Eventos de la agenda del empleado. |
 | `AgendaNotificacion` | `agenda_notificacion` | Avisos del módulo de agenda. |
@@ -278,7 +278,7 @@ No añadir secretos a archivos versionados. `application.properties` importa el 
 
 ## Módulos activos y pendientes
 
-El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal; cada aviso puede ocultarse con **×** tras confirmar en un modal flotante en rojo (`static/js/confirmar-flotante.js`, compartido con el check-out), guardando los ids en `sessionStorage` para no reacumularlos en el refresco. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
+El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas (el check-in se valida con QR en la bandeja «Validar reservas», y el detalle del rack solo enlaza allí), check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. Al crear un pedido el huésped elige obligatoriamente método de pago (`EFECTIVO`/`TARJETA`/`YAPE`) solo como indicación y recibe una boleta; el cobro es contraentrega manual fuera del sistema (el empleado cobra al entregar y solo avanza estados). `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal; cada aviso puede ocultarse con **×** tras confirmar en un modal flotante en rojo (`static/js/confirmar-flotante.js`, compartido con el check-out), guardando los ids en `sessionStorage` para no reacumularlos en el refresco. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
 
 Siguen pendientes o sin uso: `RackController` (reemplazado por `EmpleadoHabitacionesApiController`), `IFacturacionService`/`FacturacionServiceImpl`, `ExtensionTurnoRepository`/`ExtensionRequestDTO`/`ExtensionTurno`, los DTO `RackSuiteResponseDTO` y `LiquidacionResponseDTO`, `CacheConfig`, las utilidades vacías y algunos recursos estáticos/templates marcadores. No anunciar facturación/PDF como terminada sin implementar esos archivos.
 

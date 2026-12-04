@@ -59,7 +59,10 @@
         grilla.appendChild(crearCelda('schedule-date schedule-header', 'Día'));
 
         for (let hora = 0; hora < 24; hora++) {
-            const encabezado = crearCelda('schedule-hour-label schedule-header',
+            const mayor = hora % 6 === 0;
+            const encabezado = crearCelda(
+                'schedule-hour-label schedule-header'
+                + (mayor ? ' schedule-hour-label--major' : ''),
                 String(hora).padStart(2, '0'));
             encabezado.title = `${String(hora).padStart(2, '0')}:00–${String(hora + 1).padStart(2, '0')}:00`;
             grilla.appendChild(encabezado);
@@ -69,78 +72,59 @@
             if (!listaReservas) return;
             listaReservas.replaceChildren();
             if (!reservas.length) {
-                listaReservas.textContent = 'No hay reservas para esta habitación durante el mes.';
+                const vacio = document.createElement('p');
+                vacio.className = 'room-reservations-empty';
+                vacio.textContent = 'No hay reservas para esta habitación durante el mes.';
+                listaReservas.appendChild(vacio);
                 return;
             }
 
             for (const reserva of reservas) {
+                const activa = reserva.estado === 'CHECKED_IN';
                 const fila = document.createElement('article');
                 fila.dataset.reservaId = String(reserva.id);
                 fila.className = 'room-reservation'
-                    + (reserva.estado === 'CHECKED_IN' ? ' room-reservation--active' : '');
+                    + (activa ? ' room-reservation--active' : '');
                 if (reservaFoco && String(reserva.id) === reservaFoco) {
                     fila.classList.add('room-reservation--focus');
                 }
+
                 const datos = document.createElement('div');
+                datos.className = 'room-reservation__data';
+                const codigo = document.createElement('p');
+                codigo.className = 'room-reservation__code';
+                codigo.textContent = `Reserva #${reserva.id}`;
                 const huesped = document.createElement('strong');
                 huesped.textContent = reserva.huesped || 'Sin huésped';
                 const fechas = document.createElement('p');
                 fechas.textContent = `${fechaLocal(reserva.inicio).toLocaleString('es-PE')} – `
                     + fechaLocal(reserva.fin).toLocaleString('es-PE');
-                const estado = document.createElement('p');
-                estado.textContent = reserva.estado === 'CHECKED_IN' ? 'Check-in realizado' : 'Confirmada';
-                datos.append(huesped, fechas, estado);
-                fila.appendChild(datos);
+                datos.append(codigo, huesped, fechas);
+
+                const acciones = document.createElement('div');
+                acciones.className = 'room-reservation__actions';
+                const insignia = document.createElement('span');
+                insignia.className = 'room-reservation__badge'
+                    + (activa ? ' room-reservation__badge--active'
+                        : ' room-reservation__badge--pending');
+                insignia.textContent = activa ? 'En curso' : 'Reservada';
+                acciones.appendChild(insignia);
 
                 if (reserva.estado === 'CONFIRMADA') {
-                    const boton = document.createElement('button');
-                    boton.type = 'button';
-                    boton.textContent = 'Registrar check-in';
-                    boton.addEventListener('click', () => registrarCheckIn(reserva.id, boton));
-                    fila.appendChild(boton);
+                    const enlace = document.createElement('a');
+                    enlace.className = 'room-reservation__cta';
+                    enlace.href = `/recepcion/reservas?reserva=${encodeURIComponent(reserva.id)}`;
+                    enlace.textContent = 'Validar reservas';
+                    acciones.appendChild(enlace);
                 }
+
+                fila.append(datos, acciones);
                 listaReservas.appendChild(fila);
             }
             if (reservaFoco) {
                 const foco = [...listaReservas.children].find(fila =>
                     fila.dataset.reservaId === reservaFoco);
                 foco?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            }
-        }
-
-        async function registrarCheckIn(reservaId, boton) {
-            if (!habitacion || !boton) return;
-            boton.disabled = true;
-            aviso.textContent = 'Registrando el check-in...';
-            try {
-                const cabeceraCsrf = document.querySelector('meta[name="_csrf_header"]')?.content;
-                const tokenCsrf = document.querySelector('meta[name="_csrf"]')?.content;
-                const respuesta = await fetch(
-                    `/empleado/api/habitaciones/${encodeURIComponent(habitacion.id)}/reservas/`
-                    + `${encodeURIComponent(reservaId)}/check-in`,
-                    {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: {
-                            Accept: 'application/json',
-                            [cabeceraCsrf || 'X-CSRF-TOKEN']: tokenCsrf || ''
-                        }
-                    });
-                const datos = await respuesta.json().catch(() => ({}));
-                if (!respuesta.ok) {
-                    throw new Error(datos.mensaje || 'No se pudo registrar el check-in.');
-                }
-                aviso.textContent = `Check-in registrado para la habitación ${habitacion.numero}.`;
-                document.dispatchEvent(new CustomEvent('habitacion:checkin', {
-                    detail: { id: habitacion.id, reservaId }
-                }));
-                await cargarOcupacion(true);
-                aviso.textContent =
-                    `Check-in registrado para la habitación ${habitacion.numero}.`;
-            } catch (error) {
-                aviso.textContent = error.message || 'No se pudo completar el check-in.';
-                console.error('Check-in desde rack:', error);
-                boton.disabled = false;
             }
         }
 
@@ -155,9 +139,18 @@
                 String(datos.mes).padStart(2, '0'),
                 String(dia).padStart(2, '0')
             ].join('-');
-            const celdaDia = crearCelda(
-                `schedule-date${esHoy ? ' schedule-date--today' : ''}`,
-                etiquetaDia);
+            const finde = inicioDia.getDay() === 0 || inicioDia.getDay() === 6;
+            const alterna = dia % 2 === 0;
+            const celdaDia = document.createElement('div');
+            celdaDia.className = 'schedule-date'
+                + (esHoy ? ' schedule-date--today' : '')
+                + (finde && !esHoy ? ' schedule-date--weekend' : '')
+                + (alterna ? ' schedule-row--alt' : '');
+            const diaSemana = document.createElement('small');
+            diaSemana.textContent = DIAS[inicioDia.getDay()];
+            const numeroDia = document.createElement('strong');
+            numeroDia.textContent = String(dia);
+            celdaDia.append(diaSemana, numeroDia);
             celdaDia.title = inicioDia.toLocaleDateString('es-PE', {
                 weekday: 'long',
                 day: 'numeric',
@@ -173,7 +166,10 @@
                     fechaLocal(reserva.inicio) < finHora && fechaLocal(reserva.fin) > inicioHora);
                 const enCurso = reservasHora.some(reserva => reserva.estado === 'CHECKED_IN');
                 const claseEstado = !reservasHora.length ? 'free' : enCurso ? 'occupied' : 'reserved';
-                const celdaHora = crearCelda(`schedule-hour schedule-hour--${claseEstado}`);
+                const clases = ['schedule-hour', `schedule-hour--${claseEstado}`];
+                if (hora > 0 && hora % 6 === 0) clases.push('schedule-hour--divider');
+                if (alterna) clases.push('schedule-row--alt');
+                const celdaHora = crearCelda(clases.join(' '));
                 const detalles = reservasHora.map(etiquetaReserva);
                 celdaHora.title = detalles.length ? detalles.join('\n') : 'Disponible';
                 celdaHora.setAttribute('aria-label',
@@ -254,4 +250,11 @@
 
     botonAnterior?.addEventListener('click', () => moverMes(-1));
     botonSiguiente?.addEventListener('click', () => moverMes(1));
+    document.getElementById('room-month-today')?.addEventListener('click', () => {
+        const actual = new Date();
+        const mismoMes = anio === actual.getFullYear() && mes === actual.getMonth() + 1;
+        anio = actual.getFullYear();
+        mes = actual.getMonth() + 1;
+        if (!mismoMes) cargarOcupacion(true);
+    });
 })();

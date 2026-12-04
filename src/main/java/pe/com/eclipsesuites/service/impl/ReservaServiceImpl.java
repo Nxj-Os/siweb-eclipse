@@ -540,23 +540,6 @@ public class ReservaServiceImpl implements IReservaService {
 
     @Override
     @Transactional
-    public ReservaEstadia registrarCheckInRecepcion(Long reservaId, Integer habitacionId) {
-        ReservaEstadia reserva = reservaEstadiaRepository.findById(reservaId)
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró esa reserva."));
-        if (reserva.getHabitacion() == null
-                || !Objects.equals(reserva.getHabitacion().getId(), habitacionId)) {
-            throw new IllegalArgumentException(
-                    "La reserva no corresponde a la habitación seleccionada.");
-        }
-        if (reserva.getEstadoReserva() != EstadoReserva.CONFIRMADA) {
-            throw new IllegalStateException(
-                    "La reserva ya no está pendiente de check-in.");
-        }
-        return registrarCheckIn(reserva.getTokenQr());
-    }
-
-    @Override
-    @Transactional
     public ExtensionEstadia crearExtension(String correoCliente, Long reservaId,
                                             Integer modalidadId) {
         return crearExtension(correoCliente, reservaId, modalidadId, null);
