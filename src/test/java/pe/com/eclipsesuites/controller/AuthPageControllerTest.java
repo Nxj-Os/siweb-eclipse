@@ -36,6 +36,14 @@ class AuthPageControllerTest {
     }
 
     @Test
+    void loginSinTipo_porDefectoEsDeHuesped() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Correo electrónico")))
+                .andExpect(content().string(containsString("Accede con el correo y la contraseña de tu cuenta.")));
+    }
+
+    @Test
     void reservaSinSesionRedirigeAlLoginDeCliente() throws Exception {
         mockMvc.perform(get("/cliente/reservas/nueva").param("tipoId", "3"))
                 .andExpect(status().is3xxRedirection())

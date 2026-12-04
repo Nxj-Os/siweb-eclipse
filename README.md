@@ -27,7 +27,7 @@ Aplicación web para la gestión de un hotel. El proyecto usa Spring Boot y est�
 - Interfaz de autenticación adaptable a móvil, con fondo del hotel, wizard de registro, transiciones y animaciones breves; respeta `prefers-reduced-motion`.
 - Esquema Neon protegido con `ddl-auto=none`; Hibernate actualiza el esquema solo al activar el perfil local `default`.
 - Pruebas unitarias, MVC y de integración con H2 en memoria para registro, autenticación, validaciones y sesión.
-- Asistente **Eclipse Suites** en `/asistente`: catálogo de suites a la izquierda y chat a la derecha, con tarjetas construidas desde `Habitacion`, `TipoHabitacion` y `TarifaHabitacion`.
+- Asistente **Eclipse Suites** disponible en la burbuja flotante de casi todas las páginas; `/asistente` es la guía de uso a pantalla completa (sin chat embebido).
 - Widget flotante de chat disponible en la portada y en `/inicio` para cualquier visitante.
 - Respuestas públicas sin cuenta para saludo, tarifas, disponibilidad, servicios y política de estadía; el resto de preguntas invita a crear una cuenta.
 - Preguntas libres de clientes logueados contra la API de Gemini (`GEMINI_API_KEY`), con respaldo automático a respuestas predefinidas si el servicio falla.
@@ -95,7 +95,7 @@ flowchart LR
 - `entity`: modelo relacional persistido, incluyendo `Cliente`, `Empleado`, `Habitacion`, `ConversacionChatbot` y `MensajeChatbot`.
 - `dto`: contratos de entrada/salida de la API; evita exponer directamente las entidades.
 - `config`: seguridad, codificador BCrypt, configuración del chatbot, semillas de suites de desarrollo e inicialización de empleados.
-- `resources/static`: portada, imagen de fondo, estilos y JavaScript que consume la API; el asistente tiene sus propios `asistente.*` y `chatbot-widget.*`.
+- `resources/static`: portada, imagen de fondo, estilos y JavaScript que consume la API; el asistente usa `chatbot-widget.*` (burbuja) y `asistente.css` solo para la guía de `/asistente`.
 - `resources/templates`: páginas Thymeleaf de login, registro, error, asistente y vistas de los módulos.
 
 La cadena API mantiene CSRF activo también para los endpoints públicos de login y registro; el JavaScript solicita el token antes de enviar operaciones POST.
@@ -105,8 +105,8 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | Método | Ruta | Uso |
 | --- | --- | --- |
 | `GET` | `/` | Portada pública; incluye la galería de suites en vivo y el CTA de reserva. |
+| `GET` | `/login` (o `?tipo=cliente`) | Formulario de login de huésped/cliente; es el default del navbar. |
 | `GET` | `/login?tipo=empleado` | Formulario de login de empleado. |
-| `GET` | `/login?tipo=cliente` | Formulario de login de cliente. |
 | `GET` | `/registro` | Formulario de registro de cliente. |
 | `GET` | `/inicio` | Página de suites temáticas con sesión; redirige al login si no hay sesión autenticada. |
 | `GET` | `/catalogo` | Catálogo público con filtros `q`, `fecha`, `hora`, `modalidadId`, `soloDisponibles` y `orden`. |
@@ -170,7 +170,7 @@ La cadena API mantiene CSRF activo también para los endpoints públicos de logi
 | `GET` | `/empleado/api/roomservice/stock` | Stock de la carta con categoría, precio y marcas `stockBajo`/`agotado`; roles ROOMSERVICE/ADMIN. |
 | `PATCH` | `/empleado/api/roomservice/stock/{id}` | Ajusta `stockDisponible` (entero ≥ 0); roles ROOMSERVICE/ADMIN. |
 | `GET` | `/api/empleado/novedades` | Tablero del empleado (roles ADMIN, RECEPCION, LIMPIEZA y ROOMSERVICE): `{resumen, notificaciones}` con reservas, comandas, check-outs, limpiezas y averías. El panel se consulta cada 20 s. |
-| `GET` | `/asistente` | Página pública del asistente con catálogo de suites y chat. |
+| `GET` | `/asistente` | Página pública de guía de uso a pantalla completa; el chat solo vive en la burbuja flotante. |
 | `GET` | `/api/chatbot/catalogo` | Suites, tarifas y disponibilidad tomadas de la base de datos. |
 | `GET` | `/api/chatbot/estado` | Estado de cola, modo, uso de mensajes y bandera de derivación. |
 | `GET` | `/api/chatbot/historico` | Mensajes de la conversación actual. |
@@ -191,7 +191,7 @@ El portal del empleado comparte el tablero de novedades en todas las pantallas: 
 
 ### Asistente Eclipse
 
-Abre `/asistente` sin iniciar sesión. A la izquierda aparecen las suites con su imagen, capacidad, estado y tarifa mínima; a la derecha está el chat. El mismo chat también está disponible como cajón flotante en la portada y en `/inicio`.
+Abre `/asistente` sin iniciar sesión: es la **guía de uso** a pantalla completa (cómo reservar, cómo hablar con el asistente, servicios y accesos rápidos). El chat no está embebido en esa página; el asistente se usa desde la **burbuja flotante** presente en la portada, `/inicio`, el catálogo y las páginas del cliente.
 
 Flujo de un mensaje:
 

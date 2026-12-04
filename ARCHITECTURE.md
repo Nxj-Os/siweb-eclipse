@@ -40,7 +40,7 @@ flowchart LR
 
 ### Petición típica del asistente
 
-1. `AsistentePageController` sirve `/asistente` con Thymeleaf; el widget flotante se carga en la portada y en `/inicio`.
+1. `AsistentePageController` sirve `/asistente` con Thymeleaf (guía de uso); el widget flotante se carga en la portada, `/inicio` y la propia guía.
 2. El JavaScript pide `GET /api/chatbot/estado` y `GET /api/chatbot/catalogo`; el catálogo se arma desde `Habitacion`, `TipoHabitacion` y `TarifaHabitacion`.
 3. El formulario envía `POST /api/chatbot/mensaje` con `credentials: same-origin` y `X-XSRF-TOKEN`.
 4. `ChatbotController` identifica al usuario por sesión o por la cookie `ECLIPSE_CHAT_SID` (anónima, `HttpOnly`, `SameSite=Lax`, 30 días) y delega en `IChatbotService`.
@@ -89,7 +89,7 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | Método | Ruta | Acceso/resultado |
 | --- | --- | --- |
 | `GET` | `/` y `/index.html` | Portada estática pública con la galería de suites en vivo (`GET /api/catalogo`) y CTA hacia `/catalogo`. |
-| `GET` | `/login?tipo=empleado` o `?tipo=cliente` | Formulario público; el parámetro selecciona la identidad a pedir. |
+| `GET` | `/login` (o `?tipo=cliente`) y `?tipo=empleado` | Formulario público; por defecto es el acceso de huésped; el empleado solo con `tipo=empleado`. |
 | `GET` | `/registro` | Formulario público; Thymeleaf incluye los dominios permitidos configurados. |
 | `GET` | `/inicio` | Requiere autenticación; página de suites temáticas. La cabecera enlaza a `/cliente/perfil` con `ROLE_CLIENTE` y a `/empleado/perfil` con los demás roles, más «Inicio» (`/`) y «Catálogo público» (`/catalogo`). |
 | `GET` | `/catalogo` | Público; lista suites con disponibilidad, precio desde y filtros `q`, `fecha`, `hora`, `modalidadId`, `soloDisponibles` y `orden`. |
@@ -124,7 +124,7 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/api/auth/client/reservas/{id}/boleta` | Requiere rol `CLIENTE`; boleta de una reserva propia con subtotal, IGV 18 % y total. |
 | `DELETE` | `/api/auth/client/cuenta` | Requiere rol `CLIENTE` y CSRF; desactiva la cuenta y invalida la sesión. |
 | `POST` | `/api/auth/logout` y `/logout` | Filtros de logout de Spring Security; CSRF requerido. |
-| `GET` | `/asistente` | Público; página con catálogo de suites a la izquierda y chat a la derecha. |
+| `GET` | `/asistente` | Público; guía de uso a pantalla completa; el chat solo está en la burbuja flotante. |
 | `GET` | `/api/chatbot/catalogo` | Público; suites, tarifas y disponibilidad desde la base. |
 | `GET` | `/api/chatbot/estado` | Público; estado de cola, modo, uso y bandera de derivación. |
 | `GET` | `/api/chatbot/historico` | Público; mensajes de la conversación actual. |
@@ -244,12 +244,12 @@ En la carpeta `entity` ya están implementadas las entidades de reservas, limpie
 - `static/index.html`: portada pública `/`; hero, secciones de experiencia y la galería `#suite-gallery` que `landing-suites.js` rellena con suites reales. Los enlaces rotulados "Inicio" apuntan a `/` y los de suites a `/catalogo`.
 - `templates/inicio.html`: página de suites temáticas (`/inicio`, con sesión); la cabecera muestra el nombre real del cliente con icono y enlaza a `/cliente/perfil`, y añade enlaces a `/` y a `/catalogo`.
 - `templates/cliente/perfil.html`: perfil del cliente en dos columnas (panel principal + menú lateral con las cuatro secciones) con modal de boleta.
-- `templates/asistente.html`: página del asistente con catálogo de suites y chat en paralelo.
+- `templates/asistente.html`: guía de uso de `/asistente` a pantalla completa, sin chat embebido.
 - `templates/auth/login.html` y `registro.html`: formularios Thymeleaf.
 - `static/css/home.css`: tema oscuro, paneles, responsive layout, fondo `/img/hotel-eclipse-background.png`, estados de validación y transiciones.
 - `static/css/perfil-cliente.css`: variables del tema del hotel, layout de dos columnas, tarjetas de reserva, formulario y modal de boleta.
-- `static/css/asistente.css` y `static/js/asistente.js`: layout partido, tarjetas del catálogo y flujo de chat de `/asistente`.
-- `static/css/chatbot-widget.css` y `static/js/chatbot-widget.js`: cajón flotante inyectado en la portada y en `/inicio`.
+- `static/css/asistente.css`: estilos de la guía de uso de `/asistente`.
+- `static/css/chatbot-widget.css` y `static/js/chatbot-widget.js`: cajón flotante inyectado en la portada, `/inicio` y la guía.
 - `static/js/perfil-cliente.js`: navegación entre secciones, `PUT` de perfil con CSRF, borrado de cuenta y carga de la boleta.
 - `static/js/landing-sesion.js`: en la portada, pide `GET /api/auth/client/perfil` y sustituye «Iniciar sesión» por el nombre del cliente con enlace al perfil en la cabecera y en el menú flotante.
 - `static/js/landing-suites.js`: en la portada, pide `GET /api/catalogo` y pinta hasta seis tarjetas de suite con imagen, badge de disponibilidad, precio desde y enlace a `/catalogo/{codTipo}`; si la llamada falla muestra un enlace de respaldo al catálogo.

@@ -10,7 +10,7 @@
     <header class="site-navbar">
         <div class="site-navbar__inner">
             <a class="site-navbar__brand" th:href="@{/}" aria-label="Eclipse Suites Hotel, inicio">
-                <span class="site-navbar__seal" aria-hidden="true">E</span>
+                <span class="site-navbar__seal" aria-hidden="true"><span>E</span><i></i></span>
                 <span class="site-navbar__brand-text">
                     <span class="site-navbar__brand-name">ECLIPSE</span>
                     <span class="site-navbar__brand-sub">SUITES HOTEL</span>
@@ -42,7 +42,7 @@
 
                 <span class="site-navbar__acciones" sec:authorize="!isAuthenticated()">
                     <a class="site-navbar__link" th:href="@{/registro}">Registrarse</a>
-                    <a class="site-navbar__btn" th:href="@{/login}">Iniciar sesión</a>
+                    <a class="site-navbar__btn" th:href="@{/login(tipo='cliente')}">Iniciar sesión</a>
                 </span>
 
                 <span class="site-navbar__acciones" sec:authorize="hasRole('CLIENTE')">

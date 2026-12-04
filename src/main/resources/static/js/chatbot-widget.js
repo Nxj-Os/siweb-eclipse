@@ -45,11 +45,6 @@
         "</header>",
         '<div class="eclipse-chat-mensajes" id="eclipse-chat-mensajes" role="log" ',
         'aria-live="polite"></div>',
-        '<div class="eclipse-chat-cola" id="eclipse-chat-cola" hidden>',
-        '<span id="eclipse-chat-cola-texto"></span>',
-        '<button type="button" class="eclipse-chat-cola__accion" ',
-        'id="eclipse-chat-volver">Volver al asistente</button>',
-        "</div>",
         '<div class="eclipse-chat-sugerencias" id="eclipse-chat-sugerencias"></div>',
         '<form class="eclipse-chat-form" id="eclipse-chat-form" autocomplete="off">',
         '<input class="eclipse-chat-input" id="eclipse-chat-input" type="text" ',
@@ -70,9 +65,6 @@
     var formulario = document.getElementById("eclipse-chat-form");
     var entrada = document.getElementById("eclipse-chat-input");
     var botonEnviar = document.getElementById("eclipse-chat-enviar");
-    var bannerCola = document.getElementById("eclipse-chat-cola");
-    var textoCola = document.getElementById("eclipse-chat-cola-texto");
-    var botonVolver = document.getElementById("eclipse-chat-volver");
     var etiquetaModo = document.getElementById("eclipse-chat-modo");
 
     var tokenCsrf = null;
@@ -212,18 +204,6 @@
         }
     }
 
-    function aplicarCola(datos) {
-        var enCola = datos && datos.estadoCola && datos.estadoCola !== "SIN_COLA";
-        bannerCola.hidden = !enCola;
-        if (!enCola) {
-            return;
-        }
-        textoCola.textContent = datos.estadoCola === "EN_COLA"
-            ? "Estado: en cola · tiempo estimado 2 min (faltan " +
-            datos.minutosRestantes + " min)"
-            : "Estado: en cola · un colaborador te responderá en breve";
-    }
-
     async function cargarHistorico() {
         if (cargado) {
             return;
@@ -232,7 +212,6 @@
         try {
             var datos = await obtenerJson("/api/chatbot/historico");
             mostrarModo(datos.modo);
-            aplicarCola(datos);
             if (datos.mensajes && datos.mensajes.length) {
                 datos.mensajes.forEach(function (mensaje) {
                     agregarBurbuja(mensaje.rol === "usuario" ? "usuario" : "bot",
@@ -263,7 +242,6 @@
             indicador.remove();
             agregarBurbuja("bot", datos.respuesta);
             mostrarModo(datos.modo);
-            aplicarCola(datos);
             renderSugerencias(datos.sugerencias);
         } catch (error) {
             indicador.remove();
@@ -277,17 +255,6 @@
         } finally {
             enviando = false;
             botonEnviar.disabled = false;
-        }
-    }
-
-    async function volverAlAsistente() {
-        try {
-            var datos = await enviarJson("/api/chatbot/reiniciar", {});
-            aplicarCola(datos);
-            agregarBurbuja("sistema", "Has vuelto al asistente. La derivación quedó cerrada.");
-            renderSugerencias(SUGERENCIAS);
-        } catch (error) {
-            agregarBurbuja("error", "No se pudo actualizar el estado de la derivación.");
         }
     }
 
@@ -322,8 +289,6 @@
         evento.preventDefault();
         enviarConsulta(entrada.value);
     });
-
-    botonVolver.addEventListener("click", volverAlAsistente);
 
     renderSugerencias(SUGERENCIAS);
 })();

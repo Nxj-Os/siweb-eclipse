@@ -38,7 +38,9 @@ class ChatbotApiIntegrationTest {
         mockMvc.perform(get("/asistente"))
                 .andExpect(status().isOk())
                 .andExpect(result -> assertTrue(
-                        result.getResponse().getContentAsString().contains("Asistente Eclipse")));
+                        result.getResponse().getContentAsString().contains("Guía de uso del Asistente Eclipse")))
+                .andExpect(result -> assertTrue(
+                        result.getResponse().getContentAsString().contains("chatbot-widget")));
     }
 
     @Test
