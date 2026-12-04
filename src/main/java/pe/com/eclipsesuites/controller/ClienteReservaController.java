@@ -39,6 +39,7 @@ import pe.com.eclipsesuites.service.QrCodeService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -188,7 +189,15 @@ public class ClienteReservaController {
     public String detalle(@PathVariable Long id, Authentication authentication, Model model) {
         ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        List<ExtensionEstadia> extensiones = reservaService
+                .listarExtensionesCliente(id, authentication.getName());
+        boolean extensionPendiente = extensiones.stream().anyMatch(extension ->
+                (extension.getEstado() == EstadoExtensionReserva.PENDIENTE_PAGO
+                        || extension.getEstado() == EstadoExtensionReserva.PENDIENTE_VALIDACION)
+                        && extension.getReservaTemporalHasta().isAfter(OffsetDateTime.now()));
         model.addAttribute("reserva", reserva);
+        model.addAttribute("extensiones", extensiones);
+        model.addAttribute("extensionPendiente", extensionPendiente);
         model.addAttribute("demoMode", demoMode);
         model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/confirmacion-reserva";
@@ -205,10 +214,6 @@ public class ClienteReservaController {
 
     @GetMapping("/{id}/extensiones/nueva")
     public String nuevaExtension(@PathVariable Long id, Authentication authentication, Model model) {
-        if (!demoMode && !pagoDirecto) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
-        }
         ReservaEstadia reserva = reservaService.buscarReservaCliente(id, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (reserva.getEstadoReserva()
@@ -216,11 +221,22 @@ public class ClienteReservaController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "La ampliación está disponible después del check-in de recepción.");
         }
+        var extensionActiva = reservaService.listarExtensionesCliente(id, authentication.getName())
+                .stream()
+                .filter(extension -> (extension.getEstado() == EstadoExtensionReserva.PENDIENTE_PAGO
+                        || extension.getEstado() == EstadoExtensionReserva.PENDIENTE_VALIDACION)
+                        && extension.getReservaTemporalHasta().isAfter(OffsetDateTime.now()))
+                .findFirst();
+        if (extensionActiva.isPresent()) {
+            ExtensionEstadia extension = extensionActiva.get();
+            if (extension.getEstado() == EstadoExtensionReserva.PENDIENTE_PAGO) {
+                return "redirect:/cliente/reservas/extensiones/" + extension.getId() + "/pago";
+            }
+            return "redirect:/cliente/reservas/" + id;
+        }
         model.addAttribute("reserva", reserva);
         model.addAttribute("modalidades", reservaService.listarModalidades());
         model.addAttribute("extensionRequest", new ExtensionReservaRequestDTO());
-        model.addAttribute("demoMode", demoMode);
-        model.addAttribute("pagoDirecto", pagoDirecto);
         return "cliente/extension-reserva";
     }
 
@@ -251,10 +267,6 @@ public class ClienteReservaController {
                                  BindingResult bindingResult,
                                  Authentication authentication,
                                  RedirectAttributes redirectAttributes) {
-        if (!demoMode && !pagoDirecto) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Las ampliaciones requieren modo demo o reservas directas sin pasarela de pago.");
-        }
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
                     "Selecciona la duración adicional.");
@@ -268,9 +280,6 @@ public class ClienteReservaController {
                     seleccion.modalidadId())
                     : reservaService.crearExtensionPersonalizada(authentication.getName(), id,
                     seleccion.horasPersonalizadas());
-            if (!demoMode && pagoDirecto) {
-                return "redirect:/cliente/reservas/" + id;
-            }
             return "redirect:/cliente/reservas/extensiones/" + extension.getId() + "/pago";
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());
@@ -299,20 +308,18 @@ public class ClienteReservaController {
     public String pagoExtension(@PathVariable Long extensionId,
                                 Authentication authentication,
                                 Model model) {
-        if (!demoMode) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Las ampliaciones están habilitadas únicamente en modo demo.");
-        }
         ExtensionEstadia extension = reservaService
                 .buscarExtensionCliente(extensionId, authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (extension.getEstado() != EstadoExtensionReserva.PENDIENTE_PAGO) {
+            return "redirect:/cliente/reservas/" + extension.getReserva().getId();
+        }
         model.addAttribute("extension", extension);
         model.addAttribute("metodosPago", METODOS_PAGO);
         model.addAttribute("pago", new PagoReservaRequestDTO());
-        model.addAttribute("demoMode", demoMode);
-        model.addAttribute("pagoDirecto", pagoDirecto);
         model.addAttribute("extensionExpirada",
-                extension.getEstado() == EstadoExtensionReserva.EXPIRADA);
+                extension.getEstado() == EstadoExtensionReserva.EXPIRADA
+                        || !extension.getReservaTemporalHasta().isAfter(OffsetDateTime.now()));
         return "cliente/extension-pago";
     }
 
@@ -324,12 +331,15 @@ public class ClienteReservaController {
                                  RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("errorReserva",
-                    "Selecciona un método de pago.");
+                    bindingResult.getAllErrors().get(0).getDefaultMessage());
             return "redirect:/cliente/reservas/extensiones/" + extensionId + "/pago";
         }
         try {
-            ExtensionEstadia extension = reservaService.simularPagoExtension(
-                    authentication.getName(), extensionId, pago.getMetodoPago());
+            ExtensionEstadia extension = reservaService.registrarMetodoPagoExtension(
+                    authentication.getName(), extensionId, pago.getMetodoPago(),
+                    pago.getReferenciaOperacion());
+            redirectAttributes.addFlashAttribute("mensaje",
+                    "Tu solicitud de ampliación se envió a recepción para validar el pago.");
             return "redirect:/cliente/reservas/" + extension.getReserva().getId();
         } catch (IllegalArgumentException | IllegalStateException exception) {
             redirectAttributes.addFlashAttribute("errorReserva", exception.getMessage());

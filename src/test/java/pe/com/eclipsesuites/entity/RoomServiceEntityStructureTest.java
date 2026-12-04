@@ -35,6 +35,14 @@ class RoomServiceEntityStructureTest {
     }
 
     @Test
+    void pedidoRoomServiceDebeExponerMetodoPagoContraentrega() {
+        long camposMetodoPago = Arrays.stream(PedidoRoomService.class.getDeclaredFields())
+                .filter(campo -> "metodoPago".equals(campo.getName()))
+                .count();
+        assertEquals(1, camposMetodoPago);
+    }
+
+    @Test
     void detallePedidoRSShouldUseCompositeKey() {
         assertTrue(DetallePedidoRS.class.isAnnotationPresent(Entity.class));
         IdClass idClass = DetallePedidoRS.class.getAnnotation(IdClass.class);

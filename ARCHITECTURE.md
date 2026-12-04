@@ -40,13 +40,13 @@ flowchart LR
 
 ### Petición típica del asistente
 
-1. `AsistentePageController` sirve `/asistente` con Thymeleaf; el widget flotante se carga en la portada y en `/inicio`.
+1. `AsistentePageController` sirve `/asistente` con Thymeleaf (guía de uso); el widget flotante se carga en la portada, `/inicio` y la propia guía.
 2. El JavaScript pide `GET /api/chatbot/estado` y `GET /api/chatbot/catalogo`; el catálogo se arma desde `Habitacion`, `TipoHabitacion` y `TarifaHabitacion`.
 3. El formulario envía `POST /api/chatbot/mensaje` con `credentials: same-origin` y `X-XSRF-TOKEN`.
 4. `ChatbotController` identifica al usuario por sesión o por la cookie `ECLIPSE_CHAT_SID` (anónima, `HttpOnly`, `SameSite=Lax`, 30 días) y delega en `IChatbotService`.
 5. `ChatbotServiceImpl` aplica el límite de mensajes, clasifica la intención, decide el modo (público, cliente o cliente con respaldo) y arma el contexto con el catálogo real y el resumen de la conversación.
 6. Según la intención, responde con una respuesta predefinida o llama a `GeminiClient`, que hace una petición HTTP a la API de Gemini con `GEMINI_API_KEY`.
-7. Los mensajes se persisten en `conversacion_chatbot` y `mensaje_chatbot`; la derivación a recepción solo actualiza `derivo_a_reserva` y el estado de cola en memoria.
+7. Los mensajes se persisten en `conversacion_chatbot` y `mensaje_chatbot`; si la respuesta menciona suites del catálogo, `ChatContextoBuilder.conEnlacesSuites` agrega enlaces `[Ver …](/catalogo/{codTipo})` que la UI pinta como botón.
 
 ## Capas y paquetes
 
@@ -89,7 +89,7 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | Método | Ruta | Acceso/resultado |
 | --- | --- | --- |
 | `GET` | `/` y `/index.html` | Portada estática pública con la galería de suites en vivo (`GET /api/catalogo`) y CTA hacia `/catalogo`. |
-| `GET` | `/login?tipo=empleado` o `?tipo=cliente` | Formulario público; el parámetro selecciona la identidad a pedir. |
+| `GET` | `/login` (o `?tipo=cliente`) y `?tipo=empleado` | Formulario público; por defecto es el acceso de huésped; el empleado solo con `tipo=empleado`. |
 | `GET` | `/registro` | Formulario público; Thymeleaf incluye los dominios permitidos configurados. |
 | `GET` | `/inicio` | Requiere autenticación; página de suites temáticas. La cabecera enlaza a `/cliente/perfil` con `ROLE_CLIENTE` y a `/empleado/perfil` con los demás roles, más «Inicio» (`/`) y «Catálogo público» (`/catalogo`). |
 | `GET` | `/catalogo` | Público; lista suites con disponibilidad, precio desde y filtros `q`, `fecha`, `hora`, `modalidadId`, `soloDisponibles` y `orden`. |
@@ -107,9 +107,9 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/cliente/reservas/{id}/extensiones/disponibilidad` | Requiere rol `CLIENTE`; consulta en demo la disponibilidad y el precio del intervalo de ampliación. |
 | `GET/POST` | `/cliente/reservas/{id}/extensiones/**` | Requiere rol `CLIENTE`; en demo permite ampliar tras check-in, con duraciones personalizadas cotizadas desde la tarifa de 4 horas. |
 | `POST` | `/cliente/reservas/{id}/cancelar` | Requiere rol `CLIENTE`; permite cancelar una reserva pendiente propia. |
-| `GET` | `/recepcion/reservas` | Requiere rol `RECEPCION` o `ADMIN`; lista pagos pendientes y reservas que esperan check-in. |
-| `POST` | `/recepcion/reservas/check-in` | Requiere rol `RECEPCION` o `ADMIN`; valida el token QR y registra el ingreso. |
-| `POST` | `/recepcion/reservas/{id}/confirmar` y `/cancelar` | Requiere rol `RECEPCION` o `ADMIN`; valida manualmente los pagos del perfil normal o cancela la solicitud. |
+| `GET` | `/recepcion/reservas` | Requiere rol `RECEPCION` o `ADMIN`; se renderiza con el layout `employee-portal` del portal del empleado (sidebar + novedades). Lista pagos pendientes y reservas que esperan check-in; el escáner QR usa la cámara en la misma página. |
+| `POST` | `/recepcion/reservas/check-in` | Requiere rol `RECEPCION` o `ADMIN`; valida el token QR y registra el ingreso. AJAX (`Accept: application/json`) recibe `{ok,mensaje}`. |
+| `POST` | `/recepcion/reservas/{id}/confirmar` y `/cancelar` | Requiere rol `RECEPCION` o `ADMIN`; valida manualmente los pagos del perfil normal o cancela la solicitud; AJAX recibe `{ok,mensaje}`. |
 | `GET` | `/api/auth/csrf` | Público; emite el token CSRF sin caché. |
 | `GET` | `/api/auth/client/disponibilidad` | Público; verifica correo/documento/teléfono y limita consultas por IP. |
 | `POST` | `/api/auth/login` | Login de empleado; CSRF requerido. |
@@ -123,8 +123,8 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/api/auth/client/reservas` | Requiere rol `CLIENTE`; historial de reservas en JSON. |
 | `GET` | `/api/auth/client/reservas/{id}/boleta` | Requiere rol `CLIENTE`; boleta de una reserva propia con subtotal, IGV 18 % y total. |
 | `DELETE` | `/api/auth/client/cuenta` | Requiere rol `CLIENTE` y CSRF; desactiva la cuenta y invalida la sesión. |
-| `POST` | `/api/auth/logout` y `/logout` | Filtros de logout de Spring Security; CSRF requerido. |
-| `GET` | `/asistente` | Público; página con catálogo de suites a la izquierda y chat a la derecha. |
+| `POST` | `/api/auth/logout` y `/logout` | Filtros de logout de Spring Security; CSRF requerido. El logout web redirige a la portada `/`. |
+| `GET` | `/asistente` | Público; guía de uso a pantalla completa; el chat solo está en la burbuja flotante. |
 | `GET` | `/api/chatbot/catalogo` | Público; suites, tarifas y disponibilidad desde la base. |
 | `GET` | `/api/chatbot/estado` | Público; estado de cola, modo, uso y bandera de derivación. |
 | `GET` | `/api/chatbot/historico` | Público; mensajes de la conversación actual. |
@@ -134,8 +134,8 @@ Las cantidades se obtuvieron contando los archivos `.java` presentes, incluidos 
 | `GET` | `/empleado/limpieza`, `/empleado/averias` | Requieren ADMIN/LIMPIEZA; tablero de turnaround y reporte de incidencias. |
 | `GET` | `/empleado/roomservice` | Requiere ADMIN/ROOMSERVICE; comandas y panel de stock. |
 | `GET` | `/empleado/api/habitaciones` | Estado del rack y foto de cada suite para recepción. |
-| `GET/POST` | `/empleado/api/habitaciones/{id}/ocupacion` y `/{id}/reservas/{reservaId}/check-in` | Ocupación por horas y check-in desde el detalle del rack (ADMIN/RECEPCION). |
-| `GET/POST` | `/empleado/api/checkout` y `/checkout/{id}` | Salidas en curso y check-out manual con orden de limpieza. |
+| `GET` | `/empleado/api/habitaciones/{id}/ocupacion` | Ocupación por horas del detalle del rack (ADMIN/RECEPCION). El check-in se valida con QR en `/recepcion/reservas`, no desde el rack. |
+| `GET/POST` | `/empleado/api/checkout` y `/checkout/{id}` | Salidas en curso y check-out manual con orden de limpieza. La página pide confirmación con el modal flotante rojo de `static/js/confirmar-flotante.js`. |
 | `GET/POST` | `/empleado/api/limpieza`, `/limpieza/{id}/iniciar` y `/finalizar` | Órdenes abiertas y transiciones de limpieza. |
 | `GET/POST` | `/empleado/api/averias`, `/{id}/atender` y `/{id}/resolver` | Alta y transiciones de averías, con sincronización del rack. |
 | `GET/PATCH` | `/empleado/api/roomservice/stock` y `/{id}` | Consulta y ajuste de stock; ADMIN/ROOMSERVICE. |
@@ -193,13 +193,13 @@ Las consultas de disponibilidad usan GET, con el valor en la URL. El limitador e
 - Cinco fallos para la misma IP e identidad activan un bloqueo de 3 minutos. El mapa de intentos y el rate limit viven en memoria y se limpian al expirar/reiniciar; no sustituyen un control distribuido.
 - El registro de fallos escribe una referencia hash parcial y la cantidad, no el usuario, IP ni contraseña en texto plano.
 
-### Asistente: modos, límites y derivación
+### Asistente: modos, límites y recomendación de suites
 
-- **Modo público**: visitante sin sesión. 10 mensajes por minuto por IP y 12 por conversación; solo responde intenciones del catálogo (saludo, tarifa, disponibilidad, servicios, política) y ofrece derivar a recepción. Una consulta abierta devuelve una respuesta predefinida que invita a crear una cuenta.
-- **Modo cliente**: sesión `ROLE_CLIENTE`. 30 mensajes por minuto y sin tope por conversación; puede hacer preguntas libres contra Gemini.
+- **Modo público**: visitante sin sesión. 10 mensajes por minuto por IP y 12 por conversación; solo responde intenciones del catálogo (saludo, tarifa, disponibilidad, servicios, política) y dirige al usuario a las suites libres con enlaces Ver al catálogo. Una consulta abierta devuelve una respuesta predefinida que invita a crear una cuenta.
+- **Modo cliente**: sesión `ROLE_CLIENTE`. 30 mensajes por minuto y sin tope por conversación; puede hacer preguntas libres contra Gemini, que recomienda suites con enlaces Ver.
 - **Cliente con respaldo**: si Gemini falla o no hay `GEMINI_API_KEY`, el cliente recibe la respuesta predefinida correspondiente a su intención y la conversación continúa.
-- **Derivación a recepción**: `ColaDerivacionStore` marca la conversación, estima 2 minutos de espera y expira a los 30. Solo cambia `conversacion_chatbot.derivo_a_reserva` y el estado de cola; **no** existe dashboard de recepción conectado, así que no se debe anunciar como flujo de atención terminado.
-- Los contadores de límite y la cola viven en memoria de cada instancia; no son controles distribuidos.
+- **Derivación a recepción (inactiva)**: el asistente ya no deriva ni activa `ColaDerivacionStore`; una petición de «hablar con recepción» se responde aquí con las suites recomendadas y sus enlaces Ver. El contrato JSON conserva `derivado`, `estadoCola` y `minutosRestantes`, pero quedan en `false`/`SIN_COLA`/`0`; `ColaDerivacionStore` sigue existiendo por si se retoma el flujo.
+- Los contadores de límite viven en memoria de cada instancia; no son controles distribuidos.
 
 ## Persistencia y modelo de datos
 
@@ -226,7 +226,7 @@ Clases JPA con `@Entity` y sus tablas actuales:
 | `ReporteAveria` | `reporte_averia` | Incidencia por suite y estado de atención. |
 | `CategoriaProducto` | `categoria_producto` | Categorías de la carta de room service. |
 | `Producto` | `producto` | Productos, precio e inventario. |
-| `PedidoRoomService` | `pedido_room_service` | Cabecera de comanda y estado. |
+| `PedidoRoomService` | `pedido_room_service` | Cabecera de comanda, estado y método de pago contraentrega (`metodoPago`). |
 | `DetallePedidoRS` | `detalle_pedido_rs` | Ítems y precios congelados de la comanda. |
 | `AgendaEvento` | `agenda_evento` | Eventos de la agenda del empleado. |
 | `AgendaNotificacion` | `agenda_notificacion` | Avisos del módulo de agenda. |
@@ -244,12 +244,12 @@ En la carpeta `entity` ya están implementadas las entidades de reservas, limpie
 - `static/index.html`: portada pública `/`; hero, secciones de experiencia y la galería `#suite-gallery` que `landing-suites.js` rellena con suites reales. Los enlaces rotulados "Inicio" apuntan a `/` y los de suites a `/catalogo`.
 - `templates/inicio.html`: página de suites temáticas (`/inicio`, con sesión); la cabecera muestra el nombre real del cliente con icono y enlaza a `/cliente/perfil`, y añade enlaces a `/` y a `/catalogo`.
 - `templates/cliente/perfil.html`: perfil del cliente en dos columnas (panel principal + menú lateral con las cuatro secciones) con modal de boleta.
-- `templates/asistente.html`: página del asistente con catálogo de suites y chat en paralelo.
+- `templates/asistente.html`: guía de uso de `/asistente` a pantalla completa, sin chat embebido.
 - `templates/auth/login.html` y `registro.html`: formularios Thymeleaf.
 - `static/css/home.css`: tema oscuro, paneles, responsive layout, fondo `/img/hotel-eclipse-background.png`, estados de validación y transiciones.
 - `static/css/perfil-cliente.css`: variables del tema del hotel, layout de dos columnas, tarjetas de reserva, formulario y modal de boleta.
-- `static/css/asistente.css` y `static/js/asistente.js`: layout partido, tarjetas del catálogo y flujo de chat de `/asistente`.
-- `static/css/chatbot-widget.css` y `static/js/chatbot-widget.js`: cajón flotante inyectado en la portada y en `/inicio`.
+- `static/css/asistente.css`: estilos de la guía de uso de `/asistente`.
+- `static/css/chatbot-widget.css` y `static/js/chatbot-widget.js`: cajón flotante inyectado en la portada, `/inicio` y la guía.
 - `static/js/perfil-cliente.js`: navegación entre secciones, `PUT` de perfil con CSRF, borrado de cuenta y carga de la boleta.
 - `static/js/landing-sesion.js`: en la portada, pide `GET /api/auth/client/perfil` y sustituye «Iniciar sesión» por el nombre del cliente con enlace al perfil en la cabecera y en el menú flotante.
 - `static/js/landing-suites.js`: en la portada, pide `GET /api/catalogo` y pinta hasta seis tarjetas de suite con imagen, badge de disponibilidad, precio desde y enlace a `/catalogo/{codTipo}`; si la llamada falla muestra un enlace de respaldo al catálogo.
@@ -278,7 +278,7 @@ No añadir secretos a archivos versionados. `application.properties` importa el 
 
 ## Módulos activos y pendientes
 
-El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas, check-in de recepción, check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
+El portal del empleado ya tiene flujo operativo: rack con detalle mensual de ocupación por horas (el check-in se valida con QR en la bandeja «Validar reservas», y el detalle del rack solo enlaza allí), check-out con orden de limpieza, tablero de limpieza, reporte de averías y stock de room service. La carta del huésped (`/menu-suite`) y el panel del empleado (`/empleado/roomservice`) usan templates distintos y comparten la API de comandas; la carta y la creación de pedidos se limitan a una estadía con check-in vigente o a un QR activo, y la página revalida el acceso mientras permanece abierta. Al crear un pedido el huésped elige obligatoriamente método de pago (`EFECTIVO`/`TARJETA`/`YAPE`) solo como indicación y recibe una boleta; el cobro es contraentrega manual fuera del sistema (el empleado cobra al entregar y solo avanza estados). `EmpleadoNotificacionesApiController` expone `GET /api/empleado/novedades` con el feed unificado de reservas, comandas, check-outs, limpiezas y averías; el enlace de check-in abre la habitación y resalta su reserva en el calendario, mientras el de check-out abre una vista rápida con acción solo si la salida sigue pendiente. Lo consume `static/js/empleado-notificaciones.js` en todas las pantallas del portal; cada aviso puede ocultarse con **×** tras confirmar en un modal flotante en rojo (`static/js/confirmar-flotante.js`, compartido con el check-out), guardando los ids en `sessionStorage` para no reacumularlos en el refresco. `GET /api/empleado/notificaciones` sigue perteneciendo a `AgendaEmpleadoController` y no debe mapearse dos veces.
 
 Siguen pendientes o sin uso: `RackController` (reemplazado por `EmpleadoHabitacionesApiController`), `IFacturacionService`/`FacturacionServiceImpl`, `ExtensionTurnoRepository`/`ExtensionRequestDTO`/`ExtensionTurno`, los DTO `RackSuiteResponseDTO` y `LiquidacionResponseDTO`, `CacheConfig`, las utilidades vacías y algunos recursos estáticos/templates marcadores. No anunciar facturación/PDF como terminada sin implementar esos archivos.
 

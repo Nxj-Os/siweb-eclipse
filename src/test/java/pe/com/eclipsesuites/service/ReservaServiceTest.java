@@ -151,6 +151,46 @@ class ReservaServiceTest {
     }
 
     @Test
+    void crearReservaPersonalizadaCalculaPrecioYSalidaDesdeLasCuatroHoras() {
+        Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
+        TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(tipo)
+                .estadoRack("OCUPADA")
+                .build();
+        TarifaHabitacion tarifa = TarifaHabitacion.builder()
+                .id(new TarifaHabitacionPK(3, 5))
+                .precioEstadiaBase(new BigDecimal("80.00"))
+                .vigenciaDesde(FECHA_FUTURA.minusDays(1))
+                .vigenciaHasta(FECHA_FUTURA.plusDays(1))
+                .build();
+        ReservaRequestDTO solicitud = request(3, 27, null, FECHA_FUTURA, 2);
+        solicitud.setDuracionPersonalizada(true);
+        solicitud.setHorasPersonalizadas(5);
+        when(clienteRepository.findByCorreoElectronicoIgnoreCase("ana@example.com"))
+                .thenReturn(Optional.of(cliente));
+        when(tipoHabitacionRepository.findById(3)).thenReturn(Optional.of(tipo));
+        when(modalidadTurnoRepository.findAll()).thenReturn(List.of(modalidad()));
+        when(habitacionRepository.findByIdForUpdate(27)).thenReturn(Optional.of(habitacion));
+        when(tarifaHabitacionRepository.findByIdIdTipoHabitacion(3)).thenReturn(List.of(tarifa));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+        when(reservaEstadiaRepository.save(any(ReservaEstadia.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ReservaEstadia reserva = reservaService.crearReserva("ana@example.com", solicitud);
+
+        assertEquals(new BigDecimal("5"), reserva.getDuracionHoras());
+        assertEquals(FECHA_FUTURA.atTime(23, 0), reserva.getFechaFin());
+        assertEquals(new BigDecimal("100.00"), reserva.getMontoTotal());
+    }
+
+    @Test
     void crearReservaPersonalizadaDeDosHorasConservaDuracionPrecioYSalida() {
         Cliente cliente = Cliente.builder().correoElectronico("ana@example.com").build();
         TipoHabitacion tipo = TipoHabitacion.builder().id(3).capacidadMaxima((short) 2).build();
@@ -196,7 +236,7 @@ class ReservaServiceTest {
                 .id(27)
                 .numHabitacion("509")
                 .tipoHabitacion(TipoHabitacion.builder().id(3).build())
-                .estadoRack("OCUPADA")
+                .estadoRack("OCUPADO")
                 .build();
         ReservaEstadia reserva = ReservaEstadia.builder()
                 .fechaInicio(FECHA_FUTURA.atTime(18, 30))
@@ -224,11 +264,60 @@ class ReservaServiceTest {
                 3, 27, FECHA_FUTURA);
 
         assertEquals(24, calendario.horas().size());
+        assertEquals("DISPONIBLE", calendario.horas().get(0).estado());
+        assertEquals("DISPONIBLE", calendario.horas().get(17).estado());
         assertEquals("OCUPADA", calendario.horas().get(18).estado());
         assertEquals("OCUPADA", calendario.horas().get(19).estado());
         assertEquals("OCUPADA", calendario.horas().get(20).estado());
         assertEquals("OCUPADA", calendario.horas().get(21).estado());
         assertEquals("DISPONIBLE", calendario.horas().get(22).estado());
+    }
+
+    @Test
+    void estadoOcupadoLegadoNoBloqueaDisponibilidadFueraDeLaReserva() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("OCUPADO")
+                .build();
+        when(tipoHabitacionRepository.existsById(3)).thenReturn(true);
+        when(habitacionRepository.findByTipoHabitacionId(3)).thenReturn(List.of(habitacion));
+        when(reservaEstadiaRepository.existeCruceActivo(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                eq(EstadoReserva.PENDIENTE_PAGO), any(OffsetDateTime.class))).thenReturn(false);
+        when(extensionEstadiaRepository.existeCrucePendiente(
+                eq(27), any(LocalDateTime.class), any(LocalDateTime.class), any(),
+                any(OffsetDateTime.class))).thenReturn(false);
+
+        Set<Integer> disponibles = reservaService.listarHabitacionesDisponibles(
+                3, FECHA_FUTURA.atTime(22, 0), FECHA_FUTURA.atTime(23, 0));
+
+        assertTrue(disponibles.contains(27));
+    }
+
+    @Test
+    void limpiezaPendienteBloqueaElCalendarioHastaQueLaHabitacionEsteLista() {
+        Habitacion habitacion = Habitacion.builder()
+                .id(27)
+                .numHabitacion("509")
+                .tipoHabitacion(TipoHabitacion.builder().id(3).build())
+                .estadoRack("LIMPIEZA")
+                .build();
+        when(habitacionRepository.findById(27)).thenReturn(Optional.of(habitacion));
+        when(reservaEstadiaRepository.buscarOcupacionClientePorHabitacion(
+                eq(27), any(), eq(EstadoReserva.PENDIENTE_PAGO),
+                eq(FECHA_FUTURA.atStartOfDay()), eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                any(OffsetDateTime.class))).thenReturn(List.of());
+        when(extensionEstadiaRepository.buscarExtensionesPendientesDeHabitacion(
+                eq(27), eq(FECHA_FUTURA.atStartOfDay()),
+                eq(FECHA_FUTURA.plusDays(1).atStartOfDay()),
+                eq(EstadoExtensionReserva.PENDIENTE_PAGO), any(OffsetDateTime.class)))
+                .thenReturn(List.of());
+
+        HorarioHabitacionResponseDTO calendario = reservaService.consultarHorarioHabitacion(
+                3, 27, FECHA_FUTURA);
+
+        assertEquals("LIMPIEZA", calendario.horas().get(22).estado());
     }
 
     @Test
@@ -773,48 +862,6 @@ class ReservaServiceTest {
         assertThrows(IllegalStateException.class, () -> reservaService.registrarCheckIn("qr-11"));
         assertEquals(EstadoReserva.CONFIRMADA, reserva.getEstadoReserva());
         assertEquals("LIBRE", habitacion.getEstadoRack());
-    }
-
-    @Test
-    void recepcionSoloPuedeRegistrarCheckInDeLaHabitacionDeLaReserva() {
-        Habitacion habitacion = Habitacion.builder().id(27).build();
-        ReservaEstadia pendiente = ReservaEstadia.builder()
-                .id(11L)
-                .habitacion(habitacion)
-                .estadoReserva(EstadoReserva.PENDIENTE_PAGO)
-                .build();
-        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(pendiente));
-
-        assertThrows(IllegalStateException.class,
-                () -> reservaService.registrarCheckInRecepcion(11L, 27));
-        assertThrows(IllegalArgumentException.class,
-                () -> reservaService.registrarCheckInRecepcion(11L, 28));
-    }
-
-    @Test
-    void recepcionRegistraCheckInYActivaLaSuiteCorrecta() {
-        Habitacion habitacion = Habitacion.builder()
-                .id(27)
-                .numHabitacion("401")
-                .estadoRack("LIBRE")
-                .build();
-        ReservaEstadia reserva = ReservaEstadia.builder()
-                .id(11L)
-                .habitacion(habitacion)
-                .estadoReserva(EstadoReserva.CONFIRMADA)
-                .tokenQr("qr-11")
-                .fechaFin(LocalDateTime.now().plusHours(3))
-                .build();
-        when(reservaEstadiaRepository.findById(11L)).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.findByTokenQr("qr-11")).thenReturn(Optional.of(reserva));
-        when(reservaEstadiaRepository.save(reserva)).thenReturn(reserva);
-
-        ReservaEstadia resultado = reservaService.registrarCheckInRecepcion(11L, 27);
-
-        assertSame(reserva, resultado);
-        assertEquals(EstadoReserva.CHECKED_IN, reserva.getEstadoReserva());
-        assertEquals("OCUPADA", habitacion.getEstadoRack());
-        assertEquals("qr-11", habitacion.getTokenQrDinamico());
     }
 
     @Test

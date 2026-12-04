@@ -35,6 +35,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -213,7 +214,32 @@ class EmpleadoNotificacionesApiControllerTest {
         mockMvc.perform(get("/api/empleado/novedades")
                         .with(user("miguel").roles("ROOMSERVICE")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.notificaciones[0].tipo").value("COMANDA"));
+                .andExpect(jsonPath("$.notificaciones.length()").value(1))
+                .andExpect(jsonPath("$.notificaciones[0].tipo").value("COMANDA"))
+                .andExpect(jsonPath("$.resumen.comandasActivas").value(1))
+                .andExpect(jsonPath("$.resumen.reservasNuevas").value(0));
+    }
+
+    @Test
+    void notificaciones_limpiezaSoloVeSalidasYLimpiezas() throws Exception {
+        stubsBase();
+        ReservaEstadia salida = reservaCheckIn();
+        salida.setEstadoReserva(EstadoReserva.CHECKED_OUT);
+        salida.setFechaCheckOut(LocalDateTime.now().minusMinutes(1));
+        when(reservaEstadiaRepository.buscarRecientesConClientePorEstado(
+                eq(EstadoReserva.CHECKED_OUT), any(Pageable.class)))
+                .thenReturn(List.of(salida));
+
+        mockMvc.perform(get("/api/empleado/novedades")
+                        .with(user("elena").roles("LIMPIEZA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notificaciones.length()").value(2))
+                .andExpect(jsonPath("$.notificaciones[0].tipo").value("CHECKOUT"))
+                .andExpect(jsonPath("$.notificaciones[0].enlace")
+                        .value("/empleado/limpieza"))
+                .andExpect(jsonPath("$.notificaciones[1].tipo").value("LIMPIEZA"))
+                .andExpect(jsonPath("$.resumen.limpiezasActivas").value(2))
+                .andExpect(jsonPath("$.resumen.comandasActivas").value(0));
     }
 
     @Test

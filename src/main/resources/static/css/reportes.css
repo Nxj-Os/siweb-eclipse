@@ -273,3 +273,85 @@ footer a {
     font-size: 12px;
     font-weight: 700;
 }
+
+/* La columna de exportación comparte el contenedor de notificaciones del portal. */
+.employee-portal .dash-export {
+    background:#eaf0f5;
+    color:#17283b;
+}
+
+.employee-portal .dash-export > p {
+    margin:7px 0 16px;
+    color:#617287;
+    font-size:11px;
+    line-height:1.55;
+    text-align:left;
+}
+
+.employee-portal .dash-export .dash-export-card {
+    gap:11px;
+    margin:0 0 11px;
+    padding:15px;
+    border:1px solid #dfe6ed;
+    border-left:3px solid #92a7b9;
+    border-radius:13px;
+    background:#fff;
+    box-shadow:0 3px 10px #11293b08;
+    color:#24364a;
+}
+
+.employee-portal .dash-export .notice__heading {
+    display:flex;
+    align-items:center;
+    gap:9px;
+}
+
+.employee-portal .dash-export .notice__heading b {
+    color:#1e3044;
+    font-size:13px;
+    line-height:1.4;
+}
+
+.employee-portal .dash-export .notice-icon {
+    flex:none;
+    width:30px;
+    height:30px;
+    border-radius:9px;
+    background:#edf3f7;
+    color:#45617b;
+}
+
+.employee-portal .dash-export .notice-icon svg {
+    width:17px;
+    height:17px;
+}
+
+.employee-portal .dash-export .notice__detail {
+    margin:0;
+    color:#56677a;
+    font-size:12px;
+    line-height:1.55;
+    text-align:left;
+}
+
+.employee-portal .dash-export label {
+    color:#637386;
+    font-size:12px;
+    font-weight:600;
+}
+
+.employee-portal .dash-export input {
+    color:#24364a;
+}
+
+.employee-portal .dash-export .dash-boton {
+    justify-self:start;
+    margin-top:0;
+    border-radius:10px;
+    text-decoration:none;
+}
+
+.employee-portal .dash-export .dash-boton:hover {
+    background:#e4b900;
+    filter:none;
+}

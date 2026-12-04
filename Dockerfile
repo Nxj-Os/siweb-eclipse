@@ -15,4 +15,4 @@ COPY --from=build --chown=app:app /workspace/target/siweb-eclipse-0.0.1-SNAPSHOT
 
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=America/Lima", "-jar", "/app/app.jar"]

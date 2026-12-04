@@ -22,6 +22,16 @@ public class HomeController {
     @Value("${app.demo-mode:false}")
     private boolean demoMode;
 
+    @GetMapping("/")
+    public String portada() {
+        return "index";
+    }
+
+    @GetMapping("/index.html")
+    public String portadaIndex() {
+        return "redirect:/";
+    }
+
     @GetMapping("/inicio")
     public String inicio(Authentication authentication, Model model) {
         if (authentication == null || !authentication.isAuthenticated()

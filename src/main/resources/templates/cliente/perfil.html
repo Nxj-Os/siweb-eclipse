@@ -14,23 +14,7 @@
 </head>
 <body class="perfil-page">
 
-<header class="perfil-topbar">
-    <a class="perfil-brand" th:href="@{/}" aria-label="Eclipse Suites Hotel, inicio">
-        <span class="brand__seal" aria-hidden="true"><span>E</span><i></i></span>
-        <span class="perfil-brand__text">
-            <span class="brand__name">ECLIPSE</span>
-            <span class="brand__descriptor">SUITES HOTEL</span>
-        </span>
-    </a>
-    <nav class="perfil-topbar__nav">
-        <a th:href="@{/}"><i class="bi bi-house-door"></i> Inicio</a>
-        <a th:href="@{/cliente/reservas}"><i class="bi bi-calendar-check"></i> Mis reservas</a>
-        <form class="perfil-topbar__logout" method="post" th:action="@{/logout}">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <button type="submit"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
-        </form>
-    </nav>
-</header>
+<th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
 
 <main class="perfil-shell">
 
@@ -71,7 +55,7 @@
                 <dl class="perfil-datos">
                     <div><dt>Documento</dt>
                         <dd th:text="${perfil.tipoDocumento + ' ' + perfil.numDocumento}">DNI 12345678</dd></div>
-                    <div><dt>Teléfono</dt><dd th:text="${perfil.telefono}">+51999123456</dd></div>
+                    <div><dt>Teléfono</dt><dd id="telefono-registrado" th:text="${perfil.telefono}">+51999123456</dd></div>
                     <div><dt>Correo</dt><dd th:text="${perfil.correoElectronico}">correo@ejemplo.com</dd></div>
                     <div><dt>Edad</dt><dd th:text="${perfil.edad + ' años'}">30 años</dd></div>
                     <div><dt>País del documento</dt><dd th:text="${perfil.paisEmisionDoc}">PER</dd></div>
@@ -150,27 +134,57 @@
             <!-- ============ CONFIGURAR DATOS ============ -->
             <section class="perfil-panel" id="panel-configurar" data-panel="configurar" hidden>
                 <h2 class="perfil-panel__title">Configurar datos</h2>
-                <p class="perfil-muted">El correo y el documento no se pueden cambiar desde aquí.</p>
+                <p class="perfil-muted">El nombre, apellido, correo y documento no se pueden cambiar desde aquí.</p>
 
                 <form class="perfil-form" id="form-perfil" novalidate>
                     <div class="perfil-campo">
                         <label for="nombre">Nombre</label>
                         <input id="nombre" name="nombre" type="text" required maxlength="100"
-                               th:value="${perfil.nombre}">
+                               th:value="${perfil.nombre}" readonly aria-readonly="true">
                         <span class="perfil-error" data-error-for="nombre"></span>
                     </div>
                     <div class="perfil-campo">
                         <label for="apellido">Apellido</label>
                         <input id="apellido" name="apellido" type="text" required maxlength="100"
-                               th:value="${perfil.apellido}">
+                               th:value="${perfil.apellido}" readonly aria-readonly="true">
                         <span class="perfil-error" data-error-for="apellido"></span>
                     </div>
                     <div class="perfil-campo">
                         <label for="telefono">Teléfono</label>
-                        <input id="telefono" name="telefono" type="tel" required
-                               placeholder="+51999123456" th:value="${perfil.telefono}">
-                        <span class="perfil-hint">Formato internacional, por ejemplo +51999123456</span>
-                        <span class="perfil-error" data-error-for="telefono"></span>
+                        <div class="perfil-telefono-grupo">
+                            <label class="visually-hidden" for="telefonoPrefijo">Prefijo telefónico</label>
+                            <select id="telefonoPrefijo" name="paisTelefono" aria-label="Prefijo telefónico"
+                                    aria-describedby="paisTelefono-feedback" required>
+                                <option value="PE" data-prefijo="+51" th:selected="${paisTelefono == 'PE'}">+51 Perú</option>
+                                <option value="AR" data-prefijo="+54" th:selected="${paisTelefono == 'AR'}">+54 Argentina</option>
+                                <option value="BO" data-prefijo="+591" th:selected="${paisTelefono == 'BO'}">+591 Bolivia</option>
+                                <option value="BR" data-prefijo="+55" th:selected="${paisTelefono == 'BR'}">+55 Brasil</option>
+                                <option value="CA" data-prefijo="+1" th:selected="${paisTelefono == 'CA'}">+1 Canadá</option>
+                                <option value="US" data-prefijo="+1" th:selected="${paisTelefono == 'US'}">+1 Estados Unidos</option>
+                                <option value="CL" data-prefijo="+56" th:selected="${paisTelefono == 'CL'}">+56 Chile</option>
+                                <option value="CO" data-prefijo="+57" th:selected="${paisTelefono == 'CO'}">+57 Colombia</option>
+                                <option value="CR" data-prefijo="+506" th:selected="${paisTelefono == 'CR'}">+506 Costa Rica</option>
+                                <option value="CU" data-prefijo="+53" th:selected="${paisTelefono == 'CU'}">+53 Cuba</option>
+                                <option value="DO" data-prefijo="+1" th:selected="${paisTelefono == 'DO'}">+1 República Dominicana</option>
+                                <option value="EC" data-prefijo="+593" th:selected="${paisTelefono == 'EC'}">+593 Ecuador</option>
+                                <option value="SV" data-prefijo="+503" th:selected="${paisTelefono == 'SV'}">+503 El Salvador</option>
+                                <option value="ES" data-prefijo="+34" th:selected="${paisTelefono == 'ES'}">+34 España</option>
+                                <option value="GT" data-prefijo="+502" th:selected="${paisTelefono == 'GT'}">+502 Guatemala</option>
+                                <option value="HN" data-prefijo="+504" th:selected="${paisTelefono == 'HN'}">+504 Honduras</option>
+                                <option value="MX" data-prefijo="+52" th:selected="${paisTelefono == 'MX'}">+52 México</option>
+                                <option value="NI" data-prefijo="+505" th:selected="${paisTelefono == 'NI'}">+505 Nicaragua</option>
+                                <option value="PA" data-prefijo="+507" th:selected="${paisTelefono == 'PA'}">+507 Panamá</option>
+                                <option value="PY" data-prefijo="+595" th:selected="${paisTelefono == 'PY'}">+595 Paraguay</option>
+                                <option value="UY" data-prefijo="+598" th:selected="${paisTelefono == 'UY'}">+598 Uruguay</option>
+                                <option value="VE" data-prefijo="+58" th:selected="${paisTelefono == 'VE'}">+58 Venezuela</option>
+                            </select>
+                            <input id="telefono" name="telefono" type="tel" required maxlength="20"
+                                   placeholder="999 123 456" autocomplete="tel-national"
+                                   th:value="${perfil.telefono}"
+                                   aria-describedby="telefono-feedback">
+                        </div>
+                        <span class="perfil-error" id="telefono-feedback" data-error-for="telefono"></span>
+                        <span class="perfil-error" id="paisTelefono-feedback" data-error-for="paisTelefono"></span>
                     </div>
                     <div class="perfil-campo">
                         <label for="edad">Edad</label>
@@ -274,5 +288,6 @@
 </div>
 
 <script th:src="@{/js/perfil-cliente.js}"></script>
+<script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

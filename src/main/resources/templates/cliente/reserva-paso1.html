@@ -14,10 +14,7 @@
     <script th:src="@{/js/reservas.js}" defer></script>
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Suites</span></a>
-        <a class="reserva-header__link" th:href="@{/cliente/reservas}">Mis reservas</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
 
     <main class="reserva-shell">
         <p class="reserva-demo-notice" th:if="${demoMode}" role="status">
@@ -245,5 +242,6 @@
             </ul>
         </form>
     </main>
+    <script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

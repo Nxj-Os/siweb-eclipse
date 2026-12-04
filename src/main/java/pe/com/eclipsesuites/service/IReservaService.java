@@ -2,11 +2,13 @@ package pe.com.eclipsesuites.service;
 
 import pe.com.eclipsesuites.dto.request.ReservaRequestDTO;
 import pe.com.eclipsesuites.dto.response.ExtensionDisponibilidadResponseDTO;
+import pe.com.eclipsesuites.dto.response.ExtensionPendienteRecepcionDTO;
 import pe.com.eclipsesuites.dto.response.HorarioHabitacionResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutPendienteResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutDetalleResponseDTO;
 import pe.com.eclipsesuites.dto.response.CheckoutResultadoResponseDTO;
 import pe.com.eclipsesuites.entity.EstadoReserva;
+import pe.com.eclipsesuites.entity.EstadoExtensionReserva;
 import pe.com.eclipsesuites.entity.ExtensionEstadia;
 import pe.com.eclipsesuites.entity.Habitacion;
 import pe.com.eclipsesuites.entity.MetodoPagoReserva;
@@ -59,8 +61,6 @@ public interface IReservaService {
 
     ReservaEstadia registrarCheckIn(String tokenQr);
 
-    ReservaEstadia registrarCheckInRecepcion(Long reservaId, Integer habitacionId);
-
     List<ReservaEstadia> listarReservasPendientesCheckIn();
 
     List<ReservaEstadia> listarReservasEnCurso();
@@ -95,6 +95,14 @@ public interface IReservaService {
 
     Optional<ExtensionEstadia> buscarExtensionCliente(Long extensionId, String correoCliente);
 
-    ExtensionEstadia simularPagoExtension(String correoCliente, Long extensionId,
-                                          MetodoPagoReserva metodoPago);
+    List<ExtensionEstadia> listarExtensionesCliente(Long reservaId, String correoCliente);
+
+    List<ExtensionPendienteRecepcionDTO> listarExtensionesPendientesRecepcion();
+
+    ExtensionEstadia registrarMetodoPagoExtension(String correoCliente, Long extensionId,
+                                                  MetodoPagoReserva metodoPago,
+                                                  String referenciaOperacion);
+
+    ExtensionEstadia actualizarEstadoExtensionRecepcion(Long reservaId, Long extensionId,
+                                                        EstadoExtensionReserva nuevoEstado);
 }

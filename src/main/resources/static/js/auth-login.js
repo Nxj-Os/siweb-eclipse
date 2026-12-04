@@ -8,22 +8,77 @@ let csrfTokenPromise;
 
 function limpiarErrores(form) {
     if (!form) return;
-    form.querySelectorAll(".field-error").forEach((el) => el.remove());
-    form.querySelectorAll(".input-error").forEach((el) => el.classList.remove("input-error"));
+    form.querySelectorAll(".field-error").forEach((el) => {
+        const input = [...form.elements].find((candidate) =>
+            (candidate.getAttribute("aria-describedby") || "").split(/\s+/).includes(el.id));
+        if (input) {
+            const ids = (input.getAttribute("aria-describedby") || "")
+                .split(/\s+/).filter((id) => id && id !== el.id);
+            input.setAttribute("aria-describedby", ids.join(" "));
+        }
+        el.remove();
+    });
+    form.querySelectorAll(".input-error").forEach((el) => {
+        el.classList.remove("input-error");
+        el.removeAttribute("aria-invalid");
+    });
+    form.querySelectorAll(".field-feedback[data-state='error']").forEach((el) => {
+        el.textContent = "";
+        el.removeAttribute("data-state");
+    });
 }
 
 function mostrarErroresPorCampo(form, detalles) {
-    if (!form || !detalles) return;
+    if (!form || !detalles) return 0;
+    const alias = {
+        username: "identity",
+        correoElectronico: "identity",
+        paisTelefono: "telefonoPrefijo",
+        documentoValidoParaTipo: "numDocumento"
+    };
+    let cantidad = 0;
     Object.entries(detalles).forEach(([campo, mensaje]) => {
-        const input = form.querySelector(`[name="${campo}"]`);
-        if (input) {
-            input.classList.add("input-error");
-            const error = document.createElement("small");
-            error.className = "field-error";
-            error.textContent = mensaje;
-            input.insertAdjacentElement("afterend", error);
+        const input = [...form.elements].find((candidate) =>
+            candidate.name === campo || candidate.id === campo)
+            || [...form.elements].find((candidate) =>
+                candidate.name === alias[campo] || candidate.id === alias[campo]);
+        if (!input) return;
+
+        cantidad++;
+        input.classList.add("input-error");
+        input.classList.remove("input-success");
+        input.setAttribute("aria-invalid", "true");
+        const feedback = input.id ? document.getElementById(`${input.id}-feedback`) : null;
+        if (feedback && form.contains(feedback)) {
+            feedback.textContent = mensaje;
+            feedback.dataset.state = "error";
+            return;
         }
+
+        const error = document.createElement("small");
+        error.className = "field-error";
+        error.id = `server-error-${input.id || input.name}`;
+        error.setAttribute("role", "alert");
+        error.textContent = mensaje;
+        const describedBy = new Set((input.getAttribute("aria-describedby") || "")
+            .split(/\s+/).filter(Boolean));
+        describedBy.add(error.id);
+        input.setAttribute("aria-describedby", [...describedBy].join(" "));
+        input.insertAdjacentElement("afterend", error);
     });
+    return cantidad;
+}
+
+function mostrarMensaje(elemento, mensaje, estado) {
+    if (!elemento) return;
+    elemento.textContent = mensaje;
+    elemento.dataset.state = estado || "";
+    elemento.setAttribute("role", estado === "error" ? "alert" : "status");
+    elemento.setAttribute("aria-live", estado === "error" ? "assertive" : "polite");
+}
+
+function borrarMensaje(elemento) {
+    mostrarMensaje(elemento, "", "");
 }
 
 async function sendJson(url, payload) {
@@ -94,55 +149,56 @@ if (loginForm) {
         });
     });
 
+    loginForm.querySelectorAll("input").forEach((input) => {
+        input.addEventListener("input", () => {
+            if (loginMessage?.dataset.state === "error") {
+                limpiarErrores(loginForm);
+                borrarMensaje(loginMessage);
+            }
+        });
+    });
+
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         limpiarErrores(loginForm);
-        loginMessage.textContent = "";
-        loginMessage.dataset.state = "";
+        borrarMensaje(loginMessage);
 
         const formData = new FormData(loginForm);
         const esCliente = document.body.dataset.tipo === "cliente";
         const identity = String(formData.get("identity") || "").trim();
         const password = String(formData.get("password") || "");
+        const errores = {};
 
         if (esCliente) {
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!identity) {
-                loginMessage.textContent = "Ingresa tu correo electrónico.";
-                loginMessage.dataset.state = "error";
-                return;
-            }
-            if (!emailRegex.test(identity)) {
-                loginMessage.textContent = "Ingresa un correo electrónico válido.";
-                loginMessage.dataset.state = "error";
-                return;
+                errores.identity = "Ingresa tu correo electrónico.";
+            } else if (!emailRegex.test(identity)) {
+                errores.identity = "Revisa el formato del correo electrónico.";
             }
         } else {
             if (!identity) {
-                loginMessage.textContent = "Ingresa tu usuario.";
-                loginMessage.dataset.state = "error";
-                return;
-            }
-            if (identity.length < 3) {
-                loginMessage.textContent = "El usuario debe tener al menos 3 caracteres.";
-                loginMessage.dataset.state = "error";
-                return;
+                errores.identity = "Ingresa tu usuario.";
+            } else if (identity.length < 3) {
+                errores.identity = "El usuario debe tener al menos 3 caracteres.";
             }
         }
 
         if (!password) {
-            loginMessage.textContent = "Ingresa tu contraseña.";
-            loginMessage.dataset.state = "error";
-            return;
+            errores.password = "Ingresa tu contraseña.";
+        } else if (password.length < 8) {
+            errores.password = "La contraseña debe tener al menos 8 caracteres.";
         }
-        if (password.length < 8) {
-            loginMessage.textContent = "La contraseña debe tener al menos 8 caracteres.";
-            loginMessage.dataset.state = "error";
+        if (Object.keys(errores).length) {
+            const cantidad = mostrarErroresPorCampo(loginForm, errores);
+            mostrarMensaje(loginMessage,
+                `No se pudo iniciar sesión. Corrige ${cantidad} campo${cantidad === 1 ? "" : "s"} señalado${cantidad === 1 ? "" : "s"}.`,
+                "error");
+            loginForm.querySelector(".input-error")?.focus();
             return;
         }
 
-        loginMessage.textContent = "Verificando acceso...";
-        loginMessage.dataset.state = "pending";
+        mostrarMensaje(loginMessage, "Verificando tus credenciales…", "pending");
         loginSubmit.disabled = true;
         loginSubmit.setAttribute("aria-busy", "true");
         loginSubmit.classList.add("is-loading");
@@ -164,12 +220,24 @@ if (loginForm) {
             redirigirTrasLogin(result.rol);
         } catch (error) {
             if (error.detalles) {
-                mostrarErroresPorCampo(loginForm, error.detalles);
-                loginMessage.textContent = "Corrige los campos marcados.";
-                loginMessage.dataset.state = "error";
+                const cantidad = mostrarErroresPorCampo(loginForm, error.detalles);
+                mostrarMensaje(loginMessage,
+                    `No se pudo iniciar sesión. Corrige ${cantidad} campo${cantidad === 1 ? "" : "s"} indicado${cantidad === 1 ? "" : "s"}.`,
+                    "error");
+                loginForm.querySelector(".input-error")?.focus();
             } else {
-                loginMessage.textContent = error.message || "No fue posible conectar con el servidor.";
-                loginMessage.dataset.state = "error";
+                const mensaje = error.status === 401
+                    ? "El usuario o correo y la contraseña no coinciden. Verifica los datos e inténtalo nuevamente."
+                    : error.status === 403
+                        ? "No se pudo validar la solicitud de acceso. Recarga la página e inténtalo nuevamente."
+                        : error.status === 429
+                            ? error.message || "Demasiados intentos. Espera antes de volver a intentarlo."
+                        : error.status >= 500
+                            ? "El servicio de acceso no está disponible en este momento. Inténtalo más tarde."
+                            : error.status
+                                ? error.message || "No se pudo completar el inicio de sesión."
+                                : "No se pudo conectar con el servicio de acceso. Revisa tu conexión e inténtalo nuevamente.";
+                mostrarMensaje(loginMessage, mensaje, "error");
             }
         } finally {
             loginSubmit.disabled = false;
@@ -236,8 +304,18 @@ if (registerForm) {
     const stepLabel = document.querySelector("#registration-step-label");
     const nextButton = document.querySelector("#register-next");
     const backButton = document.querySelector("#register-back");
+    const dniLookupMessage = document.querySelector("#dni-lookup-message");
     let currentStep = 1;
     let continueAfterAvailability = false;
+    let dniLookupPending = false;
+    let dniLookupSequence = 0;
+    let ultimoDniConsultado = "";
+    let dniLookupTimeout;
+
+    function establecerNombresSoloLectura(bloquear) {
+        registerForm.elements.nombre.readOnly = bloquear;
+        registerForm.elements.apellido.readOnly = bloquear;
+    }
 
     function fieldFeedback(input) {
         return document.getElementById(`${input.id}-feedback`);
@@ -319,6 +397,12 @@ if (registerForm) {
         const analisis = analizarTelefono();
         const regla = analisis.regla;
         const digitos = analisis.nacional;
+        const bruto = registerForm.elements.telefono.value.replace(/\s/g, "");
+
+        if (bruto && !/^\+?\d*$/.test(bruto)) {
+            return { ...analisis, valido: false, incompleto: false,
+                motivo: "El teléfono solo debe contener números; no se permiten letras ni símbolos." };
+        }
 
         if (!digitos) {
             return { ...analisis, valido: false, incompleto: true,
@@ -420,6 +504,10 @@ if (registerForm) {
         const type = registerForm.elements.tipoDocumento.value;
         const input = registerForm.elements.numDocumento;
         const value = input.value.trim().toUpperCase();
+        if (!["DNI", "CE", "PASAPORTE"].includes(type)) {
+            setFieldState(input, "error", "Selecciona un tipo de documento válido.");
+            return false;
+        }
         const valid = type === "DNI"
             ? /^\d{8}$/.test(value)
             : /^[A-Z0-9]{6,20}$/.test(value);
@@ -434,12 +522,74 @@ if (registerForm) {
         return true;
     }
 
+    async function consultarDniAutomaticamente() {
+        const fields = registerForm.elements;
+        if (fields.tipoDocumento.value !== "DNI"
+                || fields.paisEmisionDoc.value !== "PER"
+                || !validateDocument()) {
+            return;
+        }
+
+        const numeroDocumento = fields.numDocumento.value.trim();
+        if (numeroDocumento === ultimoDniConsultado || dniLookupPending) return;
+
+        ultimoDniConsultado = numeroDocumento;
+        dniLookupPending = true;
+        const secuencia = ++dniLookupSequence;
+        mostrarMensaje(dniLookupMessage, "Completando datos desde API Perú…", "pending");
+
+        try {
+            const resultado = await sendJson("/api/auth/client/dni/lookup", {
+                tipoDocumento: fields.tipoDocumento.value,
+                paisEmisionDoc: fields.paisEmisionDoc.value,
+                numeroDocumento
+            });
+            if (secuencia !== dniLookupSequence
+                    || fields.numDocumento.value.trim() !== numeroDocumento
+                    || fields.tipoDocumento.value !== "DNI"
+                    || fields.paisEmisionDoc.value !== "PER") {
+                return;
+            }
+            fields.nombre.value = resultado.nombre;
+            fields.apellido.value = resultado.apellido;
+            establecerNombresSoloLectura(true);
+            validateName(fields.nombre, "El nombre");
+            validateName(fields.apellido, "El apellido");
+            if (fields.password.value) validatePassword();
+            mostrarMensaje(dniLookupMessage,
+                "Nombres y apellidos completados y bloqueados según la consulta del DNI.", "success");
+        } catch (error) {
+            if (secuencia === dniLookupSequence) {
+                mostrarMensaje(dniLookupMessage,
+                    error.message || "No se pudo consultar el DNI. Puedes completar tus datos manualmente.",
+                    "error");
+            }
+        } finally {
+            if (secuencia === dniLookupSequence) {
+                dniLookupPending = false;
+                refreshCreateButton();
+            }
+        }
+    }
+
+    function programarConsultaDni() {
+        clearTimeout(dniLookupTimeout);
+        const fields = registerForm.elements;
+        if (fields.tipoDocumento.value === "DNI"
+                && fields.paisEmisionDoc.value === "PER"
+                && /^\d{8}$/.test(fields.numDocumento.value.trim())) {
+            dniLookupTimeout = setTimeout(() => {
+                void consultarDniAutomaticamente();
+            }, 500);
+        }
+    }
+
     function validateAge() {
         const input = registerForm.elements.edad;
         const age = Number(input.value);
         const valid = input.value !== "" && Number.isInteger(age) && age >= 18 && age <= 120;
         setFieldState(input, valid ? "success" : "error",
-            valid ? "Edad válida." : "Debes ser mayor de 18 años.");
+            valid ? "Edad válida." : "Ingresa una edad entre 18 y 120 años.");
         return valid;
     }
 
@@ -539,8 +689,16 @@ if (registerForm) {
 
     function validateName(input, label) {
         const value = input.value.trim();
-        if (value.length < 2 || !/^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$/.test(value)) {
-            setFieldState(input, "error", `${label} debe tener al menos 2 letras.`);
+        if (!value) {
+            setFieldState(input, "error", `${label} es obligatorio.`);
+            return false;
+        }
+        if (value.length < 2 || value.length > 100) {
+            setFieldState(input, "error", `${label} debe tener entre 2 y 100 caracteres.`);
+            return false;
+        }
+        if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$/.test(value)) {
+            setFieldState(input, "error", `${label} solo admite letras y espacios; quita los números o símbolos.`);
             return false;
         }
         input.value = value;
@@ -598,13 +756,17 @@ if (registerForm) {
         if (["documento", "telefono"].every(
             (field) => availabilityState.get(field) === "available")
                 && validarPasoPersonal()) {
-            registerMessage.textContent = "";
+            borrarMensaje(registerMessage);
             cambiarPaso(2);
             return;
         }
 
-        registerMessage.textContent = "No se pudo validar la disponibilidad. Revisa los campos marcados.";
-        registerMessage.dataset.state = "error";
+        const cantidad = registerForm.querySelectorAll('[data-step="1"] .input-error').length;
+        mostrarMensaje(registerMessage,
+            cantidad
+                ? `No se pudo validar la disponibilidad. Corrige ${cantidad} campo${cantidad === 1 ? "" : "s"} señalado${cantidad === 1 ? "" : "s"}.`
+                : "No se pudo confirmar la disponibilidad del documento o teléfono. Vuelve a intentarlo.",
+            "error");
     }
 
     function cambiarPaso(step) {
@@ -647,9 +809,13 @@ if (registerForm) {
         const documentoValido = validateDocument();
         const telefonoValido = validatePhone(true);
         const edadValida = validateAge();
+        const paisInput = registerForm.elements.paisEmisionDoc;
+        const paisValido = /^[A-Z]{3}$/.test(paisInput.value);
+        setFieldState(paisInput, paisValido ? "" : "error",
+            paisValido ? "" : "Selecciona el país que emitió tu documento.");
         const privacidadValida = validatePrivacyConsent();
         return nombreValido && apellidoValido && documentoValido && telefonoValido
-            && edadValida && privacidadValida;
+            && edadValida && paisValido && privacidadValida;
     }
 
     function validarPasoCredenciales() {
@@ -721,21 +887,43 @@ if (registerForm) {
     registerForm.elements.numDocumento.addEventListener("input", () => {
         clearTimeout(pendingChecks.get("documento"));
         actualizarEstadoDisponible("documento");
-        validateDocument();
+        establecerNombresSoloLectura(false);
+        ultimoDniConsultado = "";
+        dniLookupSequence++;
+        dniLookupPending = false;
+        borrarMensaje(dniLookupMessage);
+        const documentoValido = validateDocument();
+        if (documentoValido) programarConsultaDni();
         if (registerForm.elements.password.value) validatePassword();
     });
     registerForm.elements.numDocumento.addEventListener("blur", () => {
+        clearTimeout(dniLookupTimeout);
         if (validateDocument()) {
             validateAvailability(registerForm.elements.numDocumento, "documento",
                 registerForm.elements.numDocumento.value.trim().toUpperCase(),
                 registerForm.elements.tipoDocumento.value);
         }
+        void consultarDniAutomaticamente();
     });
     registerForm.elements.tipoDocumento.addEventListener("change", () => {
         clearTimeout(pendingChecks.get("documento"));
         actualizarEstadoDisponible("documento");
-        validateDocument();
+        establecerNombresSoloLectura(false);
+        ultimoDniConsultado = "";
+        dniLookupSequence++;
+        dniLookupPending = false;
+        clearTimeout(dniLookupTimeout);
+        if (validateDocument()) programarConsultaDni();
     });
+    registerForm.elements.paisEmisionDoc.addEventListener("change", () => {
+        establecerNombresSoloLectura(false);
+        ultimoDniConsultado = "";
+        dniLookupSequence++;
+        dniLookupPending = false;
+        clearTimeout(dniLookupTimeout);
+        programarConsultaDni();
+    });
+
     registerForm.elements.telefono.addEventListener("input", () => {
         clearTimeout(pendingChecks.get("telefono"));
         actualizarEstadoDisponible("telefono");
@@ -777,8 +965,12 @@ if (registerForm) {
         validatePasswordConfirmation();
         refreshCreateButton();
     });
-    registerForm.addEventListener("input", refreshCreateButton);
-    registerForm.addEventListener("change", refreshCreateButton);
+    function alEditarRegistro() {
+        if (registerMessage.dataset.state === "error") borrarMensaje(registerMessage);
+        refreshCreateButton();
+    }
+    registerForm.addEventListener("input", alEditarRegistro);
+    registerForm.addEventListener("change", alEditarRegistro);
     registerForm.querySelectorAll("[data-toggle-password]").forEach((button) => {
         button.addEventListener("click", () => {
             const input = registerForm.elements[button.dataset.togglePassword];
@@ -793,8 +985,10 @@ if (registerForm) {
     nextButton.addEventListener("click", () => {
         limpiarErrores(registerForm);
         if (!validarPasoPersonal()) {
-            registerMessage.textContent = "Revisa los datos personales y corrige el primer campo marcado.";
-            registerMessage.dataset.state = "error";
+            const cantidad = registerForm.querySelectorAll('[data-step="1"] .input-error').length;
+            mostrarMensaje(registerMessage,
+                `No puedes continuar todavía. Corrige ${cantidad} campo${cantidad === 1 ? "" : "s"} señalado${cantidad === 1 ? "" : "s"} en datos personales.`,
+                "error");
             registerForm.querySelector('[data-step="1"] .input-error')?.focus();
             return;
         }
@@ -811,16 +1005,17 @@ if (registerForm) {
                 validateAvailability(registerForm.elements.telefono, "telefono", normalizedPhone(),
                     null, phoneRegion());
             }
-            registerMessage.textContent = "Comprobando que el documento y teléfono estén disponibles. Continúa cuando termine la consulta.";
-            registerMessage.dataset.state = "pending";
+            mostrarMensaje(registerMessage,
+                "Comprobando si el documento y el teléfono están disponibles…",
+                "pending");
             return;
         }
-        registerMessage.textContent = "";
+        borrarMensaje(registerMessage);
         cambiarPaso(2);
     });
 
     backButton.addEventListener("click", () => {
-        registerMessage.textContent = "";
+        borrarMensaje(registerMessage);
         cambiarPaso(1);
     });
 
@@ -828,19 +1023,24 @@ if (registerForm) {
         event.preventDefault();
         if (currentStep !== 2) return;
         limpiarErrores(registerForm);
-        registerMessage.textContent = "";
+        borrarMensaje(registerMessage);
         if (!validarPasoPersonal() || !validarPasoCredenciales()) {
-            registerMessage.textContent = "Revisa los campos marcados y corrige el primer error.";
-            registerMessage.dataset.state = "error";
-            registerForm.querySelector(".input-error")?.focus();
+            const stepUnoTieneError = registerForm.querySelector('[data-step="1"] .input-error');
+            const stepDosTieneError = registerForm.querySelector('[data-step="2"] .input-error');
+            const primerPaso = stepUnoTieneError ? 1 : 2;
+            const cantidad = registerForm.querySelectorAll(".input-error").length;
+            mostrarMensaje(registerMessage,
+                `No se pudo crear la cuenta. Corrige ${cantidad} campo${cantidad === 1 ? "" : "s"} indicado${cantidad === 1 ? "" : "s"} en los pasos del registro.`,
+                "error");
+            cambiarPaso(primerPaso);
+            (primerPaso === 1 ? stepUnoTieneError : stepDosTieneError)?.focus();
             return;
         }
         if (registerSubmit.disabled) return;
 
         const formData = new FormData(registerForm);
         const correo = String(formData.get("correoElectronico") || "").trim().toLowerCase();
-        registerMessage.textContent = "Creando tu cuenta...";
-        registerMessage.dataset.state = "pending";
+        mostrarMensaje(registerMessage, "Creando tu cuenta…", "pending");
         registerSubmit.disabled = true;
         registerSubmit.setAttribute("aria-busy", "true");
         backButton.disabled = true;
@@ -858,19 +1058,33 @@ if (registerForm) {
             const payload = Object.fromEntries(formData);
             payload.aceptaPoliticaPrivacidad = true;
             const result = await sendJson("/api/auth/client/register", payload);
-            registerMessage.textContent = "Cuenta creada. Iniciando sesión...";
-            registerMessage.dataset.state = "success";
+            mostrarMensaje(registerMessage, "Cuenta creada. Iniciando sesión…", "success");
             registerForm.reset();
             redirigirTrasLogin(result.rol);
         } catch (error) {
             if (error.detalles) {
-                registerMessage.textContent = "Corrige los campos marcados.";
-                registerMessage.dataset.state = "error";
-                mostrarErroresPorCampo(registerForm, error.detalles);
-                cambiarPaso(2);
+                const cantidad = mostrarErroresPorCampo(registerForm, error.detalles);
+                const camposPasoUno = new Set([
+                    "nombre", "apellido", "tipoDocumento", "numDocumento",
+                    "paisEmisionDoc", "edad", "telefono", "paisTelefono",
+                    "aceptaPoliticaPrivacidad"
+                ]);
+                const pasoConError = Object.keys(error.detalles)
+                    .some((campo) => camposPasoUno.has(campo)) ? 1 : 2;
+                mostrarMensaje(registerMessage,
+                    cantidad
+                        ? `El servidor encontró ${cantidad} dato${cantidad === 1 ? "" : "s"} que debes corregir.`
+                        : "El servidor rechazó algunos datos. Revisa la información e inténtalo nuevamente.",
+                    "error");
+                cambiarPaso(pasoConError);
+                registerForm.querySelector(`[data-step="${pasoConError}"] .input-error`)?.focus();
             } else {
-                registerMessage.textContent = error.message || "No fue posible crear la cuenta.";
-                registerMessage.dataset.state = "error";
+                const mensaje = error.status >= 500
+                    ? "El servicio de registro no está disponible en este momento. Inténtalo más tarde."
+                    : error.status
+                        ? error.message || "No fue posible crear la cuenta. Revisa los datos e inténtalo nuevamente."
+                        : "No se pudo conectar con el servicio de registro. Revisa tu conexión e inténtalo nuevamente.";
+                mostrarMensaje(registerMessage, mensaje, "error");
             }
         } finally {
             backButton.disabled = false;

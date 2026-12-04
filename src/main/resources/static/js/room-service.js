@@ -34,6 +34,8 @@
         consulta: "",
         codigoPedido: null,
         estadoPedido: null,
+        pedidoActual: null,
+        metodoPago: null,
         temporizador: null,
         temporizadorAcceso: null,
         suiteEntrega: null
@@ -397,7 +399,7 @@
             vacio.innerHTML = "Tu pedido está vacío.<br>Agrega productos de la carta.";
             lista.appendChild(vacio);
             porId("carrito-totales").hidden = true;
-            porId("btn-solicitar").disabled = true;
+            actualizarBotonSolicitar();
             return;
         }
 
@@ -445,13 +447,86 @@
 
         porId("carrito-monto").textContent = formatoSoles(montoDelCarrito());
         porId("carrito-totales").hidden = false;
-        porId("btn-solicitar").disabled = false;
+        actualizarBotonSolicitar();
+    }
+
+    function metodoPagoSeleccionado() {
+        const marcado = document.querySelector('input[name="metodo-pago"]:checked');
+        return marcado ? marcado.value : null;
+    }
+
+    function actualizarBotonSolicitar() {
+        const boton = porId("btn-solicitar");
+        boton.disabled = estado.carrito.size === 0 || !metodoPagoSeleccionado();
+    }
+
+    // ------------------------------------------------------ boleta
+
+    function formatearFechaBoleta(iso) {
+        if (!iso) {
+            return "—";
+        }
+        const fecha = new Date(iso);
+        if (Number.isNaN(fecha.getTime())) {
+            return "—";
+        }
+        return fecha.toLocaleString("es-PE", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    function mostrarBoleta(pedido) {
+        if (!pedido) {
+            return;
+        }
+        estado.pedidoActual = pedido;
+        porId("boleta-codigo").textContent = pedido.codigo || "—";
+        porId("boleta-fecha").textContent = formatearFechaBoleta(pedido.fHPedido);
+        porId("boleta-suite").textContent = pedido.numHabitacion
+            ? "Suite " + pedido.numHabitacion
+            : "—";
+        porId("boleta-metodo").textContent = pedido.metodoPagoEtiqueta
+            || pedido.metodoPago
+            || "—";
+
+        const cuerpo = porId("boleta-items");
+        cuerpo.replaceChildren();
+        (pedido.items || []).forEach((item) => {
+            const fila = document.createElement("tr");
+            const nombre = document.createElement("td");
+            nombre.textContent = item.nombre || "—";
+            const cantidad = document.createElement("td");
+            cantidad.textContent = String(item.cantidad != null ? item.cantidad : "—");
+            const subtotal = document.createElement("td");
+            subtotal.textContent = formatoSoles(item.subtotal);
+            fila.appendChild(nombre);
+            fila.appendChild(cantidad);
+            fila.appendChild(subtotal);
+            cuerpo.appendChild(fila);
+        });
+
+        porId("boleta-total").textContent = formatoSoles(pedido.montoTotal);
+        porId("boleta-overlay").hidden = false;
+        porId("boleta-cerrar").focus();
+    }
+
+    function ocultarBoleta() {
+        porId("boleta-overlay").hidden = true;
     }
 
     // -------------------------------------------------- enviar pedido
 
     async function enviarPedido() {
         if (estado.carrito.size === 0) {
+            return;
+        }
+        const metodo = metodoPagoSeleccionado();
+        if (!metodo) {
+            mostrarAviso("Elige cómo pagarás al recibir: Yape, efectivo o tarjeta.");
             return;
         }
         const boton = porId("btn-solicitar");
@@ -469,15 +544,18 @@
                 cuerpo: {
                     token: token || undefined,
                     numHabitacion: estado.suiteEntrega || undefined,
+                    metodoPago: metodo,
                     items: items
                 }
             });
             estado.codigoPedido = pedido.codigo;
             estado.estadoPedido = pedido.estado;
+            estado.metodoPago = pedido.metodoPago || metodo;
             estado.carrito.clear();
             renderCarrito();
             renderProductos();
             mostrarEstadoPedido(pedido, true);
+            mostrarBoleta(pedido);
             mostrarAviso("Pedido " + pedido.codigo + " enviado. ¡Buen provecho!", true);
         } catch (error) {
             if (error.status === 403) {
@@ -509,7 +587,7 @@
             mostrarAviso(error.message);
         } finally {
             boton.textContent = "Solicitar pedido";
-            boton.disabled = estado.carrito.size === 0;
+            actualizarBotonSolicitar();
         }
     }
 
@@ -519,6 +597,10 @@
         window.clearInterval(estado.temporizador);
         estado.codigoPedido = pedido.codigo;
         estado.estadoPedido = pedido.estado;
+        estado.pedidoActual = pedido;
+        if (pedido.metodoPago) {
+            estado.metodoPago = pedido.metodoPago;
+        }
 
         porId("modo-carrito").hidden = true;
         porId("modo-estado").hidden = false;
@@ -544,14 +626,23 @@
         porId("estado-monto").textContent = formatoSoles(pedido.montoTotal);
         porId("estado-codigo").textContent = pedido.codigo;
 
+        const bloquePago = porId("estado-pago");
+        const etiquetaMetodo = pedido.metodoPagoEtiqueta || pedido.metodoPago;
+        if (etiquetaMetodo) {
+            porId("estado-metodo").textContent = etiquetaMetodo;
+            bloquePago.hidden = false;
+        } else {
+            bloquePago.hidden = true;
+        }
+
         const aviso = porId("estado-aviso");
         if (pedido.estado === "ENTREGADO") {
             aviso.innerHTML =
-                '<i class="bi bi-check2-circle" aria-hidden="true"></i> Pedido entregado. ¡Gracias!';
+                '<i class="bi bi-check2-circle" aria-hidden="true"></i> Pedido entregado. Paga al recibir. ¡Gracias!';
             window.clearInterval(estado.temporizador);
         } else {
             aviso.innerHTML =
-                '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualizamos el estado automáticamente.';
+                '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualizamos el estado automáticamente. Pagas al recibir.';
         }
 
         if (reiniciar && pedido.estado !== "ENTREGADO") {
@@ -577,6 +668,8 @@
             );
             if (pedido.estado !== estado.estadoPedido) {
                 mostrarEstadoPedido(pedido, true);
+            } else {
+                estado.pedidoActual = pedido;
             }
         } catch (error) {
             if (error.status === 403) {
@@ -592,6 +685,8 @@
         window.clearInterval(estado.temporizador);
         estado.codigoPedido = null;
         estado.estadoPedido = null;
+        estado.pedidoActual = null;
+        estado.metodoPago = null;
         porId("modo-estado").hidden = true;
         porId("modo-carrito").hidden = false;
         renderCarrito();
@@ -610,8 +705,29 @@
             }, 250);
         });
 
+        document.querySelectorAll('input[name="metodo-pago"]').forEach((radio) => {
+            radio.addEventListener("change", actualizarBotonSolicitar);
+        });
+
         porId("btn-solicitar").addEventListener("click", enviarPedido);
         porId("btn-otro").addEventListener("click", volverALaCarta);
+        porId("btn-boleta").addEventListener("click", () => {
+            if (estado.pedidoActual) {
+                mostrarBoleta(estado.pedidoActual);
+            }
+        });
+        porId("boleta-cerrar").addEventListener("click", ocultarBoleta);
+        porId("boleta-listo").addEventListener("click", ocultarBoleta);
+        porId("boleta-overlay").addEventListener("click", (evento) => {
+            if (evento.target === porId("boleta-overlay")) {
+                ocultarBoleta();
+            }
+        });
+        document.addEventListener("keydown", (evento) => {
+            if (evento.key === "Escape" && !porId("boleta-overlay").hidden) {
+                ocultarBoleta();
+            }
+        });
     }
 
     async function iniciar() {

@@ -7,6 +7,8 @@ import pe.com.eclipsesuites.dto.response.HabitacionCardDTO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -28,18 +30,14 @@ public class RespuestasPredefinidas {
             Crea tu cuenta en /registro y podrás hablar con el asistente sin límites.
             Mientras tanto, elige una de las opciones de abajo.""";
 
-    static final String DERIVACION = """
-            Te derivamos con recepción.
-            Un colaborador te responderá en breve.""";
+    static final String SIN_TARIFAS = "Aún no tenemos tarifas publicadas. Revisa el catálogo "
+            + "de suites y vuelve a preguntar más tarde.";
 
-    static final String SIN_TARIFAS = "Aún no tenemos tarifas publicadas. Te derivamos con "
-            + "recepción para que te cotice.";
-
-    static final String SIN_DISPONIBILIDAD = "Hoy no tenemos suites libres. ¿Quieres que te "
-            + "derivemos con recepción para buscar fechas alternativas?";
+    static final String SIN_DISPONIBILIDAD = "Hoy no tenemos suites libres. Puedes ver todas "
+            + "las opciones en el catálogo: [Ver catálogo](/catalogo)";
 
     static final String FALLBACK_CLIENTE = "No pude preparar una respuesta para esa consulta. "
-            + "Puedes reformularla o pedir que te derive con recepción.";
+            + "Puedes reformularla o preguntar por tarifas, disponibilidad o suites.";
 
     private static final List<String> SERVICIOS = List.of(
             "Recepción y seguridad 24 horas",
@@ -55,13 +53,13 @@ public class RespuestasPredefinidas {
             "Se solicita documento de identidad al llegar.",
             "Menores de edad deben estar acompañados por un adulto.",
             "No se permite fumar dentro de las suites.",
-            "Mascotas consultadas con recepción antes de reservar.",
-            "Cancelaciones: consulta las condiciones con recepción para tu fecha.");
+            "Mascotas: consulta antes de reservar.",
+            "Cancelaciones: consulta las condiciones para tu fecha.");
 
     private static final List<String> UBICACION = List.of(
             "Recepción atiende las 24 horas.",
             "Check-in desde las 14:00 y check-out hasta las 12:00.",
-            "Para direcciones, traslados o datos de contacto exactos, te derivamos con recepción.");
+            "Consulta el detalle de cada suite en el catálogo.");
 
     private final ChatContextoBuilder contextoBuilder;
 
@@ -78,14 +76,30 @@ public class RespuestasPredefinidas {
             case SERVICIOS -> "Estos son nuestros servicios:\n" + enumerar(SERVICIOS);
             case UBICACION -> "Sobre tu estadía:\n" + enumerar(UBICACION);
             case POLITICAS -> "Políticas de estadía:\n" + enumerar(POLITICAS);
-            case RESERVA -> "Puedo preparar tu solicitud, pero la reserva la confirma "
-                    + "recepción. Te derivamos con recepción y un colaborador te contactará "
-                    + "con las fechas y la suite que buscas.";
-            case DERIVAR_RECEPCION -> DERIVACION;
+            case RESERVA -> suitesRecomendadas("Para reservar, elige una suite disponible "
+                    + "y continúa desde su ficha:");
+            case DERIVAR_RECEPCION -> suitesRecomendadas(
+                    "Mientras tanto, te recomiendo estas suites:");
             case DESPEDIDA -> "¡Que tengas una buena estancia! Cuando quieras sigo aquí "
                     + "para ayudarte con tarifas o disponibilidad.";
             case OTRO -> CTA_REGISTRO;
         };
+    }
+
+    /**
+     * Ofrece las suites libres agrupadas por tipo, cada una con su estado
+     * «está libre» y un botón Ver que lleva al detalle de la suite.
+     */
+    @Transactional(readOnly = true)
+    public String suitesRecomendadas(String introduccion) {
+        CatalogoChatbotResponseDTO catalogo = contextoBuilder.catalogo();
+        List<HabitacionCardDTO> libres = catalogo.habitaciones().stream()
+                .filter(HabitacionCardDTO::disponible)
+                .toList();
+        if (libres.isEmpty()) {
+            return SIN_DISPONIBILIDAD;
+        }
+        return listadoSuitesLibres(libres, introduccion);
     }
 
     @Transactional(readOnly = true)
@@ -100,7 +114,7 @@ public class RespuestasPredefinidas {
                 .collect(Collectors.joining("\n"));
         return "Tarifas de referencia por suite:\n" + listado
                 + "\n\nEl precio final depende de la modalidad y las fechas. "
-                + "¿Te derivo con recepción para confirmar?";
+                + "Pregunta por la disponibilidad si ya te interesa alguna suite.";
     }
 
     @Transactional(readOnly = true)
@@ -112,13 +126,50 @@ public class RespuestasPredefinidas {
         if (libres.isEmpty()) {
             return SIN_DISPONIBILIDAD;
         }
-        String listado = libres.stream()
-                .map(card -> "- " + card.numHabitacion() + " (" + card.nombreTematico()
-                        + ", piso " + card.piso() + ")")
-                .collect(Collectors.joining("\n"));
-        return "Tenemos " + libres.size() + " de " + catalogo.total()
-                + " suites disponibles ahora mismo:\n" + listado
-                + "\n\n¿Te derivo con recepción para apartar alguna?";
+        return listadoSuitesLibres(libres,
+                "Tenemos " + libres.size() + " de " + catalogo.total()
+                        + " suites disponibles ahora mismo:");
+    }
+
+    /**
+     * Agrupa las suites libres por tipo y agrega a cada línea el botón Ver
+     * hacia el detalle de la suite (`/catalogo/{codTipo}`).
+     */
+    private static String listadoSuitesLibres(List<HabitacionCardDTO> libres,
+                                              String introduccion) {
+        Map<String, String> nombres = new LinkedHashMap<>();
+        Map<String, List<String>> numeros = new LinkedHashMap<>();
+        List<HabitacionCardDTO> sinCodigo = new ArrayList<>();
+        for (HabitacionCardDTO card : libres) {
+            if (card.codTipo() == null || card.codTipo().isBlank()) {
+                sinCodigo.add(card);
+                continue;
+            }
+            nombres.putIfAbsent(card.codTipo(),
+                    card.nombreTematico() == null ? card.codTipo() : card.nombreTematico());
+            numeros.computeIfAbsent(card.codTipo(), clave -> new ArrayList<>())
+                    .add(card.numHabitacion());
+        }
+        StringBuilder texto = new StringBuilder(introduccion).append("\n");
+        numeros.forEach((cod, nums) -> {
+            String nombre = nombres.get(cod);
+            texto.append("- ").append(nombre).append(": ")
+                    .append(nums.size())
+                    .append(nums.size() == 1 ? " habitación libre" : " habitaciones libres")
+                    .append(" — está libre [Ver ").append(nombre)
+                    .append("](/catalogo/").append(cod).append(")\n");
+        });
+        for (HabitacionCardDTO card : sinCodigo) {
+            texto.append("- ").append(card.numHabitacion()).append(" (")
+                    .append(card.nombreTematico() == null ? "suite" : card.nombreTematico())
+                    .append(", piso ").append(card.piso()).append(") — está libre\n");
+        }
+        if (sinCodigo.size() == libres.size()) {
+            texto.append("\n[Ver catálogo](/catalogo)");
+        } else {
+            texto.append("\nPulsa Ver para ver el detalle de cada suite.");
+        }
+        return texto.toString();
     }
 
     /**
@@ -135,12 +186,12 @@ public class RespuestasPredefinidas {
 
     static List<String> sugerenciasDe(Intencion intencion) {
         return switch (intencion) {
-            case SALUDO -> List.of("¿Cuánto cuesta una suite?",
-                    "¿Qué suites están disponibles?", "Quiero hablar con recepción");
-            case TARIFA, DISPONIBILIDAD -> List.of("¿Qué suites están disponibles?",
-                    "¿Qué servicios incluyen?", "Quiero hablar con recepción");
-            case SERVICIOS, UBICACION, POLITICAS -> List.of("¿Cuánto cuesta una suite?",
-                    "¿Qué suites están disponibles?", "Quiero hablar con recepción");
+            case SALUDO, SERVICIOS, UBICACION, POLITICAS ->
+                    List.of("¿Cuánto cuesta una suite?",
+                            "¿Qué suites están disponibles?", "¿Cuál es el horario de check-in?");
+            case TARIFA, DISPONIBILIDAD ->
+                    List.of("¿Qué suites están disponibles?",
+                            "¿Qué servicios incluyen?", "¿Cuál es el horario de check-in?");
             default -> ChatContextoBuilder.sugerenciasIniciales();
         };
     }

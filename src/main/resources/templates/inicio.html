@@ -13,31 +13,12 @@
     <link rel="stylesheet" th:href="@{/css/inicio-catalogo.css}">
 </head>
 <body class="inicio-page">
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <header class="inicio-header">
         <div class="inicio-header__titles">
             <h1 class="inicio-header__title">Suites temáticas</h1>
             <p class="inicio-header__subtitle">Elige tu próxima habitación para reservar</p>
         </div>
-        <a class="inicio-header__user" th:if="${esCliente}" th:href="@{/cliente/perfil}"
-           aria-label="Perfil de usuario">
-            <span class="inicio-header__user-icon">
-                <i class="bi bi-person"></i>
-            </span>
-            <span th:text="${perfilCliente != null ? perfilCliente.nombreCompleto : 'Mi perfil'}">Usuario</span>
-        </a>
-        <a class="inicio-header__user" th:unless="${esCliente}" th:href="@{/empleado/perfil}"
-           aria-label="Mi cuenta">
-            <span class="inicio-header__user-icon">
-                <i class="bi bi-person"></i>
-            </span>
-            <span>Mi cuenta</span>
-        </a>
-        <a class="inicio-header__reservation-link" th:href="@{/}">
-            <i class="bi bi-house-door"></i> Inicio
-        </a>
-        <a class="inicio-header__reservation-link" th:href="@{/catalogo}">Catálogo público</a>
-        <a class="inicio-header__reservation-link" sec:authorize="hasAnyRole('RECEPCION', 'ADMIN')"
-           th:href="@{/recepcion/reservas}">Validar reservas</a>
     </header>
 
     <main class="inicio-main">
@@ -119,33 +100,6 @@
             <p>© 2026 Hotel Eclipse Suites. Todos los derechos reservados.</p>
         </footer>
     </main>
-
-    <nav class="bottom-nav" aria-label="Navegación inferior">
-        <a class="bottom-nav__item bottom-nav__item--active" th:href="@{/inicio}" aria-current="page">
-            <span class="bottom-nav__icon">
-                <i class="bi bi-house-door"></i>
-            </span>
-            <span>Inicio</span>
-        </a>
-        <a class="bottom-nav__item" th:href="@{/cliente/reservas}">
-            <span class="bottom-nav__icon">
-                <i class="bi bi-calendar-check"></i>
-            </span>
-            <span>Reserva</span>
-        </a>
-        <a class="bottom-nav__item" th:href="@{/menu-suite}">
-            <span class="bottom-nav__icon">
-                <i class="bi bi-bell"></i>
-            </span>
-            <span>Servicio</span>
-        </a>
-        <a class="bottom-nav__item" href="#">
-            <span class="bottom-nav__icon">
-                <i class="bi bi-question-circle"></i>
-            </span>
-            <span>Ayuda</span>
-        </a>
-    </nav>
 
     <script th:src="@{/js/suite-prices.js}" defer></script>
     <script th:src="@{/js/inicio-catalogo.js}" defer></script>

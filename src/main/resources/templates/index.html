@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071514">
+    <meta name="description" content="Descubre un espacio creado para desconectar y vivir una experiencia diferente en Eclipse Suites Hotel.">
+    <title>Hotel Eclipse | Bienvenido a nuestro mundo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" th:href="@{/css/home.css}">
+</head>
+<body class="welcome-page">
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
+    <main>
+        <section id="inicio" class="welcome welcome--landing" aria-labelledby="welcome-title">
+            <div class="welcome__photo" role="img" aria-label="Espacios exclusivos de Eclipse Suites Hotel"></div>
+            <div class="welcome__shade"></div>
+
+            <div class="landing-hero">
+                <p class="landing-eyebrow"><span></span> Tu próxima historia comienza aquí</p>
+                <h1 id="welcome-title">Bienvenido<br>a nuestro <em>mundo</em></h1>
+                <p class="landing-hero__intro">Un refugio pensado para desconectar, sorprenderte y disfrutar cada momento a tu manera.</p>
+                <div class="landing-hero__actions">
+                    <a class="landing-button" th:href="@{/catalogo}">Ver suites y reservar <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+                    <a class="landing-text-link" href="#experiencia">Conoce la experiencia</a>
+                </div>
+            </div>
+
+            <p class="landing-scroll" aria-hidden="true"><span></span> Desliza para descubrir</p>
+        </section>
+
+        <section id="experiencia" class="experience-section" aria-labelledby="experience-title">
+            <div class="experience-section__copy">
+                <p class="landing-eyebrow landing-eyebrow--dark"><span></span> Eclipse Suites Hotel</p>
+                <h2 id="experience-title">Un espacio para<br><em>sentir algo distinto.</em></h2>
+                <p>Cada detalle está pensado para que tu estadía se convierta en una experiencia para recordar. Encuentra tu suite ideal y déjate llevar.</p>
+                <a class="experience-link" th:href="@{/catalogo}">Explorar suites <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <aside class="experience-note">
+                <article class="experience-note__item">
+                    <span class="experience-note__number">01</span>
+                    <div>
+                        <h3>Privacidad y discreción</h3>
+                        <p>Un ambiente reservado para que disfrutes tu momento con tranquilidad.</p>
+                    </div>
+                </article>
+                <article class="experience-note__item">
+                    <span class="experience-note__number">02</span>
+                    <div>
+                        <h3>Comodidad a tu ritmo</h3>
+                        <p>Un espacio acogedor donde puedes desconectar y sentirte a gusto.</p>
+                    </div>
+                </article>
+                <article class="experience-note__item">
+                    <span class="experience-note__number">03</span>
+                    <div>
+                        <h3>Algo fuera de lo común</h3>
+                        <p>Suites temáticas para convertir una visita en una experiencia diferente.</p>
+                    </div>
+                </article>
+            </aside>
+        </section>
+
+        <section class="promise-strip" aria-label="Beneficios de tu experiencia">
+            <article class="promise-item">
+                <span class="promise-item__icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                <h2>Privacidad</h2>
+                <p>Un espacio reservado para disfrutar con calma y discreción.</p>
+            </article>
+            <article class="promise-item">
+                <span class="promise-item__icon" aria-hidden="true"><i class="bi bi-house-heart"></i></span>
+                <h2>Comodidad</h2>
+                <p>Ambientes acogedores y detalles pensados para tu descanso.</p>
+            </article>
+            <article class="promise-item">
+                <span class="promise-item__icon" aria-hidden="true"><i class="bi bi-stars"></i></span>
+                <h2>Experiencias únicas</h2>
+                <p>Suites temáticas que te invitan a salir de la rutina.</p>
+            </article>
+            <article class="promise-item">
+                <span class="promise-item__icon" aria-hidden="true"><i class="bi bi-clock"></i></span>
+                <h2>A tu propio ritmo</h2>
+                <p>Elige tu suite y disfruta el momento como más te guste.</p>
+            </article>
+        </section>
+
+        <section id="suites" class="suites-showcase" aria-labelledby="suites-title">
+            <header class="suites-showcase__header">
+                <div>
+                    <p class="landing-eyebrow landing-eyebrow--dark"><span></span> Encuentra tu lugar</p>
+                    <h2 id="suites-title">Cada suite, un <em>universo.</em></h2>
+                    <p class="suites-showcase__status" id="suites-status" role="status">
+                        Cargando las suites disponibles…
+                    </p>
+                </div>
+                <a class="experience-link" th:href="@{/catalogo}">Ver disponibilidad <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+            </header>
+            <div class="suite-gallery" id="suite-gallery"></div>
+            <div class="suites-showcase__more">
+                <a class="experience-link" id="suites-cta" th:href="@{/catalogo}">
+                    Reservar una suite <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        </section>
+
+        <section class="landing-cta" aria-labelledby="landing-cta-title">
+            <p class="landing-eyebrow"><span></span> Tu próxima escapada te espera</p>
+            <h2 id="landing-cta-title">Haz espacio para<br><em>algo especial.</em></h2>
+            <a class="landing-button" th:href="@{/catalogo}">Encuentra tu suite <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            <footer class="landing-footer">
+                <a class="landing-footer__brand" th:href="@{/}" aria-label="Eclipse Suites Hotel, inicio">ECLIPSE <span>SUITES HOTEL</span></a>
+                <span>© 2026 Eclipse Suites Hotel</span>
+                <a th:href="@{/login(tipo='empleado')}">Acceso de personal <span aria-hidden="true">↗</span></a>
+            </footer>
+        </section>
+    </main>
+    <script th:src="@{/js/landing-suites.js}" defer></script>
+    <script th:src="@{/js/chatbot-widget.js}" defer></script>
+    <script th:src="@{/js/landing-sesion.js}" defer></script>
+</body>
+</html>

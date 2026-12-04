@@ -37,9 +37,30 @@
                 </p>
             </nav>
 
-            <form id="register-form" class="login-form register-form" autocomplete="on">
+            <form id="register-form" class="login-form register-form" autocomplete="on" novalidate>
+                <p id="register-message" class="login-message form-field--full" role="alert" aria-live="assertive"></p>
                 <fieldset class="registration-step" data-step="1" aria-labelledby="step-one-title">
                     <legend id="step-one-title">Datos personales</legend>
+                <div class="form-field">
+                    <label for="tipoDocumento">Tipo de documento</label>
+                    <select id="tipoDocumento" name="tipoDocumento" aria-describedby="tipoDocumento-feedback" required>
+                        <option value="DNI">DNI</option>
+                        <option value="CE">Carné de extranjería</option>
+                        <option value="PASAPORTE">Pasaporte</option>
+                    </select>
+                    <small id="tipoDocumento-feedback" class="field-feedback" aria-live="polite"></small>
+                </div>
+
+                <div class="form-field">
+                    <label for="numDocumento">Número de documento</label>
+                    <input id="numDocumento" name="numDocumento" maxlength="20" autocomplete="off" aria-describedby="numDocumento-feedback dni-lookup-message" required>
+                    <small id="numDocumento-feedback" class="field-feedback" aria-live="polite"></small>
+                </div>
+
+                <div class="form-field form-field--full dni-lookup">
+                    <p id="dni-lookup-message" class="field-feedback" role="status" aria-live="polite"></p>
+                </div>
+
                 <div class="form-field">
                     <label for="nombre">Nombre</label>
                     <input id="nombre" name="nombre" maxlength="100" autocomplete="given-name" aria-describedby="nombre-feedback" required>
@@ -53,24 +74,9 @@
                 </div>
 
                 <div class="form-field">
-                    <label for="tipoDocumento">Tipo de documento</label>
-                    <select id="tipoDocumento" name="tipoDocumento" aria-describedby="tipoDocumento-feedback" required>
-                        <option value="DNI">DNI</option>
-                        <option value="CE">Carné de extranjería</option>
-                        <option value="PASAPORTE">Pasaporte</option>
-                    </select>
-                    <small id="tipoDocumento-feedback" class="field-feedback" aria-live="polite"></small>
-                </div>
-
-                <div class="form-field">
-                    <label for="numDocumento">Número de documento</label>
-                    <input id="numDocumento" name="numDocumento" maxlength="20" autocomplete="off" aria-describedby="numDocumento-feedback" required>
-                    <small id="numDocumento-feedback" class="field-feedback" aria-live="polite"></small>
-                </div>
-
-                <div class="form-field">
                     <label for="paisEmisionDoc">País emisor</label>
-                    <select id="paisEmisionDoc" name="paisEmisionDoc" autocomplete="country" required>
+                    <select id="paisEmisionDoc" name="paisEmisionDoc" autocomplete="country"
+                            aria-describedby="paisEmisionDoc-feedback" required>
                         <option value="PER" selected>Perú</option>
                         <option value="ARG">Argentina</option>
                         <option value="BOL">Bolivia</option>
@@ -94,6 +100,7 @@
                         <option value="USA">Estados Unidos</option>
                         <option value="VEN">Venezuela</option>
                     </select>
+                    <small id="paisEmisionDoc-feedback" class="field-feedback" aria-live="polite"></small>
                 </div>
 
                 <div class="form-field">
@@ -107,7 +114,8 @@
                     <label for="telefono">Teléfono</label>
                     <div class="phone-input-group">
                         <label class="visually-hidden" for="telefonoPrefijo">Prefijo telefónico</label>
-                        <select id="telefonoPrefijo" aria-label="Prefijo telefónico" required>
+                        <select id="telefonoPrefijo" aria-label="Prefijo telefónico"
+                                aria-describedby="telefonoPrefijo-feedback" required>
                             <option value="PE" data-prefijo="+51" selected>+51 Perú</option>
                             <option value="AR" data-prefijo="+54">+54 Argentina</option>
                             <option value="BO" data-prefijo="+591">+591 Bolivia</option>
@@ -133,6 +141,7 @@
                         </select>
                         <input id="telefono" name="telefono" type="tel" maxlength="16" placeholder="999 123 456" autocomplete="tel-national" aria-describedby="telefono-feedback" required>
                     </div>
+                    <small id="telefonoPrefijo-feedback" class="field-feedback" aria-live="polite"></small>
                     <small id="telefono-feedback" class="field-feedback" aria-live="polite"></small>
                 </div>
 
@@ -194,7 +203,6 @@
                     <small id="confirmPassword-feedback" class="field-feedback" aria-live="polite"></small>
                 </div>
 
-                <p id="register-message" class="login-message form-field--full" role="status" aria-live="polite"></p>
                 </fieldset>
                 <div class="registration-actions form-field--full">
                     <button id="register-back" class="role-link registration-secondary" type="button" hidden>
@@ -272,7 +280,13 @@
                        y controles de acceso por rol.</p>
                     <p><strong>8. Destinatarios.</strong> No vendemos ni cedemos sus datos personales. Solo se
                        comparten con proveedores técnicos indispensables para operar el servicio, bajo
-                       obligaciones de confidencialidad, o cuando la ley lo exija.</p>
+                       obligaciones de confidencialidad, o cuando la ley lo exija. Al completar un DNI peruano
+                       válido en el formulario, el sistema envía automáticamente ese número a API Perú
+                       (proveedor privado, no RENIEC), que devuelve nombres y apellidos. Consulte su
+                       <a href="https://apiperu.pe/privacidad/" target="_blank" rel="noopener noreferrer">Política de Privacidad</a>;
+                       el proveedor indica que conserva datos el tiempo necesario según sus finalidades y obligaciones.
+                       Eclipse Suites no almacena la respuesta de la consulta; los datos que usted confirme y envíe
+                       en el registro sí se tratarán para las finalidades descritas en esta política.</p>
                     <p><strong>9. Menores de edad.</strong> El registro está reservado a personas mayores de
                        18 años.</p>
                     <p><strong>10. Vigencia.</strong> Esta política rige desde el 26 de octubre de 2026. Las

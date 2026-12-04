@@ -134,8 +134,14 @@
     }
 
     async function procesar(id, suite) {
-        if (!window.confirm('¿Confirmar check-out de la suite ' + suite
-            + '? La suite quedará en limpieza.')) return;
+        const confirmado = await window.confirmarFlotante({
+            titulo: '¿Confirmar check-out?',
+            detalle: 'Suite ' + suite,
+            mensaje: 'La suite quedará en limpieza y se creará la orden de turno correspondiente.',
+            aceptar: 'Sí, procesar salida',
+            cancelar: 'Cancelar'
+        });
+        if (!confirmado) return;
         try {
             const respuesta = await fetch('/empleado/api/checkout/' + id, {
                 method: 'POST',

@@ -3,6 +3,7 @@ package pe.com.eclipsesuites.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,22 +63,58 @@ public class EmpleadoNotificacionesApiController {
                                            long averiasAbiertas) {}
 
     @GetMapping
-    public ResponseEntity<NotificacionesResponseDTO> notificaciones() {
-        List<ReservaEstadia> reservas =
-                reservaEstadiaRepository.buscarRecientesConCliente(PageRequest.of(0, LIMITE_RESERVAS));
-        List<PedidoResponseDTO> pedidos = roomServiceService.listarPedidos();
-        List<OrdenLimpieza> limpiezas = ordenLimpiezaRepository.buscarPorEstadosConHabitacion(
-                List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
-        List<ReporteAveria> averias =
-                reporteAveriaRepository.buscarRecientes(PageRequest.of(0, LIMITE_AVERIAS));
-
+    public ResponseEntity<NotificacionesResponseDTO> notificaciones(Authentication authentication) {
+        boolean esAdministrador = tieneRol(authentication, "ROLE_ADMIN");
+        boolean esRecepcion = tieneRol(authentication, "ROLE_RECEPCION");
+        boolean esLimpieza = tieneRol(authentication, "ROLE_LIMPIEZA");
+        boolean esRoomService = tieneRol(authentication, "ROLE_ROOMSERVICE");
+        boolean veTodo = esAdministrador || esRecepcion;
         List<NotificacionEmpleadoDTO> avisos = new ArrayList<>();
-        reservas.forEach(reserva -> avisos.add(avisoDeReserva(reserva)));
-        pedidos.forEach(pedido -> avisos.add(avisoDeComanda(pedido)));
-        limpiezas.forEach(orden -> avisos.add(avisoDeLimpieza(orden)));
-        averias.forEach(averia -> avisos.add(avisoDeAveria(averia)));
-        agendaNotificacionRepository.findTop20ByDestinatarioOrderByFechaDesc("RECEPCION")
-                .forEach(aviso -> avisos.add(avisoDePago(aviso)));
+        List<PedidoResponseDTO> pedidos = List.of();
+        long reservasNuevas = 0;
+        long pendientesCheckIn = 0;
+        long reservasEnCurso = 0;
+        long limpiezasActivas = 0;
+        long averiasAbiertas = 0;
+
+        if (veTodo) {
+            List<ReservaEstadia> reservas = reservaEstadiaRepository
+                    .buscarRecientesConCliente(PageRequest.of(0, LIMITE_RESERVAS));
+            pedidos = roomServiceService.listarPedidos();
+            List<OrdenLimpieza> limpiezas = ordenLimpiezaRepository.buscarPorEstadosConHabitacion(
+                    List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
+            List<ReporteAveria> averias = reporteAveriaRepository
+                    .buscarRecientes(PageRequest.of(0, LIMITE_AVERIAS));
+
+            reservas.forEach(reserva -> avisos.add(avisoDeReserva(reserva, false)));
+            pedidos.forEach(pedido -> avisos.add(avisoDeComanda(pedido)));
+            limpiezas.forEach(orden -> avisos.add(avisoDeLimpieza(orden)));
+            averias.forEach(averia -> avisos.add(avisoDeAveria(averia)));
+            agendaNotificacionRepository.findTop20ByDestinatarioOrderByFechaDesc("RECEPCION")
+                    .forEach(aviso -> avisos.add(avisoDePago(aviso)));
+
+            reservasNuevas = reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.PENDIENTE_PAGO);
+            pendientesCheckIn = reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CONFIRMADA);
+            reservasEnCurso = reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CHECKED_IN);
+            limpiezasActivas = ordenLimpiezaRepository.countByEstadoIn(
+                    List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
+            averiasAbiertas = reporteAveriaRepository.countByEstadoIn(
+                    List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO));
+        } else if (esLimpieza) {
+            List<ReservaEstadia> salidas = reservaEstadiaRepository
+                    .buscarRecientesConClientePorEstado(
+                            EstadoReserva.CHECKED_OUT, PageRequest.of(0, LIMITE_RESERVAS));
+            pedidos = List.of();
+            salidas.forEach(reserva -> avisos.add(avisoDeReserva(reserva, true)));
+            ordenLimpiezaRepository.buscarPorEstadosConHabitacion(
+                            List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO))
+                    .forEach(orden -> avisos.add(avisoDeLimpieza(orden)));
+            limpiezasActivas = ordenLimpiezaRepository.countByEstadoIn(
+                    List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
+        } else if (esRoomService) {
+            pedidos = roomServiceService.listarPedidos();
+            pedidos.forEach(pedido -> avisos.add(avisoDeComanda(pedido)));
+        }
 
         List<NotificacionEmpleadoDTO> ordenados = avisos.stream()
                 .sorted(Comparator.comparing(NotificacionEmpleadoDTO::getFecha,
@@ -90,15 +127,10 @@ public class EmpleadoNotificacionesApiController {
                 .filter(estado -> "RECIBIDO".equals(estado) || "EN_PREPARACION".equals(estado))
                 .count();
 
-        long limpiezasActivas = ordenLimpiezaRepository.countByEstadoIn(
-                List.of(EstadoOrdenLimpieza.PENDIENTE, EstadoOrdenLimpieza.EN_CURSO));
-        long averiasAbiertas = reporteAveriaRepository.countByEstadoIn(
-                List.of(EstadoAveria.PENDIENTE, EstadoAveria.EN_PROCESO));
-
         ResumenNotificacionesDTO resumen = new ResumenNotificacionesDTO(
-                reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.PENDIENTE_PAGO),
-                reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CONFIRMADA),
-                reservaEstadiaRepository.countByEstadoReserva(EstadoReserva.CHECKED_IN),
+                reservasNuevas,
+                pendientesCheckIn,
+                reservasEnCurso,
                 comandasActivas,
                 limpiezasActivas,
                 averiasAbiertas);
@@ -106,7 +138,12 @@ public class EmpleadoNotificacionesApiController {
         return ResponseEntity.ok(new NotificacionesResponseDTO(resumen, ordenados));
     }
 
-    private NotificacionEmpleadoDTO avisoDeReserva(ReservaEstadia reserva) {
+    private boolean tieneRol(Authentication authentication, String rol) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> rol.equals(authority.getAuthority()));
+    }
+
+    private NotificacionEmpleadoDTO avisoDeReserva(ReservaEstadia reserva, boolean esLimpieza) {
         String numSuite = reserva.getHabitacion() == null ? null
                 : reserva.getHabitacion().getNumHabitacion();
         EstadoReserva estado = reserva.getEstadoReserva();
@@ -126,7 +163,9 @@ public class EmpleadoNotificacionesApiController {
         };
         String enlace;
         if (estado == EstadoReserva.CHECKED_OUT) {
-            enlace = "/empleado/checkout?reserva=" + reserva.getId();
+            enlace = esLimpieza
+                    ? "/empleado/limpieza"
+                    : "/empleado/checkout?reserva=" + reserva.getId();
         } else {
             enlace = "/empleado/recepcion?reserva=" + reserva.getId();
             if (numSuite != null) {
@@ -187,15 +226,18 @@ public class EmpleadoNotificacionesApiController {
     }
 
     private NotificacionEmpleadoDTO avisoDePago(AgendaNotificacion aviso) {
+        boolean esExtension = aviso.titulo != null
+                && aviso.titulo.startsWith("Extensión por validar");
         return NotificacionEmpleadoDTO.builder()
-                .id("pago-" + aviso.id)
-                .tipo("PAGO")
+                .id((esExtension ? "extension-" : "pago-") + aviso.id)
+                .tipo(esExtension ? "EXTENSION" : "PAGO")
                 .titulo(aviso.titulo)
                 .detalle(aviso.detalle)
                 .estado("PENDIENTE_VALIDACION")
                 .fecha(aviso.fecha)
                 .enlace(aviso.eventoId == null ? "/recepcion/reservas"
-                        : "/recepcion/reservas#reserva-" + aviso.eventoId)
+                        : "/recepcion/reservas#"
+                        + (esExtension ? "extension-" : "reserva-") + aviso.eventoId)
                 .build();
     }
 

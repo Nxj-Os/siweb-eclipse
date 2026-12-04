@@ -8,7 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/empleado-portal-demo.css}">
 <link rel="stylesheet" href="/css/cuenta-eclipse.css"></head>
 
-<body class="employee-portal">
+<body class="employee-portal employee-cleaning">
     <div class="layout">
         <aside th:replace="~{fragments/empleado-sidebar :: sidebar('limpieza')}"></aside>
         <main class="main">
@@ -16,7 +16,7 @@
                 <div>
                     <p class="eyebrow">HOTEL ECLIPSE · OPERACIONES</p>
                     <h1>Limpieza móvil</h1>
-                    <p class="subtitle">Gestión interna · Turnaround de suites</p>
+                    <p class="subtitle">Prepara cada suite para recibir a su próximo huésped.</p>
                 </div>
                 <div th:replace="~{fragments/empleado-sidebar :: identity}"></div>
             </header>
@@ -28,9 +28,13 @@
                 </div>
                 <div class="panel">
                     <div class="panel-head">
-                        <h2>Órdenes de limpieza</h2><span class="muted">Vista adaptable a celular</span>
+                        <div>
+                            <p class="eyebrow">TURNO ACTUAL</p>
+                            <h2>Órdenes de limpieza</h2>
+                        </div>
+                        <span class="muted">Las suites siguen bloqueadas hasta finalizar la limpieza.</span>
                     </div>
-                    <div class="task-list" id="limpieza-lista">
+                    <div class="task-list cleaning-list" id="limpieza-lista" aria-live="polite">
                         <p>Cargando órdenes...</p>
                     </div>
                 </div>
@@ -39,17 +43,42 @@
         </main>
         <aside class="notifications"><div class="notification-feed">
             <h2>Notificaciones</h2>
-            <p>Reservas y room service en vivo</p>
-            <div class="notice"><b>&#128276; Cargando novedades</b><span>Consultando el tablero del empleado</span><small>Ahora</small></div>
+            <p>Salidas y órdenes de limpieza en vivo</p>
+            <div class="notice notice--loading"><b>Cargando novedades</b><span>Consultando actividad del equipo</span></div>
         </div></aside>
     </div>
-    <dialog id="demo-dialog">
+    <dialog id="limpieza-confirmacion" class="cleaning-dialog"
+            aria-labelledby="limpieza-confirmacion-titulo"
+            aria-describedby="limpieza-confirmacion-mensaje">
+        <div class="cleaning-dialog__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m4 18 9-9M10 6l3 3M3.5 19.5l2 1 3-3-3-3-3 3 1 2ZM14 5l2-2 5 5-2 2"/>
+            </svg>
+        </div>
+        <p class="eyebrow">CONTROL DE TURNO</p>
+        <h2 id="limpieza-confirmacion-titulo">Confirmar acción</h2>
+        <p id="limpieza-confirmacion-mensaje"></p>
+        <div class="cleaning-dialog__room">
+            <span>HABITACIÓN</span>
+            <strong id="limpieza-confirmacion-suite"></strong>
+        </div>
+        <div class="cleaning-dialog__actions">
+            <button type="button" class="cleaning-dialog__cancel"
+                    id="cancelar-limpieza">Volver</button>
+            <button type="button" class="cleaning-dialog__accept"
+                    id="confirmar-limpieza">Confirmar</button>
+        </div>
+    </dialog>
+    <dialog id="demo-dialog" class="cleaning-feedback-dialog"
+            aria-labelledby="demo-title" aria-describedby="demo-message">
+        <div class="cleaning-feedback-dialog__icon" aria-hidden="true">✓</div>
         <h2 id="demo-title">Limpieza</h2>
         <p id="demo-message"></p>
-        <button id="close-dialog">Cerrar</button>
+        <button type="button" id="close-dialog">Entendido</button>
     </dialog>
     <script th:src="@{/js/limpieza.js}" defer></script>
-<script th:src="@{/js/empleado-notificaciones.js}" defer></script>
+<script th:src="@{/js/confirmar-flotante.js}" defer></script><script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

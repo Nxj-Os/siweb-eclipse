@@ -24,11 +24,26 @@
             </header>
             <div class="content">
                 <div class="metrics">
-                    <article><small>Habitaciones disponibles</small><strong id="metric-disponibles">—</strong><span>Según PostgreSQL</span></article>
-                    <article><small>Ocupadas</small><strong id="metric-ocupadas">—</strong><span>Según PostgreSQL</span></article>
-                    <article><small>Pendientes de limpieza</small><strong id="metric-limpieza">—</strong><span>Según PostgreSQL</span></article>
+                    <article class="metric-card metric-card--available">
+                        <div class="metric-card__heading"><small>Habitaciones disponibles</small>
+                            <span class="metric-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19V8.5M20.5 19V12a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v7M3.5 15h17M6 12h.01M8 5h8a2 2 0 0 1 2 2v3H6V7a2 2 0 0 1 2-2Z"/></svg></span>
+                        </div>
+                        <strong id="metric-disponibles">—</strong><span>Listas para asignación</span>
+                    </article>
+                    <article class="metric-card metric-card--occupied">
+                        <div class="metric-card__heading"><small>Ocupadas</small>
+                            <span class="metric-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span>
+                        </div>
+                        <strong id="metric-ocupadas">—</strong><span>Estadías registradas</span>
+                    </article>
+                    <article class="metric-card metric-card--cleaning">
+                        <div class="metric-card__heading"><small>Pendientes de limpieza</small>
+                            <span class="metric-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 18 9-9M10 6l3 3M3.5 19.5l2 1 3-3-3-3-3 3 1 2ZM14 5l2-2 5 5-2 2"/></svg></span>
+                        </div>
+                        <strong id="metric-limpieza">—</strong><span>Requieren atención</span>
+                    </article>
                 </div>
-                <div class="panel">
+                <div class="panel rack-panel">
                     <div class="panel-head">
                         <h2>Monitoreo de recepción</h2><input class="search" placeholder="Buscar habitación o suite"
                             data-filter="rooms">
@@ -41,8 +56,7 @@
         <aside class="notifications"><div class="notification-feed">
             <h2>Notificaciones</h2>
             <p>Reservas y room service en vivo</p>
-            <div class="notice"><b>🔔 Cargando novedades</b><span>Consultando el tablero del
-                    empleado</span><small>Ahora</small></div>
+            <div class="notice notice--loading"><b>Cargando novedades</b><span>Consultando actividad del equipo</span></div>
         </aside>
     </div>
     <dialog id="room-detail-dialog" class="eclipse-detail-dialog room-detail-dialog"
@@ -57,12 +71,13 @@
             <div class="room-occupancy-heading">
                 <div>
                     <h3 id="room-occupancy-title">Ocupación mensual</h3>
-                    <p>Consulta la disponibilidad real por día y hora (24 horas).</p>
+                    <p>Disponibilidad por día y hora (24 h). El check-in se valida con QR en «Validar reservas».</p>
                 </div>
                 <div class="cal-nav">
                     <button type="button" id="room-month-prev" aria-label="Mes anterior">&#8249;</button>
                     <strong id="room-month-label">Cargando...</strong>
                     <button type="button" id="room-month-next" aria-label="Mes siguiente">&#8250;</button>
+                    <button type="button" id="room-month-today" class="cal-nav__today">Hoy</button>
                 </div>
             </div>
             <p id="room-occupancy-status" class="room-occupancy-status" role="status" aria-live="polite">
@@ -83,7 +98,7 @@
     </dialog>
     <script th:src="@{/js/rack-empleado-api.js}" defer></script>
     <script th:src="@{/js/rack-calendario.js}" defer></script>
-    <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
+    <script th:src="@{/js/confirmar-flotante.js}" defer></script><script th:src="@{/js/empleado-notificaciones.js}" defer></script>
 <script src="/js/cuenta-eclipse.js" defer></script></body>
 
 </html>

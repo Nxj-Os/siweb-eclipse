@@ -9,7 +9,7 @@
         "¿Cuánto cuesta una suite?",
         "¿Qué suites están disponibles?",
         "¿Qué servicios incluyen?",
-        "Quiero hablar con recepción"
+        "¿Cuál es el horario de check-in?"
     ];
 
     var ETIQUETAS_MODO = {
@@ -30,26 +30,50 @@
     raiz.innerHTML = [
         '<button type="button" class="eclipse-chat-fab" id="eclipse-chat-fab" ',
         'aria-controls="eclipse-chat-panel" aria-expanded="false">',
-        '<span class="eclipse-chat-fab__punto" aria-hidden="true"></span>',
-        '<span>Asistente</span>',
+        '<span class="eclipse-chat-fab__robot" aria-hidden="true">',
+        '<svg viewBox="0 0 32 32" width="22" height="22" focusable="false">',
+        '<path fill="currentColor" d="M14 3h4v3h-4z"/>',
+        '<path fill="currentColor" d="M15 5h2v2h-2z"/>',
+        '<circle cx="16" cy="3" r="1.6" fill="currentColor"/>',
+        '<rect x="4" y="8" width="24" height="18" rx="5" fill="currentColor"/>',
+        '<rect x="2" y="12" width="3" height="8" rx="1.5" fill="currentColor"/>',
+        '<rect x="27" y="12" width="3" height="8" rx="1.5" fill="currentColor"/>',
+        '<circle cx="11.5" cy="15.5" r="2.4" fill="#101918"/>',
+        '<circle cx="20.5" cy="15.5" r="2.4" fill="#101918"/>',
+        '<path d="M11 21.5c1.4 1.2 3 1.8 5 1.8s3.6-.6 5-1.8" fill="none" ',
+        'stroke="#101918" stroke-width="1.8" stroke-linecap="round"/>',
+        "</svg>",
+        "</span>",
+        '<span class="eclipse-chat-fab__texto">Asistente</span>',
         "</button>",
         '<aside class="eclipse-chat-panel" id="eclipse-chat-panel" role="dialog" ',
         'aria-label="Asistente IA" aria-hidden="true">',
         '<header class="eclipse-chat-cabecera">',
+        '<div class="eclipse-chat-cabecera__marca">',
+        '<span class="eclipse-chat-cabecera__robot" aria-hidden="true">',
+        '<svg viewBox="0 0 32 32" width="28" height="28" focusable="false">',
+        '<path fill="currentColor" d="M14 3h4v3h-4z"/>',
+        '<path fill="currentColor" d="M15 5h2v2h-2z"/>',
+        '<circle cx="16" cy="3" r="1.6" fill="currentColor"/>',
+        '<rect x="4" y="8" width="24" height="18" rx="5" fill="currentColor"/>',
+        '<rect x="2" y="12" width="3" height="8" rx="1.5" fill="currentColor"/>',
+        '<rect x="27" y="12" width="3" height="8" rx="1.5" fill="currentColor"/>',
+        '<circle cx="11.5" cy="15.5" r="2.4" fill="#071514"/>',
+        '<circle cx="20.5" cy="15.5" r="2.4" fill="#071514"/>',
+        '<path d="M11 21.5c1.4 1.2 3 1.8 5 1.8s3.6-.6 5-1.8" fill="none" ',
+        'stroke="#071514" stroke-width="1.8" stroke-linecap="round"/>',
+        "</svg>",
+        "</span>",
         "<div>",
         '<h2 class="eclipse-chat-cabecera__titulo">Asistente IA</h2>',
         '<p class="eclipse-chat-cabecera__sub" id="eclipse-chat-modo" hidden></p>',
+        "</div>",
         "</div>",
         '<button type="button" class="eclipse-chat-cerrar" id="eclipse-chat-cerrar" ',
         'aria-label="Cerrar asistente">&times;</button>',
         "</header>",
         '<div class="eclipse-chat-mensajes" id="eclipse-chat-mensajes" role="log" ',
         'aria-live="polite"></div>',
-        '<div class="eclipse-chat-cola" id="eclipse-chat-cola" hidden>',
-        '<span id="eclipse-chat-cola-texto"></span>',
-        '<button type="button" class="eclipse-chat-cola__accion" ',
-        'id="eclipse-chat-volver">Volver al asistente</button>',
-        "</div>",
         '<div class="eclipse-chat-sugerencias" id="eclipse-chat-sugerencias"></div>',
         '<form class="eclipse-chat-form" id="eclipse-chat-form" autocomplete="off">',
         '<input class="eclipse-chat-input" id="eclipse-chat-input" type="text" ',
@@ -57,7 +81,7 @@
         '<button class="eclipse-chat-enviar" id="eclipse-chat-enviar" type="submit" ',
         'aria-label="Enviar mensaje">&#10148;</button>',
         "</form>",
-        '<p class="eclipse-chat-pie">Para más ayuda, contacta con recepción</p>',
+        '<p class="eclipse-chat-pie">Pregunta por suites, tarifas o disponibilidad</p>',
         "</aside>"
     ].join("");
     document.body.appendChild(raiz);
@@ -70,9 +94,6 @@
     var formulario = document.getElementById("eclipse-chat-form");
     var entrada = document.getElementById("eclipse-chat-input");
     var botonEnviar = document.getElementById("eclipse-chat-enviar");
-    var bannerCola = document.getElementById("eclipse-chat-cola");
-    var textoCola = document.getElementById("eclipse-chat-cola-texto");
-    var botonVolver = document.getElementById("eclipse-chat-volver");
     var etiquetaModo = document.getElementById("eclipse-chat-modo");
 
     var tokenCsrf = null;
@@ -93,6 +114,8 @@
     function formatear(texto) {
         return escapar(texto)
             .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\[([^\]]{1,60})\]\((\/[A-Za-z0-9_\-\/]{1,80})\)/g,
+                '<a class="chat-ver-btn" href="$2">$1</a>')
             .replace(/\n/g, "<br>");
     }
 
@@ -210,18 +233,6 @@
         }
     }
 
-    function aplicarCola(datos) {
-        var enCola = datos && datos.estadoCola && datos.estadoCola !== "SIN_COLA";
-        bannerCola.hidden = !enCola;
-        if (!enCola) {
-            return;
-        }
-        textoCola.textContent = datos.estadoCola === "EN_COLA"
-            ? "Estado: en cola · tiempo estimado 2 min (faltan " +
-            datos.minutosRestantes + " min)"
-            : "Estado: en cola · un colaborador te responderá en breve";
-    }
-
     async function cargarHistorico() {
         if (cargado) {
             return;
@@ -230,7 +241,6 @@
         try {
             var datos = await obtenerJson("/api/chatbot/historico");
             mostrarModo(datos.modo);
-            aplicarCola(datos);
             if (datos.mensajes && datos.mensajes.length) {
                 datos.mensajes.forEach(function (mensaje) {
                     agregarBurbuja(mensaje.rol === "usuario" ? "usuario" : "bot",
@@ -261,7 +271,6 @@
             indicador.remove();
             agregarBurbuja("bot", datos.respuesta);
             mostrarModo(datos.modo);
-            aplicarCola(datos);
             renderSugerencias(datos.sugerencias);
         } catch (error) {
             indicador.remove();
@@ -275,17 +284,6 @@
         } finally {
             enviando = false;
             botonEnviar.disabled = false;
-        }
-    }
-
-    async function volverAlAsistente() {
-        try {
-            var datos = await enviarJson("/api/chatbot/reiniciar", {});
-            aplicarCola(datos);
-            agregarBurbuja("sistema", "Has vuelto al asistente. La derivación quedó cerrada.");
-            renderSugerencias(SUGERENCIAS);
-        } catch (error) {
-            agregarBurbuja("error", "No se pudo actualizar el estado de la derivación.");
         }
     }
 
@@ -320,8 +318,6 @@
         evento.preventDefault();
         enviarConsulta(entrada.value);
     });
-
-    botonVolver.addEventListener("click", volverAlAsistente);
 
     renderSugerencias(SUGERENCIAS);
 })();

@@ -19,7 +19,8 @@ public class AuthPageController {
     public String loginPage(@RequestParam(required = false) String tipo,
                             @RequestParam(required = false) String error,
                             Model model) {
-        model.addAttribute("tipoLogin", "cliente".equalsIgnoreCase(tipo) ? "cliente" : "empleado");
+        // Por defecto es el acceso de huésped; el de empleado solo con tipo=empleado.
+        model.addAttribute("tipoLogin", "empleado".equalsIgnoreCase(tipo) ? "empleado" : "cliente");
         model.addAttribute("loginError", error != null);
         return "auth/login";
     }

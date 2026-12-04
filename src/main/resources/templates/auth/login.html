@@ -29,18 +29,20 @@
 				No se pudo iniciar sesión. Revisa tus datos e inténtalo nuevamente.
 			</div>
 
-			<form id="login-form" class="login-form" autocomplete="on">
+			<form id="login-form" class="login-form" autocomplete="on" novalidate>
 				<label for="identity"
 					  th:text="${tipoLogin == 'cliente' ? 'Correo electrónico' : 'Usuario'}">Usuario</label>
 				<input id="identity" name="identity"
 					  th:attr="type=${tipoLogin == 'cliente' ? 'email' : 'text'},autocomplete=${tipoLogin == 'cliente' ? 'email' : 'username'}"
-					   maxlength="100" required>
+					   maxlength="100" aria-describedby="identity-feedback" required>
+				<small id="identity-feedback" class="field-feedback" aria-live="polite"></small>
 
 				<label for="password">Contraseña</label>
 				<div class="password-input-wrap">
-					<input id="password" name="password" type="password" maxlength="100" autocomplete="current-password" aria-describedby="login-message" required>
+					<input id="password" name="password" type="password" maxlength="100" autocomplete="current-password" aria-describedby="password-feedback" required>
 					<button class="password-toggle" type="button" data-toggle-password="password" aria-label="Mostrar contraseña"><span class="visually-hidden">Mostrar contraseña</span></button>
 				</div>
+				<small id="password-feedback" class="field-feedback" aria-live="polite"></small>
 
 				<p id="login-message" class="login-message" role="status" aria-live="polite"></p>
 				<button id="login-submit" class="role-link login-submit" type="submit" aria-busy="false">

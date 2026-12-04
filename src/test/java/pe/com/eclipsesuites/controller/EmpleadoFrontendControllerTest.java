@@ -34,8 +34,10 @@ class EmpleadoFrontendControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("roomservice/comandas"))
                 .andExpect(content().string(containsString("comandas-tbody")))
-                .andExpect(content().string(containsString("class=\"employee-portal\"")))
+                .andExpect(content().string(containsString(
+                        "class=\"employee-portal employee-roomservice\"")))
                 .andExpect(content().string(containsString("Room Service")))
+                .andExpect(content().string(not(containsString("Más operaciones"))))
                 .andExpect(content().string(not(containsString("bottom-nav"))));
     }
 
@@ -48,6 +50,39 @@ class EmpleadoFrontendControllerTest {
                         "class=\"user-icon\" aria-hidden=\"true\"><span>A</span>")))
                 .andExpect(content().string(containsString("Admin</span>")))
                 .andExpect(content().string(not(containsString("<b>Empleado</b>"))));
+    }
+
+    @Test
+    void recepcionPuedeAbrirElPanelDeRoomService() throws Exception {
+        mockMvc.perform(get("/empleado/roomservice")
+                        .with(user("rosa").roles("RECEPCION")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("roomservice/comandas"))
+                .andExpect(content().string(containsString("comandas-tbody")))
+                .andExpect(content().string(containsString("Más operaciones")));
+    }
+
+    @Test
+    void limpiezaVeSoloSusHerramientasSinMasOperaciones() throws Exception {
+        mockMvc.perform(get("/empleado/limpieza")
+                        .with(user("elena").roles("LIMPIEZA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Limpieza móvil")))
+                .andExpect(content().string(containsString("Reportar Averías")))
+                .andExpect(content().string(not(containsString("Más operaciones"))))
+                .andExpect(content().string(not(containsString(">Room Service</a>"))));
+    }
+
+    @Test
+    void roomserviceVeSoloSuModuloSinMasOperaciones() throws Exception {
+        mockMvc.perform(get("/empleado/roomservice")
+                        .with(user("luis").roles("ROOMSERVICE")))
+                .andExpect(status().isOk())
+                        .andExpect(content().string(containsString("aria-current=\"page\"")))
+                        .andExpect(content().string(containsString("Room Service</a>")))
+                .andExpect(content().string(not(containsString("Más operaciones"))))
+                .andExpect(content().string(not(containsString("Limpieza móvil"))))
+                .andExpect(content().string(not(containsString("Rack y Recepción"))));
     }
 
     @Test

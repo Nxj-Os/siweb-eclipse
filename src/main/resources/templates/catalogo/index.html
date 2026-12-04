@@ -14,18 +14,12 @@
     <link rel="stylesheet" th:href="@{/css/catalogo.css}">
 </head>
 <body class="inicio-page catalogo-page">
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <header class="inicio-header">
         <div class="inicio-header__titles">
             <p class="catalogo-eyebrow">Hotel Eclipse Suites</p>
             <h1 class="inicio-header__title">Catálogo de suites</h1>
             <p class="inicio-header__subtitle">Explora, compara y reserva la suite perfecta para tu estadía.</p>
-        </div>
-        <div class="catalogo-header__actions">
-            <a class="inicio-header__reservation-link" th:href="@{/}">Ir al inicio</a>
-            <a class="inicio-header__reservation-link" sec:authorize="isAuthenticated()"
-               th:href="@{/cliente/reservas}">Mis reservas</a>
-            <a class="inicio-header__reservation-link" sec:authorize="!isAuthenticated()"
-               th:href="@{/login}">Iniciar sesión</a>
         </div>
     </header>
 
@@ -182,5 +176,6 @@
     </main>
 
     <script th:src="@{/js/catalogo.js}" defer></script>
+    <script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

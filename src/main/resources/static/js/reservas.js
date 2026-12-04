@@ -309,6 +309,8 @@
             const etiquetas = {
                 DISPONIBLE: "Libre",
                 OCUPADA: "Ocupada",
+                LIMPIEZA: "En limpieza",
+                AVERIA: "En avería",
                 PASADA: "Pasada",
                 NO_DISPONIBLE: "No disponible"
             };

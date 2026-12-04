@@ -11,21 +11,18 @@
     <link rel="stylesheet" th:href="@{/css/reservas.css}">
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Suites</span></a>
-        <a class="reserva-header__link" th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">Volver a la reserva</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <main class="reserva-shell reserva-shell--narrow">
         <section class="reserva-intro">
+            <a class="reserva-back" th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">
+                &larr; Volver a la reserva
+            </a>
             <p class="reserva-eyebrow">Reserva <span th:text="${'#' + reserva.id}">#1</span></p>
             <h1>¿Quieres más tiempo?</h1>
             <p>Elige una duración y revisa en vivo si la misma habitación sigue libre para ese horario.</p>
         </section>
-        <p class="reserva-demo-notice" th:if="${demoMode}" role="status">
-            Modo demo: se simulará el pago y se actualizará la hora de salida de tu reserva.
-        </p>
-        <p class="reserva-demo-notice" th:if="${not demoMode and pagoDirecto}" role="status">
-            No hay cobro en línea integrado. Al confirmar, el aumento se aplicará y su monto se sumará al total de la reserva.
+        <p class="reserva-demo-notice" role="status">
+            Elige una duración disponible y reporta el método de pago. Recepción validará el pago antes de actualizar tu hora de salida.
         </p>
         <div class="reserva-alert reserva-alert--error" role="alert"
              th:if="${errorReserva}" th:text="${errorReserva}"></div>
@@ -70,8 +67,7 @@
                 <div class="reservation-card__actions">
                     <a class="button button--secondary"
                        th:href="@{/cliente/reservas/{id}(id=${reserva.id})}">Volver</a>
-                    <button class="button button--primary" type="submit"
-                            th:text="${not demoMode and pagoDirecto ? 'Confirmar aumento de horas' : 'Continuar y pagar'}">
+                    <button class="button button--primary" type="submit">
                         Continuar y pagar
                     </button>
                 </div>
@@ -79,5 +75,6 @@
         </section>
     </main>
     <script th:src="@{/js/extension-reserva.js}" defer></script>
+    <script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

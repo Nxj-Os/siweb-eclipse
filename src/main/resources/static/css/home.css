@@ -511,6 +511,14 @@ body {
     color: var(--cream);
 }
 
+.dni-lookup {
+    align-self: start;
+}
+
+.dni-lookup .field-feedback:empty {
+    display: none;
+}
+
 body.modal-open {
     overflow: hidden;
 }
@@ -1282,7 +1290,7 @@ body.modal-open {
 
 html {
     scroll-behavior: smooth;
-    scroll-padding-top: 24px;
+    scroll-padding-top: calc(var(--site-navbar-h, 3.75rem) + 8px);
 }
 
 .login-brand {
@@ -1425,7 +1433,7 @@ html {
 
 .welcome--landing {
     display: flex;
-    min-height: max(680px, 100svh);
+    min-height: max(620px, calc(100svh - var(--site-navbar-h, 3.75rem)));
     flex-direction: column;
     align-items: stretch;
     justify-content: space-between;
@@ -1443,9 +1451,6 @@ html {
         linear-gradient(180deg, rgb(4 12 12 / 36%) 0%, transparent 28%, rgb(4 12 12 / 36%) 100%);
 }
 
-.landing-header,
-.landing-brand,
-.landing-nav,
 .landing-hero__actions,
 .landing-scroll,
 .experience-note,
@@ -1454,46 +1459,6 @@ html {
     align-items: center;
 }
 
-.landing-header {
-    justify-content: space-between;
-    gap: 24px;
-}
-
-.landing-brand {
-    gap: 12px;
-    color: var(--aqua);
-    text-decoration: none;
-}
-
-.landing-brand .brand__seal {
-    width: 48px;
-    height: 48px;
-    margin: 0;
-    font-size: 32px;
-}
-
-.landing-brand__text {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.landing-brand .brand__name {
-    font-size: 19px;
-    letter-spacing: 0.16em;
-}
-
-.landing-brand .brand__descriptor {
-    margin: 0;
-    font-size: 8px;
-    letter-spacing: 0.2em;
-}
-
-.landing-nav {
-    gap: clamp(18px, 4vw, 52px);
-}
-
-.landing-nav a,
 .landing-footer a {
     color: rgb(255 255 255 / 84%);
     font-size: 13px;
@@ -1501,21 +1466,8 @@ html {
     transition: color 160ms ease;
 }
 
-.landing-nav a:hover,
 .landing-footer a:hover,
 .landing-text-link:hover {
-    color: var(--gold);
-}
-
-.landing-nav .landing-nav__login {
-    padding: 11px 18px;
-    border: 1px solid rgb(255 255 255 / 58%);
-    border-radius: 999px;
-    color: #fff;
-}
-
-.landing-nav__login span {
-    margin-left: 8px;
     color: var(--gold);
 }
 
@@ -1597,7 +1549,9 @@ html {
 }
 
 .landing-button span,
-.experience-link span {
+.landing-button .bi,
+.experience-link span,
+.experience-link .bi {
     color: #617e79;
     font-size: 18px;
 }
@@ -1671,7 +1625,8 @@ html {
     background: #263d38;
 }
 
-.experience-link span {
+.experience-link span,
+.experience-link .bi {
     color: var(--gold);
 }
 
@@ -1725,8 +1680,6 @@ html {
     text-underline-offset: 3px;
 }
 
-.landing-nav a:focus-visible,
-.landing-brand:focus-visible,
 .landing-button:focus-visible,
 .landing-text-link:focus-visible,
 .experience-link:focus-visible,
@@ -1738,7 +1691,7 @@ html {
 
 @media (max-width: 720px) {
     .welcome--landing {
-        min-height: max(700px, 100svh);
+        min-height: max(620px, calc(100svh - var(--site-navbar-h, 3.75rem)));
         padding: 20px 24px 26px;
     }
 
@@ -1750,19 +1703,6 @@ html {
         background:
             linear-gradient(90deg, rgb(4 12 12 / 76%), rgb(4 12 12 / 34%)),
             linear-gradient(180deg, rgb(4 12 12 / 40%), transparent 35%, rgb(4 12 12 / 50%));
-    }
-
-    .landing-nav {
-        gap: 0;
-    }
-
-    .landing-nav > a:first-child {
-        display: none;
-    }
-
-    .landing-nav .landing-nav__login {
-        padding: 10px 13px;
-        font-size: 12px;
     }
 
     .landing-hero {
@@ -1783,30 +1723,6 @@ html {
         gap: 38px;
         padding: 70px 24px;
     }
-}
-
-@media (max-width: 420px) {
-    .landing-header {
-        gap: 12px;
-    }
-
-    .landing-brand {
-        gap: 8px;
-    }
-
-    .landing-brand .brand__seal {
-        width: 40px;
-        height: 40px;
-        font-size: 28px;
-    }
-
-    .landing-brand .brand__name {
-        font-size: 16px;
-    }
-
-    .landing-brand .brand__descriptor {
-        font-size: 7px;
-    }
 
     .landing-eyebrow {
         font-size: 9px;
@@ -1818,7 +1734,6 @@ html {
         flex-direction: column;
         gap: 18px;
     }
-
 }
 
 .promise-strip {
@@ -1846,9 +1761,13 @@ html {
     border: 1px solid rgb(156 129 82 / 55%);
     border-radius: 50%;
     color: #9c8152;
-    font-family: "Cormorant Garamond", Georgia, serif;
-    font-size: 22px;
+    font-size: 20px;
     place-items: center;
+}
+
+.promise-item__icon .bi {
+    font-size: 1.15rem;
+    line-height: 1;
 }
 
 .promise-item h2 {
@@ -1920,7 +1839,8 @@ html {
     background: var(--cream-hover);
 }
 
-.suites-showcase .experience-link span {
+.suites-showcase .experience-link span,
+.suites-showcase .experience-link .bi {
     color: #9c8152;
 }
 
@@ -2441,4 +2361,84 @@ html {
     .floating-menu__panel {
         top: 56px;
     }
+}
+
+.login-form input[aria-invalid="true"],
+.login-form select[aria-invalid="true"] {
+    border-color:#ff8178;
+    box-shadow:0 0 0 2px rgb(255 129 120 / 20%);
+}
+
+.login-form input[aria-invalid="true"]:focus-visible,
+.login-form select[aria-invalid="true"]:focus-visible {
+    outline:2px solid rgb(255 129 120 / 42%);
+    outline-offset:2px;
+}
+
+.login-message[data-state="error"] {
+    min-height:0;
+    padding:11px 13px;
+    border:1px solid rgb(255 129 120 / 42%);
+    border-left:3px solid #ff8178;
+    border-radius:7px;
+    background:rgb(103 35 38 / 38%);
+    color:#ffd0cb;
+    font-weight:600;
+}
+
+.login-message[data-state="pending"] {
+    min-height:0;
+    padding:10px 12px;
+    border-left:3px solid var(--aqua);
+    background:rgb(154 217 215 / 8%);
+    color:#d5eeee;
+}
+
+.login-message[data-state="success"] {
+    min-height:0;
+    padding:10px 12px;
+    border-left:3px solid #86efac;
+    background:rgb(134 239 172 / 8%);
+    color:#c8f7d5;
+}
+
+.register-form #register-message {
+    align-self:stretch;
+    margin:0 0 14px;
+    line-height:1.55;
+}
+
+.field-feedback[data-state="error"] {
+    min-height:0;
+    padding:6px 9px;
+    border-left:2px solid #ff8178;
+    border-radius:0 5px 5px 0;
+    background:rgb(103 35 38 / 26%);
+    color:#ffc2bc;
+    font-size:12px;
+    font-weight:500;
+    line-height:1.45;
+}
+
+.field-feedback[data-state="success"] {
+    color:#a5f0bc;
+    font-size:12px;
+    line-height:1.45;
+}
+
+.field-feedback[data-state="pending"] {
+    color:#c0e8e7;
+    font-size:12px;
+    line-height:1.45;
+}
+
+.field-error {
+    margin:2px 0 12px;
+    padding:6px 9px;
+    border-left:2px solid #ff8178;
+    border-radius:0 5px 5px 0;
+    background:rgb(103 35 38 / 26%);
+    color:#ffc2bc;
+    font-size:12px;
+    line-height:1.45;
 }

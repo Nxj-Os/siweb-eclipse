@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * Campos editables del perfil del cliente. El correo y el documento no se
- * modifican desde aquí porque tienen restricción de unicidad.
+ * Datos del formulario de perfil. Nombre, apellido, correo y documento se
+ * conservan según el registro y no se modifican desde este flujo.
  */
 @Data
 public class PerfilClienteUpdateDTO {
@@ -30,6 +30,9 @@ public class PerfilClienteUpdateDTO {
     @Pattern(regexp = "^\\+[1-9][0-9]{7,14}$",
             message = "Usa el formato internacional E.164, por ejemplo +51999123456")
     private String telefono;
+
+    @Pattern(regexp = "^[A-Z]{2}$", message = "Selecciona un país válido para el teléfono")
+    private String paisTelefono;
 
     @NotNull(message = "La edad es obligatoria")
     @Min(value = 18, message = "Debes ser mayor de 18 años")

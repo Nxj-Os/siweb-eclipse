@@ -11,10 +11,7 @@
     <link rel="stylesheet" th:href="@{/css/reservas.css}">
 </head>
 <body class="reserva-page">
-    <header class="reserva-header">
-        <a class="reserva-brand" th:href="@{/}">Eclipse <span>Suites</span></a>
-        <a class="reserva-header__link" th:href="@{/catalogo}">Nueva reserva</a>
-    </header>
+    <th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
     <main class="reserva-shell">
         <section class="reserva-intro">
             <p class="reserva-eyebrow">Tu historial</p>
@@ -58,7 +55,7 @@
                     <a class="text-link" th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
                        th:href="@{/menu-suite(token=${reserva.tokenQr})}">Pedir room service</a>
                     <a class="text-link"
-                       th:if="${(demoMode or pagoDirecto) and reserva.estadoReserva.name() == 'CHECKED_IN'}"
+                       th:if="${reserva.estadoReserva.name() == 'CHECKED_IN'}"
                        th:href="@{/cliente/reservas/{id}/extensiones/nueva(id=${reserva.id})}">
                         Solicitar tiempo extra
                     </a>
@@ -66,5 +63,6 @@
             </article>
         </section>
     </main>
+    <script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>

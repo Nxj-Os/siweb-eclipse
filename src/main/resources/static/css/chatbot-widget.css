@@ -24,13 +24,21 @@
     box-shadow: 0 18px 40px rgb(0 0 0 / 52%);
 }
 
-.eclipse-chat-fab__punto {
-    width: 0.5rem;
-    height: 0.5rem;
+.eclipse-chat-fab__robot {
+    display: grid;
+    width: 1.65rem;
+    height: 1.65rem;
     border-radius: 50%;
-    background: #1f5c52;
-    box-shadow: 0 0 0 0 rgb(31 92 82 / 55%);
-    animation: eclipse-chat-pulso 2s infinite;
+    background: rgb(16 25 24 / 18%);
+    color: #101918;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.eclipse-chat-fab__robot svg {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
 }
 
 .eclipse-chat-oculto {
@@ -67,6 +75,32 @@
     padding: 1rem 1.1rem;
     border-bottom: 1px solid rgb(229 207 131 / 20%);
     background: #071514;
+}
+
+.eclipse-chat-cabecera__marca {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.eclipse-chat-cabecera__robot {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    border: 1px solid rgb(229 207 131 / 45%);
+    background: linear-gradient(140deg, #172321, #0d1a19);
+    color: #e5cf83;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 16px rgb(154 217 215 / 18%);
+}
+
+.eclipse-chat-cabecera__robot svg {
+    display: block;
+    width: 1.55rem;
+    height: 1.55rem;
 }
 
 .eclipse-chat-cabecera__titulo {
@@ -188,36 +222,6 @@
     animation-delay: 0.32s;
 }
 
-.eclipse-chat-cola {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-    margin: 0 1rem;
-    padding: 0.55rem 0.85rem;
-    border: 1px solid rgb(229 207 131 / 35%);
-    border-radius: 11px;
-    background: rgb(229 207 131 / 12%);
-    color: #e5cf83;
-    font-size: 0.84rem;
-}
-
-.eclipse-chat-cola[hidden] {
-    display: none;
-}
-
-.eclipse-chat-cola__accion {
-    margin-left: auto;
-    border: 1px solid rgb(229 207 131 / 45%);
-    background: transparent;
-    color: #e5cf83;
-    border-radius: 999px;
-    padding: 0.28rem 0.75rem;
-    font-family: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-}
-
 .eclipse-chat-sugerencias {
     display: flex;
     flex-wrap: wrap;
@@ -242,6 +246,24 @@
 
 .eclipse-chat-chip:hover {
     background: rgb(154 217 215 / 20%);
+}
+
+.chat-ver-btn {
+    display: inline-block;
+    margin: 0.2rem 0.1rem;
+    padding: 0.32rem 0.8rem;
+    border-radius: 999px;
+    background: linear-gradient(110deg, #e5cf83 0%, #c4a966 100%);
+    color: #101918;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: filter 160ms ease, transform 160ms ease;
+}
+
+.chat-ver-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
 }
 
 .eclipse-chat-form {
@@ -326,20 +348,6 @@
     }
 }
 
-@keyframes eclipse-chat-pulso {
-    0% {
-        box-shadow: 0 0 0 0 rgb(31 92 82 / 55%);
-    }
-
-    70% {
-        box-shadow: 0 0 0 8px rgb(31 92 82 / 0%);
-    }
-
-    100% {
-        box-shadow: 0 0 0 0 rgb(31 92 82 / 0%);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
 
     *,
@@ -356,11 +364,17 @@
         border-left: 0;
     }
 
-    .eclipse-chat-fab span:not(.eclipse-chat-fab__punto) {
+    .eclipse-chat-fab__texto {
         display: none;
     }
 
     .eclipse-chat-fab {
-        padding: 0.85rem;
+        padding: 0.75rem;
+    }
+
+    .eclipse-chat-fab__robot {
+        width: 1.85rem;
+        height: 1.85rem;
+        background: transparent;
     }
 }

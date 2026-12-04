@@ -23,7 +23,7 @@
     </style>
 </head>
 
-<body class="employee-portal">
+<body class="employee-portal employee-roomservice">
     <div class="layout">
         <aside th:replace="~{fragments/empleado-sidebar :: sidebar('roomservice')}"></aside>
         <main class="main">
@@ -58,6 +58,7 @@
                                     <th>Suite</th>
                                     <th>Contenido</th>
                                     <th>Monto</th>
+                                    <th>Pago</th>
                                     <th>Hora</th>
                                     <th>Estado</th>
                                     <th>Acción</th>
@@ -65,7 +66,7 @@
                             </thead>
                             <tbody id="comandas-tbody" aria-live="polite">
                                 <tr>
-                                    <td colspan="7">Cargando comandas…</td>
+                                    <td colspan="8">Cargando comandas…</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -102,12 +103,12 @@
         </main>
         <aside class="notifications">
             <h2>Notificaciones</h2>
-            <p>Reservas y room service en vivo</p>
+            <p>Pedidos de Room Service en vivo</p>
         </aside>
     </div>
     <script th:src="@{/js/room-service-stock.js}" defer></script>
     <script th:src="@{/js/room-service-comandas.js}" defer></script>
-    <script th:src="@{/js/empleado-notificaciones.js}" defer></script>
+    <script th:src="@{/js/confirmar-flotante.js}" defer></script><script th:src="@{/js/empleado-notificaciones.js}" defer></script>
     <script th:src="@{/js/cuenta-eclipse.js}" defer></script>
 </body>
 

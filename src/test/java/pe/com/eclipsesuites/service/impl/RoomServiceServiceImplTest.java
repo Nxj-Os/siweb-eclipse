@@ -238,6 +238,7 @@ class RoomServiceServiceImplTest {
 
         PedidoResponseDTO respuesta = servicio.crearPedido(CrearPedidoRequestDTO.builder()
                 .token(TOKEN)
+                .metodoPago("YAPE")
                 .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(2).build()))
                 .build());
 
@@ -247,6 +248,8 @@ class RoomServiceServiceImplTest {
         assertEquals(new BigDecimal("30.00"), respuesta.getMontoTotal());
         assertEquals("RECIBIDO", respuesta.getEstado());
         assertEquals("Recibido", respuesta.getEstadoEtiqueta());
+        assertEquals("YAPE", respuesta.getMetodoPago());
+        assertEquals("Yape", respuesta.getMetodoPagoEtiqueta());
         assertEquals(1, respuesta.getItems().size());
         assertEquals("Hamburguesa clásica", respuesta.getItems().get(0).getNombre());
         assertEquals(2, respuesta.getItems().get(0).getCantidad());
@@ -260,6 +263,44 @@ class RoomServiceServiceImplTest {
         assertEquals(new BigDecimal("15.00"), detalle.getPrecioUnitarioCongelado());
         assertEquals(new BigDecimal("30.00"), detalle.getSubtotalLinea());
         verify(productoRepository).descontarStock(10, 2);
+
+        org.mockito.ArgumentCaptor<PedidoRoomService> pedidoCaptor =
+                org.mockito.ArgumentCaptor.forClass(PedidoRoomService.class);
+        verify(pedidoRoomServiceRepository).save(pedidoCaptor.capture());
+        assertEquals(pe.com.eclipsesuites.entity.MetodoPagoReserva.YAPE,
+                pedidoCaptor.getValue().getMetodoPago());
+    }
+
+    @Test
+    void crearPedido_sinMetodoPagoRechazaLaSolicitud() {
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
+                        .token(TOKEN)
+                        .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
+                        .build()));
+        verify(pedidoRoomServiceRepository, never()).save(any());
+    }
+
+    @Test
+    void crearPedido_metodoPagoNoAdmitidoEnRoomServiceRechaza() {
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
+                        .token(TOKEN)
+                        .metodoPago("PLIN")
+                        .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
+                        .build()));
+        verify(pedidoRoomServiceRepository, never()).save(any());
+    }
+
+    @Test
+    void crearPedido_metodoPagoInvalidoRechazaLaSolicitud() {
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
+                        .token(TOKEN)
+                        .metodoPago("BITCOIN")
+                        .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
+                        .build()));
+        verify(pedidoRoomServiceRepository, never()).save(any());
     }
 
     @Test
@@ -282,11 +323,13 @@ class RoomServiceServiceImplTest {
 
         PedidoResponseDTO respuesta = servicio.crearPedido(CrearPedidoRequestDTO.builder()
                 .numHabitacion("101")
+                .metodoPago("EFECTIVO")
                 .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
                 .build(), "ana@example.com");
 
         assertEquals("101", respuesta.getNumHabitacion());
         assertEquals(new BigDecimal("15.00"), respuesta.getMontoTotal());
+        assertEquals("EFECTIVO", respuesta.getMetodoPago());
         verify(productoRepository).descontarStock(10, 1);
     }
 
@@ -299,6 +342,7 @@ class RoomServiceServiceImplTest {
         assertThrows(AccesoRoomServiceNoPermitidoException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
                         .numHabitacion("202")
+                        .metodoPago("YAPE")
                         .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
                         .build(), "ana@example.com"));
         verify(pedidoRoomServiceRepository, never()).save(any());
@@ -309,6 +353,7 @@ class RoomServiceServiceImplTest {
         assertThrows(AccesoRoomServiceNoPermitidoException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
                         .numHabitacion("101")
+                        .metodoPago("YAPE")
                         .items(List.of(PedidoItemDTO.builder().idProducto(10).cantidad(1).build()))
                         .build()));
         verify(pedidoRoomServiceRepository, never()).save(any());
@@ -325,6 +370,7 @@ class RoomServiceServiceImplTest {
         StockInsuficienteException error = assertThrows(StockInsuficienteException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
                         .token(TOKEN)
+                        .metodoPago("TARJETA")
                         .items(List.of(PedidoItemDTO.builder().idProducto(12).cantidad(5).build()))
                         .build()));
 
@@ -339,6 +385,7 @@ class RoomServiceServiceImplTest {
         assertThrows(IllegalArgumentException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
                         .token(TOKEN)
+                        .metodoPago("YAPE")
                         .items(List.of())
                         .build()));
         assertThrows(IllegalArgumentException.class, () -> servicio.crearPedido(null));
@@ -353,6 +400,7 @@ class RoomServiceServiceImplTest {
         assertThrows(IllegalArgumentException.class,
                 () -> servicio.crearPedido(CrearPedidoRequestDTO.builder()
                         .token(TOKEN)
+                        .metodoPago("YAPE")
                         .items(List.of(PedidoItemDTO.builder().idProducto(999).cantidad(1).build()))
                         .build()));
         verify(pedidoRoomServiceRepository, never()).save(any());

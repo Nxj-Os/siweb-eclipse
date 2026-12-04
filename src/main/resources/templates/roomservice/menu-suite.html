@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<th:block th:replace="~{fragments/navbar :: navbar}"></th:block>
+
 <div id="aviso-global" class="aviso-global" role="alert" hidden></div>
 <section id="acceso-roomservice" class="roomservice-acceso" role="status" hidden>
     <h1>Room service no disponible</h1>
@@ -29,20 +31,6 @@
             <h1 class="carta__titulo">Room service</h1>
             <p class="carta__subtitulo">Pide desde tu habitación</p>
         </div>
-        <nav class="carta__nav" aria-label="Navegación principal">
-            <a th:href="${logueado} ? @{/inicio} : @{/}">Inicio</a>
-            <a th:href="@{/catalogo}">Reserva</a>
-            <a class="activa" th:href="@{/menu-suite}" aria-current="page">Servicio</a>
-            <a th:href="@{/asistente}">Ayuda</a>
-            <a class="carta__sesion" th:if="${logueado}" th:href="@{/cliente/perfil}"
-               title="Mi cuenta" aria-label="Mi cuenta">
-                <i class="bi bi-person-circle" aria-hidden="true"></i>
-            </a>
-            <a class="carta__sesion" th:unless="${logueado}" th:href="@{/login}"
-               title="Iniciar sesión" aria-label="Iniciar sesión">
-                <i class="bi bi-person-circle" aria-hidden="true"></i>
-            </a>
-        </nav>
         <span class="badge-suite" id="badge-suite" hidden></span>
     </header>
 
@@ -95,9 +83,27 @@
                         <span>Monto</span>
                         <strong id="carrito-monto">S/ 0.00</strong>
                     </div>
+                    <fieldset class="metodo-pago" id="metodo-pago-bloque">
+                        <legend class="metodo-pago__leyenda">
+                            <i class="bi bi-wallet2" aria-hidden="true"></i>
+                            ¿Cómo pagarás al recibir?
+                        </legend>
+                        <label class="metodo-pago__opcion">
+                            <input type="radio" name="metodo-pago" value="YAPE">
+                            <span>Yape</span>
+                        </label>
+                        <label class="metodo-pago__opcion">
+                            <input type="radio" name="metodo-pago" value="EFECTIVO">
+                            <span>Efectivo</span>
+                        </label>
+                        <label class="metodo-pago__opcion">
+                            <input type="radio" name="metodo-pago" value="TARJETA">
+                            <span>Tarjeta</span>
+                        </label>
+                    </fieldset>
                     <p class="nota">
                         <i class="bi bi-info-circle" aria-hidden="true"></i>
-                        Consume antes del check-out.
+                        Pagas al recibir el pedido (contraentrega). Consume antes del check-out.
                     </p>
                     <button type="button" class="btn btn--oro btn--bloque" id="btn-solicitar" disabled>
                         Solicitar pedido
@@ -134,6 +140,9 @@
                         <span>Consume antes del check-out</span>
                         <strong id="estado-monto">S/ 0.00</strong>
                     </div>
+                    <p class="estado-pago" id="estado-pago" hidden>
+                        Pago al recibir: <strong id="estado-metodo">—</strong>
+                    </p>
                     <p class="estado-codigo">
                         Código de pedido: <strong id="estado-codigo">—</strong>
                     </p>
@@ -141,6 +150,9 @@
                         <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                         Actualizamos el estado automáticamente.
                     </p>
+                    <button type="button" class="btn btn--crema btn--bloque" id="btn-boleta">
+                        Ver boleta
+                    </button>
                     <button type="button" class="btn btn--crema btn--bloque" id="btn-otro">
                         Solicitar otro pedido
                     </button>
@@ -150,6 +162,66 @@
     </div>
 </main>
 
+<!-- Boleta del pedido (pago contraentrega) -->
+<div class="boleta-overlay" id="boleta-overlay" hidden>
+    <div class="boleta" role="dialog" aria-modal="true" aria-labelledby="boleta-titulo">
+        <div class="boleta__head">
+            <div>
+                <p class="boleta__hotel">ECLIPSE SUITES HOTEL</p>
+                <h2 id="boleta-titulo">Boleta de pedido</h2>
+            </div>
+            <button type="button" class="boleta__cerrar" id="boleta-cerrar" aria-label="Cerrar boleta">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+        <dl class="boleta__datos">
+            <div>
+                <dt>Pedido</dt>
+                <dd id="boleta-codigo">—</dd>
+            </div>
+            <div>
+                <dt>Fecha</dt>
+                <dd id="boleta-fecha">—</dd>
+            </div>
+            <div>
+                <dt>Suite</dt>
+                <dd id="boleta-suite">—</dd>
+            </div>
+            <div>
+                <dt>Pago al recibir</dt>
+                <dd id="boleta-metodo">—</dd>
+            </div>
+        </dl>
+        <table class="boleta__items">
+            <thead>
+                <tr>
+                    <th scope="col">Producto</th>
+                    <th scope="col">Cant.</th>
+                    <th scope="col">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody id="boleta-items"></tbody>
+        </table>
+        <table class="boleta__totales">
+            <tbody>
+                <tr class="is-total">
+                    <td>Total a pagar al recibir</td>
+                    <td id="boleta-total">S/ 0.00</td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="boleta__nota">
+            <i class="bi bi-handbag" aria-hidden="true"></i>
+            El pago es contraentrega: abonas cuando el pedido llegue a tu suite.
+            Este documento solo indica el método elegido; no se realiza ningún cobro en línea.
+        </p>
+        <button type="button" class="btn btn--oro btn--bloque" id="boleta-listo">
+            Entendido
+        </button>
+    </div>
+</div>
+
 <script th:src="@{/js/room-service.js}" defer></script>
+<script th:src="@{/js/chatbot-widget.js}" defer></script>
 </body>
 </html>
