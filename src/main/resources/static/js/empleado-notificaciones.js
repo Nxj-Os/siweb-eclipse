@@ -137,21 +137,28 @@
             + '<div class="notification-list">' + cuerpo + '</div></div>';
 
         aside.querySelectorAll('button.notice-dismiss').forEach((boton) => {
-            boton.addEventListener('click', () => {
+            boton.addEventListener('click', async () => {
                 const id = boton.getAttribute('data-dismiss');
                 if (!id) return;
-                pedirConfirmacion(avisoDeBoton(boton), () => {
-                    ocultarNotificacion(id);
-                    const tarjeta = boton.closest('.notice');
-                    if (tarjeta) tarjeta.remove();
-                    const lista = aside.querySelector('.notification-list');
-                    if (lista && !lista.querySelector('.notice')) {
-                        lista.innerHTML = '<div class="notice notice--empty"><span class="notice-icon">'
-                            + icono('INFO') + '</span><div><b>Sin novedades</b>'
-                            + '<p class="notice__detail">No hay tareas pendientes por ahora.</p>'
-                            + '</div></div>';
-                    }
+                const confirmado = await window.confirmarFlotante({
+                    titulo: '¿Ya ejecutaste este aviso?',
+                    detalle: avisoDeBoton(boton),
+                    mensaje: 'Se ocultará de la lista para no acumular notificaciones. '
+                        + 'Si vuelve a haber novedad con el mismo aviso, puede reaparecer.',
+                    aceptar: 'Sí, ocultar',
+                    cancelar: 'Cancelar'
                 });
+                if (!confirmado) return;
+                ocultarNotificacion(id);
+                const tarjeta = boton.closest('.notice');
+                if (tarjeta) tarjeta.remove();
+                const lista = aside.querySelector('.notification-list');
+                if (lista && !lista.querySelector('.notice')) {
+                    lista.innerHTML = '<div class="notice notice--empty"><span class="notice-icon">'
+                        + icono('INFO') + '</span><div><b>Sin novedades</b>'
+                        + '<p class="notice__detail">No hay tareas pendientes por ahora.</p>'
+                        + '</div></div>';
+                }
             });
         });
     }
@@ -159,51 +166,6 @@
     function avisoDeBoton(boton) {
         const tarjeta = boton.closest('.notice');
         return tarjeta ? (tarjeta.querySelector('b')?.textContent || '') : '';
-    }
-
-    function pedirConfirmacion(titulo, onConfirmar) {
-        document.querySelector('.notice-confirm')?.remove();
-        const capa = document.createElement('div');
-        capa.className = 'notice-confirm';
-        capa.setAttribute('role', 'alertdialog');
-        capa.setAttribute('aria-modal', 'true');
-        capa.setAttribute('aria-labelledby', 'notice-confirm-titulo');
-        capa.innerHTML =
-            '<div class="notice-confirm__panel">'
-            + '<span class="notice-confirm__icon" aria-hidden="true">!</span>'
-            + '<h3 id="notice-confirm-titulo">¿Ya ejecutaste este aviso?</h3>'
-            + (titulo ? '<p class="notice-confirm__aviso"></p>' : '')
-            + '<p class="notice-confirm__texto">Se ocultará de la lista para no acumular notificaciones. '
-            + 'Si vuelve a haber novedad con el mismo aviso, puede reaparecer.</p>'
-            + '<div class="notice-confirm__acciones">'
-            + '<button type="button" class="notice-confirm__cancelar">Cancelar</button>'
-            + '<button type="button" class="notice-confirm__aceptar">Sí, ocultar</button>'
-            + "</div></div>";
-        if (titulo) {
-            capa.querySelector('.notice-confirm__aviso').textContent = titulo;
-        }
-        document.body.appendChild(capa);
-        const cerrar = () => {
-            capa.classList.add('notice-confirm--leaving');
-            window.setTimeout(() => capa.remove(), 160);
-            document.removeEventListener('keydown', alTeclear);
-        };
-        const alTeclear = (evento) => {
-            if (evento.key === 'Escape') {
-                evento.preventDefault();
-                cerrar();
-            }
-        };
-        capa.querySelector('.notice-confirm__cancelar').addEventListener('click', cerrar);
-        capa.querySelector('.notice-confirm__aceptar').addEventListener('click', () => {
-            cerrar();
-            onConfirmar();
-        });
-        capa.addEventListener('click', (evento) => {
-            if (evento.target === capa) cerrar();
-        });
-        document.addEventListener('keydown', alTeclear);
-        capa.querySelector('.notice-confirm__aceptar').focus();
     }
 
     function pintarError(mensaje) {
